@@ -226,7 +226,7 @@ async function print(browser, n) {
 L.run(async (browser) => {
   const jobs = [
     () => narrowPhone(browser), () => otherTimer(browser), () => keyboard(browser, L.PHONE), () => keyboard(browser, LAPTOP),
-    () => grownUps(browser), () => startFresh(browser), () => print(browser, 16), () => print(browser, 22),
+    () => grownUps(browser), () => startFresh(browser), () => print(browser, 17), () => print(browser, 22),
   ];
   const problems = [];
   const next = async () => {

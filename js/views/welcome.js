@@ -1,11 +1,13 @@
 // Louis Task: the Welcome. First run only, about a minute, at #/welcome.
-// He picks one of the three starter monsters, names it (or keeps its name), picks a theme,
+// He picks one of the three starter monsters, its colour and its name, picks a theme,
 // pins a Big goal (or "Later"), and sees three pictures: do it, tap it, watch your Tower grow.
 // It ends by setting meta.welcomeDone through the engine and going to Today.
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { STARTERS, MONSTERS, THEMES, LIMITS, tasksInOrder } from '../defaults.js';
+import { STARTERS, MONSTERS, THEMES, LIMITS, PET_ITEMS, OWN_PAINT, tasksInOrder } from '../defaults.js';
+import { paintColour } from '../art.js';
+import { buyItem } from '../pet.js';
 import { pickStarter } from '../levels.js';
 import { saveSettings, finishWelcome } from '../rules.js';
 import { shopView, setGoal } from '../shop.js';
@@ -56,7 +58,7 @@ function stepMonster(app, mem, body, goTo) {
   const child = app.state.settings.childName;
   body.append(
     h('h2.we-title', null, child ? 'Hello, ' + child + '!' : 'Hello!'),
-    h('p.we-lead', null, 'Pick your first monster. It will cheer you on.'));
+    h('p.we-lead', null, 'Pick a monster. It will be your very own pet.'));
   const row = h('div.we-monsters', { role: 'group', 'aria-label': 'Pick a monster' });
   for (const id of STARTERS) {
     const def = monsterDef(id);
@@ -81,7 +83,11 @@ function stepMonster(app, mem, body, goTo) {
 function stepName(app, mem, body, goTo) {
   const def = monsterDef(mem.pick);
   const save = () => {
-    const result = app.commit((state) => pickStarter(state, { monsterId: mem.pick, name: mem.name }), { silent: true });
+    const result = app.commit((state) => {
+      const picked = pickStarter(state, { monsterId: mem.pick, name: mem.name });
+      if (picked.ok && mem.paint && mem.paint !== OWN_PAINT) buyItem(state, { itemId: mem.paint, now: app.now() });      // the first colour is free
+      return picked;
+    }, { silent: true });
     if (!result.ok) {
       app.toast(result.message);
       return;
@@ -97,10 +103,21 @@ function stepName(app, mem, body, goTo) {
       mem.nameTouched = true;
     },
   });
+  const paints = h('div.we-paints', { role: 'group', 'aria-label': 'Pick its colour' },
+    [{ id: OWN_PAINT, name: 'Its own colour' }, ...PET_ITEMS.filter((x) => x.kind === 'paint')].map((x) => h('button.we-paint', {
+      type: 'button', id: 'we-paint-' + x.id, 'aria-label': x.name, 'aria-pressed': (mem.paint || OWN_PAINT) === x.id ? 'true' : 'false',
+      style: { background: paintColour(mem.pick, x.id) },
+      onclick: () => {
+        mem.paint = x.id;
+        audio.tick();
+        app.rerender();
+      },
+    })));
   input.addEventListener('focus', () => { try { input.select(); } catch (err) { /* fine */ } });
   input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
   body.append(
-    h('div.we-hero', null, ui.monster(app, { id: mem.pick, stage: 0, hat: null, mood: 'cheer', size: 'lg' })),
+    h('div.we-hero', null, ui.monster(app, { id: mem.pick, stage: 0, hat: null, paint: mem.paint, mood: 'cheer', size: 'lg' })),
+    paints,
     h('h2.we-title', null, 'What is its name?'),
     h('p.we-lead', null, 'Keep ' + def.name + ', or type a name you like.'),
     h('div.we-namebox', null, input),
@@ -182,8 +199,8 @@ function stepHow(app, mem, body) {
       pic: h('span.we-how__tap', null, ui.svg(ui.artMarkup('starSvg'), 'we-how__star'), ui.coins(10, { plus: true, size: 'lg' })),
     },
     {
-      n: 3, title: 'Watch your Tower grow', text: 'Your coins build the Tower. New floors bring eggs.',
-      pic: h('span.we-how__grow', null, tower, ui.svg(ui.artMarkup('eggSvg', 'rookle'), 'we-how__egg')),
+      n: 3, title: 'Look after your pet', text: 'Coins buy its food and its things. They build your Tower too.',
+      pic: h('span.we-how__grow', null, tower, h('span.emoji.we-how__food', null, '🍎')),
     },
   ];
   body.append(h('h2.we-title', null, 'How it works'));
@@ -218,7 +235,7 @@ export function render(app, root) {
     return () => { stale = true; };
   }
 
-  const mem = app.mem.welcome || (app.mem.welcome = { step: 'monster', pick: null, name: '', nameTouched: false });
+  const mem = app.mem.welcome || (app.mem.welcome = { step: 'monster', pick: null, paint: null, name: '', nameTouched: false });
   const owned = ((state.monsters && state.monsters.owned) || []).length > 0;
   if (!STEPS.includes(mem.step)) mem.step = 'monster';
   if (owned && (mem.step === 'monster' || mem.step === 'name')) mem.step = 'theme';

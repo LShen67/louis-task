@@ -6,12 +6,32 @@ import assert from 'node:assert/strict';
 
 import { atTime, hm, addDays, weekdayOf, dayKey } from '../js/time.js';
 import {
-  createState, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, isScheduled,
+  createState, defaultRewards, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, isScheduled,
 } from '../js/defaults.js';
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
 
 /** Monday 4 January 2027. The week runs MON .. SUN = '2027-01-10'. */
+/** The ten cards and the eleven rewards most tests play with, whatever the app starts a new family with. */
+export const TEN = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'brush-pm'];
+const EXAMPLE_REWARDS = [
+  ['r-music', 'Choose the music in the car', '🎵', 'today', 30],
+  ['r-story', "Choose tonight's story", '📚', 'today', 40],
+  ['r-game', 'Board or card game with a grown-up', '🎲', 'today', 50],
+  ['r-show', '20 minutes of a show or game you pick (daytime)', '📺', 'today', 70],
+  ['r-film', 'Choose the family film', '🎬', 'week', 150],
+  ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 150],
+  ['r-make', 'Build or make something together', '🛠️', 'week', 200],
+  ['r-friend', 'Friend over to play', '🏠', 'week', 250],
+  ['r-book', 'New chess or puzzle book', '📘', 'big', 800],
+  ['r-outing', 'Outing you choose (swimming, bowling, climbing)', '🎟️', 'big', 1200],
+  ['r-set', 'New chess set or building set', '🎁', 'big', 1600],
+];
+export function exampleRewards() {
+  return EXAMPLE_REWARDS.map(([id, name, icon, shelf, price]) => ({ id, name, icon, shelf, perDay: null, price, active: true, hatId: null, custom: false }))
+    .concat(defaultRewards(100).filter((x) => x.shelf === 'hat'));
+}
+
 export const MON = '2027-01-04';
 export const TUE = '2027-01-05';
 export const WED = '2027-01-06';
@@ -50,15 +70,18 @@ export function bad(result, code) {
 
 /**
  * A state with setup and the welcome finished, on `day` at `time`.
- * gentle: true for the six Gentle start cards; tasksOn: [ids] for an exact list; all: true for all 16.
+ * It plays with the TEN cards and the example rewards above. gentle: true for the six Gentle start cards; tasksOn: [ids]
+ * for an exact list; all: true for the 16 older ones; fresh: true for exactly what the app gives a new family.
  */
 export function setup(opts = {}) {
   const now = at(opts.day || MON, opts.time || '06:45');
   const state = createState(now);
   const args = { childName: 'Sam', friendName: 'Alex', now };
-  if (opts.all) args.tasksOn = state.tasks.map((t) => t.id);
+  if (!opts.fresh) state.shop.rewards = exampleRewards();
+  if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
-  else args.gentle = !!opts.gentle;
+  else if (opts.gentle || opts.fresh) args.gentle = !!opts.gentle;
+  else args.tasksOn = TEN;
   if (opts.schoolDays) args.schoolDays = opts.schoolDays;
   ok(rules.finishSetup(state, args));
   if (opts.starter !== false) ok(levels.pickStarter(state, { monsterId: 'pawnkin', name: 'Rooky' }));
@@ -306,7 +329,12 @@ export function checkInvariants(state, now, seen) {
   for (const n of SUN_MEDALS) if (suns >= n) assert.ok(state.records.medals.includes(n), `medal ${n}`);
   if (now) assert.ok(state.records.bestRun >= levels.currentRun(state, rules.today(state, now)));
 
-  // 7. The document is always one that sanitize would leave alone.
+  // 7. The pet's tummy and things make sense.
+  const { pet } = state;
+  assert.ok(pet.food >= 0 && pet.food <= 5 && pet.bites >= 0);
+  assert.ok([pet.extra, ...pet.out].filter(Boolean).every((id) => pet.items.includes(id)), 'nothing is on that is not his');
+
+  // 8. The document is always one that sanitize would leave alone.
   const copy = JSON.parse(JSON.stringify(state));
   const cleaned = rules.sanitize(copy, now || new Date(state.meta.createdAt));
   assert.deepEqual(cleaned.notes, [], 'sanitize finds nothing to repair');

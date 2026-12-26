@@ -90,8 +90,10 @@ async function pageKit() {
   const backup = await import('./js/backup.js');
   const pin = await import('./js/pin.js');
   const insight = await import('./js/insight.js');
+  const pet = await import('./js/pet.js');
 
   const kit = {
+    pet,
     at: (day, hm) => time.atTime(day, time.hm(hm || '12:00')),
     plus: (date, seconds) => new Date(date.getTime() + seconds * 1000),
     must(r) {
@@ -142,19 +144,31 @@ async function pageKit() {
       if (p.approve) kit.must(rules.approveAll(state, { now: kit.at(day, '18:45') }));
     },
   };
-  return { defaults, rules, levels, shop, time, store, backup, pin, insight, kit };
+  // The ten cards and the rewards most scripts play with, whatever the app starts a new family with.
+  const ten = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'brush-pm'];
+  const exampleRewards = () => [
+    ['r-music', 'Choose the music in the car', '🎵', 'today', 30], ['r-story', "Choose tonight's story", '📚', 'today', 40],
+    ['r-game', 'Board or card game with a grown-up', '🎲', 'today', 50], ['r-show', '20 minutes of a show or game you pick (daytime)', '📺', 'today', 70],
+    ['r-film', 'Choose the family film', '🎬', 'week', 150], ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 150],
+    ['r-make', 'Build or make something together', '🛠️', 'week', 200], ['r-friend', 'Friend over to play', '🏠', 'week', 250],
+    ['r-book', 'New chess or puzzle book', '📘', 'big', 800], ['r-outing', 'Outing you choose (swimming, bowling, climbing)', '🎟️', 'big', 1200],
+    ['r-set', 'New chess set or building set', '🎁', 'big', 1600],
+  ].map(([id, name, icon, shelf, price]) => ({ id, name, icon, shelf, perDay: null, price, active: true, hatId: null, custom: false }))
+    .concat(defaults.defaultRewards(100).filter((x) => x.shelf === 'hat'));
+  return { defaults, rules, levels, shop, time, store, backup, pin, insight, kit, ten, exampleRewards };
 }
 
 /**
  * Puts a finished-setup state in storage (built with the real engine in the page) and loads the app.
- * opts: gentle, tasksOn, welcome (false leaves the welcome to do), pin ('1234' by default, false for none),
+ * It plays with ten cards and the example rewards of pageKit; fresh: true gives exactly what a new family gets.
+ * opts: gentle, tasksOn, fresh, welcome (false leaves the welcome to do), pin ('1234' by default, false for none),
  *       start (a Date or local ISO string: when setup happened; the page's own time by default),
  *       settle (false leaves the state on its last played day, so the page loads as the first open of a new day),
  *       hash, sw, build (the body of an async function run before the state is saved, with
  *       (state, rules, levels, shop, defaults, time, backup, kit, now); what it returns is returned).
  */
 async function seed(page, opts) {
-  const o = Object.assign({ gentle: false, tasksOn: null, welcome: true, pin: '1234', hash: '#/today', sw: false, build: '', start: null, settle: true }, opts || {});
+  const o = Object.assign({ gentle: false, tasksOn: null, fresh: false, welcome: true, pin: '1234', hash: '#/today', sw: false, build: '', start: null, settle: true }, opts || {});
   if (o.start) o.start = new Date(o.start).getTime();
   if (!page.url().startsWith(ORIGIN)) await goto(page, '#/today', o.sw);
   const result = await page.evaluate(async ({ a, kitSrc }) => {
@@ -163,8 +177,10 @@ async function seed(page, opts) {
     const now = a.start ? new Date(a.start) : new Date();
     const state = defaults.createState(now);
     const setup = { childName: 'Sam', friendName: 'Alex', now };
+    if (!a.fresh) state.shop.rewards = m.exampleRewards();
     if (a.tasksOn) setup.tasksOn = a.tasksOn;
-    else setup.gentle = !!a.gentle;
+    else if (a.gentle || a.fresh) setup.gentle = !!a.gentle;
+    else setup.tasksOn = m.ten;
     kit.must(rules.finishSetup(state, setup));
     if (a.welcome) {
       kit.must(levels.pickStarter(state, { monsterId: 'pawnkin', name: 'Rooky' }));

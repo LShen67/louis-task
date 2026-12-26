@@ -32,7 +32,7 @@ test('shop: the three shelves, the hats and what he can afford', () => {
   assert.equal(v.opensAt, '06:30');
   assert.equal(v.closesAt, '18:00');
   assert.equal(v.balance, 160);
-  assert.deepEqual(v.shelves.map((s) => [s.id, s.label, s.items.length]), [['today', 'Today', 4], ['week', 'This week', 4], ['big', 'Big goal', 3]]);
+  assert.deepEqual(v.shelves.map((s) => [s.id, s.label, s.items.length]), [['today', 'Screen time and small treats', 4], ['week', 'Save up', 4], ['big', 'Big goal', 3]]);
   const film = item(v, 'r-film');
   assert.deepEqual([film.price, film.canAfford, film.toGo, film.canBuy], [150, true, 0, true]);
   assert.equal(film.after.left, 10);
@@ -308,7 +308,7 @@ test('shop: the shelf editor: add, change, at most 4 real rewards a shelf, price
   ok(shop.setRewardActive(state, { rewardId: 'r-show', active: false }));
   const made = ok(shop.saveReward(state, { reward: { name: '  Pick the pudding  ', icon: '🍮', shelf: 'today', price: 20 } }));
   assert.match(made.reward.id, /^R\d{4}$/);
-  assert.deepEqual({ ...made.reward, id: 'R' }, { id: 'R', name: 'Pick the pudding', icon: '🍮', shelf: 'today', price: 20, active: true, hatId: null, custom: true });
+  assert.deepEqual({ ...made.reward, id: 'R' }, { id: 'R', name: 'Pick the pudding', icon: '🍮', shelf: 'today', price: 20, active: true, hatId: null, custom: true, perDay: null });
   bad(shop.setRewardActive(state, { rewardId: 'r-show', active: true }), 'shelf-full');
   bad(shop.saveReward(state, { reward: { id: 'r-film', shelf: 'today' } }), 'shelf-full');
   // The Big goal shelf has three: one more fits, a fifth does not.

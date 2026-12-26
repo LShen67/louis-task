@@ -17,6 +17,7 @@ const PREVIEW_KEY = 'louis-task:preview';
 // Route name -> the view file in js/views/ and the area it belongs to.
 const ROUTES = {
   'today': { view: 'today', area: 'child' },
+  'pet': { view: 'pet', area: 'child' },
   'tower': { view: 'tower', area: 'child' },
   'shop': { view: 'shop', area: 'child' },
   'week': { view: 'week', area: 'child' },
@@ -31,7 +32,7 @@ const ROUTES = {
   'parent/rewards': { view: 'parent-rewards', area: 'grownup' },
   'parent/settings': { view: 'parent-settings', area: 'grownup' },
 };
-const CHILD_TABS = ['today', 'tower', 'shop', 'week'];
+const CHILD_TABS = ['today', 'pet', 'shop', 'tower', 'week'];
 
 const root = document.getElementById('app');
 const bannerRegion = document.getElementById('app-banners');

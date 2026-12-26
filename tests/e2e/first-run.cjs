@@ -45,13 +45,13 @@ async function setupSteps(page, o) {
   await page.waitForSelector('#su-list-mine');
   check(o.tag + '"My list" is preselected', (await page.getAttribute('#su-list-mine', 'aria-pressed')) === 'true');
   const three = await L.words(page);
-  check(o.tag + 'step 3 names both lists with their typical day', /About 100 coins on a typical day/.test(three) && /About 60 coins on a typical day/.test(three));
+  check(o.tag + 'step 3 names both lists with their typical day', /About 110 coins on a typical day/.test(three) && /About 60 coins on a typical day/.test(three));
   if (o.gentle) {
     await page.click('#su-list-gentle');
     await page.waitForFunction(() => document.querySelector('#su-list-gentle').getAttribute('aria-pressed') === 'true');
     check(o.tag + 'Gentle start: six cards on, typical day about 60', /On from day one \(6\)/.test(await L.words(page)) && /about 60 coins/.test((await L.text(page, '#su-typical')) || ''));
   } else {
-    check(o.tag + 'My list: ten cards on, six extras off', /On from day one \(10\)/.test(three) && /Extras, off for now \(6\)/.test(three));
+    check(o.tag + 'My list: eleven cards on, six extras off', /On from day one \(11\)/.test(three) && /Extras, off for now \(6\)/.test(three));
   }
   await L.checkLayout(page, o.tag + 'setup step 3');
   await L.shot(page, o.tag + 'setup-3', true);
@@ -60,7 +60,7 @@ async function setupSteps(page, o) {
   // Step 4: the starter shop with its time-to-earn lines.
   await page.waitForSelector('#su-finish');
   const four = await L.words(page);
-  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 60 : 100) + ' coins a day').test(four) && /if he saves a third/.test(four) && /Monster hats \(6\)/.test(four));
+  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 60 : 110) + ' coins a day').test(four) && /if he saves a third/.test(four) && /His pet: food, colours, hats, rooms and toys/.test(four));
   await L.checkLayout(page, o.tag + 'setup step 4');
   await L.shot(page, o.tag + 'setup-4', true);
   await page.click('#su-finish');
@@ -70,9 +70,9 @@ async function setupSteps(page, o) {
   const s = await L.state(page);
   const on = s.tasks.filter((t) => t.active).map((t) => t.id);
   check(o.tag + 'setup is finished and saved', s.meta.setupDone === true && s.meta.welcomeDone === false && s.settings.childName === o.child && s.settings.friendName === 'Alex');
-  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 10), on.join(' '));
+  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 11), on.join(' '));
   check(o.tag + 'every task pays 10 coins or more', s.tasks.every((t) => t.coins >= 10 && t.coins % 5 === 0));
-  check(o.tag + 'a 30-coin reward is on the Today shelf', s.shop.rewards.some((r) => r.shelf === 'today' && r.active && r.price === 30));
+  check(o.tag + 'screen time comes in 10 minutes, at most twice a day, and nothing is a thing to buy', s.shop.rewards.some((r) => r.id === 'r-screen' && r.active && r.perDay === 2 && /^10 minutes/.test(r.name)) && !s.shop.rewards.some((r) => /new |book|\bset$/i.test(r.name)));
   const done = await L.words(page);
   check(o.tag + 'the last page offers the hand-over and install help', /Hand over to/.test(done) && /Start his welcome now/.test(done) && /Leave it for the morning/.test(done) && /home screen/.test(done) && /recovery word/.test(done));
   check(o.tag + 'the grown-up area is open for the person who finished setup', await page.evaluate(() => window.ltApp.parent.unlocked === true));
@@ -90,6 +90,8 @@ async function welcome(page, o) {
   await page.click('#we-pick-blinkle');
   await page.click('#we-next');
   await page.waitForSelector('#we-name');
+  await page.click('#we-paint-berry');
+  check(o.tag + 'he picks a colour for his pet', (await page.getAttribute('#we-paint-berry', 'aria-pressed')) === 'true' && (await page.locator('.we-hero .monster').innerHTML()).includes('#F06FA6'));
   check(o.tag + 'its own name is offered', (await page.inputValue('#we-name')) === 'Blinkle');
 
   // A double tap must not run on into the next step.
@@ -119,7 +121,7 @@ async function welcome(page, o) {
   await page.waitForTimeout(450);
   await page.click('#we-next');
   await page.waitForSelector('.we-how');
-  check(o.tag + 'three pictures: do it, tap it, watch your Tower grow', (await page.locator('.we-how__card').count()) === 3 && /Do it.*Tap it.*Watch your Tower grow/.test(await L.words(page)));
+  check(o.tag + 'three pictures: do it, tap it, look after your pet', (await page.locator('.we-how__card').count()) === 3 && /Do it.*Tap it.*Look after your pet/.test(await L.words(page)));
   await L.checkLayout(page, o.tag + 'welcome: how it works');
   await L.shot(page, o.tag + 'welcome-how');
   await page.waitForTimeout(450);
@@ -129,6 +131,7 @@ async function welcome(page, o) {
 
   const s = await L.state(page);
   check(o.tag + 'the welcome is finished and saved', s.meta.welcomeDone === true && s.monsters.companionId === 'blinkle' && s.monsters.owned[0].name === 'Winky'
+    && s.monsters.owned[0].paint === 'berry' && s.pet.freePaint === false && s.ledger.length === 0
     && s.settings.theme === o.theme && s.shop.goalRewardId === 'r-outing');
   const today = await L.words(page);
   check(o.tag + 'Today opens with his monster, an empty wallet and his goal', /Winky/.test(today) && /0 of [\d,]+\. [\d,]+ to go\./.test(today) && (await L.text(page, '[data-wallet-n]')) === '0');

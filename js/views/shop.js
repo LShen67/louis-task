@@ -1,11 +1,11 @@
 // Louis Task: the Shop.
-// The goal bar, three shelves of real rewards, monster hats, the ticket pocket and wishes.
+// The goal bar, three shelves of real rewards, the ticket pocket and wishes. Things for his pet are in My Pet.
 // Everything shown (what he can afford, "N to go", the words of the swap sheet, opening hours)
 // comes from shop.shopView(). There are no sales, offers or countdowns.
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { shopView, buy, undoHat, handBack, setGoal, addWish } from '../shop.js';
+import { shopView, buy, handBack, setGoal, addWish } from '../shop.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -19,10 +19,9 @@ function look(app) {
 function findItem(v, id) {
   for (const shelf of v.shelves) {
     const item = shelf.items.find((x) => x.id === id);
-    if (item) return { item, hat: false };
+    if (item) return item;
   }
-  const hat = v.hats.find((x) => x.id === id);
-  return hat ? { item: hat, hat: true } : null;
+  return null;
 }
 
 /**
@@ -78,7 +77,7 @@ function rewardCard(app, item) {
       onClick: (ev) => openSwap(app, item.id, ev),
     }));
   } else {
-    foot.append(toGoLine(item.toGo));
+    foot.append(item.limitText && item.canAfford ? h('p.sh-limit', null, item.limitText) : toGoLine(item.toGo));
   }
   if (item.shelf === 'big') {
     if (item.isGoal) {
@@ -103,7 +102,8 @@ function rewardCard(app, item) {
     h('span.sh-card__icon.emoji', { 'aria-hidden': 'true' }, item.icon || '🎁'),
     h('div.sh-card__main', null,
       h('h3.sh-card__name', null, item.name),
-      ui.coins(item.price)));
+      ui.coins(item.price),
+      item.perDay ? h('p.sh-card__limit', null, item.perDay === 1 ? 'Once a day' : 'Up to ' + item.perDay + ' a day') : null));
   return h('article', { class: ['sh-card', item.isGoal && 'sh-card--goal', item.canBuy && 'sh-card--can'], dataset: { reward: item.id } },
     top, foot);
 }
@@ -119,24 +119,23 @@ function shelfSection(app, shelf) {
 
 function openSwap(app, rewardId, tap) {
   const found = findItem(look(app), rewardId);
-  if (!found || !found.item.canBuy || !found.item.after) {
+  if (!found || !found.canBuy || !found.after) {
     app.rerender();
     return;
   }
-  const { item, hat } = found;
+  const item = found;
   let got = null;
   const sheet = ui.sheet({
     title: 'Swap coins?',
     class: 'sh-sheet',
     body: [
-      h('div.sh-sheet__pic', { 'aria-hidden': 'true' },
-        hat ? ui.svg(ui.artMarkup('hatSvg', item.hatId), 'sh-sheet__hat') : h('span.emoji', null, item.icon || '🎁')),
-      h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for ' + (hat ? 'the ' : '') + item.name + '?'),
+      h('div.sh-sheet__pic', { 'aria-hidden': 'true' }, h('span.emoji', null, item.icon || '🎁')),
+      h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for: ' + item.name + '?'),
       h('p.sh-sheet__after', { id: 'sh-after' }, item.after.text),
     ],
     actions: [
       {
-        label: hat ? 'Yes, get my hat' : 'Yes, get my ticket', kind: 'gold', id: 'sh-yes',
+        label: 'Yes, get my ticket', kind: 'gold', id: 'sh-yes',
         onClick: () => {
           if (got) return;                                   // a second tap on the same button buys nothing more
           const result = app.commit((state) => buy(state, { rewardId, now: app.now(), preview: app.parent.preview }));
@@ -151,8 +150,7 @@ function openSwap(app, rewardId, tap) {
   sheet.closed.then(() => {
     if (!got) return;
     audio.done();
-    if (got.ticket) showTicket(got.ticket);
-    else showHat(app, item, got);
+    showTicket(got.ticket);
   });
 }
 
@@ -180,66 +178,12 @@ function showTicket(ticket) {
   });
 }
 
-function showHat(app, item, got) {
-  let undone = false;
-  ui.sheet({
-    title: 'The ' + item.name + ' is yours',
-    class: 'sh-sheet',
-    body: [
-      h('div.sh-sheet__pic', null, ui.monster(app, { mood: 'cheer', size: 'lg', hat: got.hatId })),
-      h('p.center', null, 'Your monster is wearing it. You can change hats in the Tower.'),
-    ],
-    actions: [
-      { label: 'OK', id: 'sh-hat-ok' },
-      {
-        label: 'Oops, undo', kind: 'ghost', id: 'sh-hat-oops',
-        onClick: () => {
-          if (!undone) undoTheHat(app, got.ledgerId);
-          undone = true;
-        },
-      },
-    ],
-  });
-}
-
-function undoTheHat(app, ledgerId) {
-  const result = app.commit((state) => undoHat(state, { ledgerId, now: app.now() }));
-  app.toast(result.ok ? ui.coinsText(result.amount) + ' are back in your wallet.' : result.message);
-}
-
-// ---------------------------------------------------------------------------
-// Hats
-// ---------------------------------------------------------------------------
-
-function hatTile(app, hat) {
-  const pic = ui.svg(ui.artMarkup('hatSvg', hat.hatId), 'sh-hat__pic');
-  const name = h('span.sh-hat__name', null, hat.name);
-  if (hat.owned) {
-    return h('div.sh-hat.sh-hat--owned', { dataset: { hat: hat.hatId }, role: 'group', 'aria-label': hat.name + ': yours' + (hat.wearing ? ', on now' : '') },
-      pic, name, h('span.sh-hat__yours', null, ui.icon('check'), h('span', null, hat.wearing ? 'On now' : 'Yours')));
-  }
-  if (hat.canBuy) {
-    return h('button.sh-hat.sh-hat--can', {
-      type: 'button', id: 'sh-hat-' + hat.hatId, dataset: { hat: hat.hatId },
-      'aria-label': 'Get the ' + hat.name + ', ' + ui.coinsText(hat.price),
-      onclick: (ev) => openSwap(app, hat.id, ev),
-    }, pic, name, ui.coins(hat.price, { size: 'sm' }), h('span.sh-hat__get', null, 'Get it'));
-  }
-  return h('div.sh-hat.sh-hat--far', { dataset: { hat: hat.hatId }, role: 'group', 'aria-label': hat.name + ': ' + ui.fmt(hat.toGo) + ' to go' },
-    pic, name, ui.coins(hat.price, { size: 'sm' }), h('span.sh-hat__togo', null, ui.fmt(hat.toGo) + ' to go'));
-}
-
-function hatsSection(app, v) {
-  if (!v.hats.length) return null;
-  const sec = ui.section('Monster hats', h('p.sh-hint', null, 'A hat is yours straight away. Your monster puts it on.'));
-  if (v.hatUndo) {
-    const hat = v.hats.find((x) => x.hatId === v.hatUndo.hatId);
-    sec.append(h('div.sh-undo', { id: 'sh-undo' },
-      h('p', null, 'You got the ' + (hat ? hat.name : 'hat') + '. Changed your mind?'),
-      ui.button('Oops, undo', { kind: 'ghost', id: 'sh-hat-undo', onClick: () => undoTheHat(app, v.hatUndo.ledgerId) })));
-  }
-  sec.append(h('div.sh-hats', null, v.hats.map((hat) => hatTile(app, hat))));
-  return sec;
+/** The way to My Pet, where small coins go. */
+function petCard(app) {
+  return h('a.card.card--tap.sh-pet', { href: '#/pet', id: 'sh-to-pet' },
+    ui.monster(app, { size: 'sm', class: 'sh-pet__pic' }),
+    h('span.sh-pet__words', null, h('b', null, 'Things for my pet'), h('span', null, 'Food, colours, hats, rooms and toys')),
+    ui.icon('chevron'));
 }
 
 // ---------------------------------------------------------------------------
@@ -397,7 +341,6 @@ function closedCard(v) {
 
 export function render(app, root) {
   const mem = app.mem.shop || (app.mem.shop = { allEnjoyed: false });
-  const now = app.now();
   const v = look(app);
   const body = ui.page(app, root, { title: 'Shop', tab: 'shop', back: '#/today' });
 
@@ -409,6 +352,7 @@ export function render(app, root) {
 
   const goal = goalCard(v);
   if (goal) body.append(goal);
+  body.append(petCard(app));
   let shown = 0;
   for (const shelf of v.shelves) {
     const sec = shelfSection(app, shelf);
@@ -420,18 +364,8 @@ export function render(app, root) {
   if (!shown) {
     body.append(ui.empty({ icon: '🛍️', title: 'The shelves are empty', text: 'A grown-up can put rewards here.' }));
   }
-  const hats = hatsSection(app, v);
-  if (hats) body.append(hats);
   body.append(pocketSection(app, v, mem, true));
   body.append(wishSection(app, v));
 
-  // "Oops, undo" for a hat goes away by itself when its 10 minutes are over. No countdown is shown.
-  let timer = null;
-  if (v.hatUndo) {
-    const wait = new Date(v.hatUndo.until).getTime() - now.getTime() + 1500;
-    timer = setTimeout(() => app.rerender(), Math.max(1500, Math.min(wait, 11 * 60000)));
-  }
-  return () => {
-    if (timer) clearTimeout(timer);
-  };
+  return undefined;
 }

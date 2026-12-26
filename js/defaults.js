@@ -75,6 +75,54 @@ export const HATS = [
   { id: 'party', name: 'Party hat', icon: '🎉', price: HAT_PRICE },
   { id: 'scarf', name: 'Teal scarf', icon: '🧣', price: HAT_PRICE },
 ];
+// ---- his pet: the companion monster. The rules are in pet.js, the drawings in art.js and petart.js. ----
+
+/** A full tummy, in bites. It gets one bite emptier at breakfast time and one at teatime. */
+export const TUMMY = 5;
+/** With "gets hungry" switched off the tummy never goes below this. */
+export const TUMMY_FLOOR = 2;
+export const FOODS = [
+  { id: 'apple', name: 'Crunchy apple', icon: '🍎', price: 10, bites: 1 },
+  { id: 'sandwich', name: 'Monster sandwich', icon: '🥪', price: 20, bites: 2 },
+  { id: 'pizza', name: 'Stinky cheese pizza', icon: '🍕', price: 30, bites: 3 },
+  { id: 'cake', name: 'Giant cake', icon: '🎂', price: 50, bites: 5 },
+];
+/** Things for the pet. They are his for good. kind: paint (its colour), extra (something to wear), room, toy. */
+export const PET_ITEMS = [
+  { id: 'sunny', kind: 'paint', name: 'Sunny yellow', price: 30 },
+  { id: 'flame', kind: 'paint', name: 'Flame orange', price: 30 },
+  { id: 'berry', kind: 'paint', name: 'Berry pink', price: 30 },
+  { id: 'grape', kind: 'paint', name: 'Grape purple', price: 30 },
+  { id: 'sky', kind: 'paint', name: 'Sky blue', price: 30 },
+  { id: 'lime', kind: 'paint', name: 'Slime green', price: 30 },
+  { id: 'snow', kind: 'paint', name: 'Snow white', price: 30 },
+  { id: 'glasses', kind: 'extra', name: 'Clever glasses', price: 40 },
+  { id: 'shades', kind: 'extra', name: 'Cool shades', price: 40 },
+  { id: 'bow', kind: 'extra', name: 'Bow tie', price: 40 },
+  { id: 'cape', kind: 'extra', name: 'Hero cape', price: 60 },
+  { id: 'beach', kind: 'room', name: 'Beach', price: 80 },
+  { id: 'castle', kind: 'room', name: 'Castle', price: 100 },
+  { id: 'undersea', kind: 'room', name: 'Under the sea', price: 120 },
+  { id: 'space', kind: 'room', name: 'Space', price: 150 },
+  { id: 'ball', kind: 'toy', name: 'Bouncy ball', price: 40 },
+  { id: 'balloon', kind: 'toy', name: 'Balloon', price: 40 },
+  { id: 'cushion', kind: 'toy', name: 'Comfy cushion', price: 60 },
+  { id: 'chess', kind: 'toy', name: 'Chess table', price: 60 },
+  { id: 'piano', kind: 'toy', name: 'Tiny piano', price: 100 },
+];
+/** Free from the start: the monster's own colour and the first room. */
+export const OWN_PAINT = 'own';
+export const FIRST_ROOM = 'meadow';
+/** Tricks the pet learns from being looked after: `at` is the number of bites it has been fed in all. */
+export const TRICKS = [
+  { id: 'wave', name: 'Wave', icon: '👋', at: 3 },
+  { id: 'jump', name: 'Jump', icon: '⬆️', at: 10 },
+  { id: 'spin', name: 'Spin', icon: '🌀', at: 20 },
+  { id: 'dance', name: 'Dance', icon: '🕺', at: 35 },
+  { id: 'flip', name: 'Backflip', icon: '🤸', at: 60 },
+  { id: 'moonwalk', name: 'Moonwalk', icon: '🌙', at: 100 },
+];
+
 /** Worn for the rest of the day after the Captain bonus. */
 export const CAPTAIN_HAT = 'captain';
 
@@ -115,9 +163,9 @@ export const FOCUS_ACTIVITIES = [
 ];
 
 export const SHELVES = [
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This week' },
-  { id: 'big', label: 'Big goal' },
+  { id: 'today', label: 'Screen time and small treats', short: 'Small' },
+  { id: 'week', label: 'Save up', short: 'Save up' },
+  { id: 'big', label: 'Big goal', short: 'Big goal' },
 ];
 
 export const BLOCKS = [
@@ -198,7 +246,7 @@ export function taskName(task, settings) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The task library: 16 tasks. The ten named cards are on at first run; six extras are off.
+// The task library: 17 tasks. The eleven named cards are on at first run; six extras are off.
 // ---------------------------------------------------------------------------------------------------------------
 
 const WEEKDAYS_SCHOOL = [1, 2, 3, 4, 5];
@@ -237,7 +285,7 @@ function task(id, name, icon, kind, block, coins, more) {
   };
 }
 
-/** A fresh copy of the 16 library tasks, in card order. */
+/** A fresh copy of the 17 library tasks, in card order. */
 export function taskLibrary() {
   const list = [
     task('brush-am', 'Brush teeth (morning)', '🪥', 'must', 'morning', 10, {
@@ -304,6 +352,13 @@ export function taskLibrary() {
       past: 'played with {friend}',
       active: true,
     }),
+    task('cutlery', 'Use knife and fork', '🍴', 'must', 'evening', 15, {
+      doneMeans: 'Knife and fork for the whole meal. Hands only for things like bread.',
+      why: 'Eating neatly makes the table nicer for everyone.',
+      ask: 'Used your knife and fork at dinner?',
+      past: 'used your knife and fork at dinner',
+      active: true,
+    }),
     task('brush-pm', 'Brush teeth (bedtime)', '🦷', 'must', 'evening', 10, {
       timer: { type: 'brush', seconds: 120 },
       doneMeans: "2 minutes, last thing before bed. Spit, don't rinse.",
@@ -359,11 +414,11 @@ export function taskLibrary() {
   return list;
 }
 
-/** The ten cards that are on at first run, and the smaller "Gentle start" set. */
-export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'brush-pm'];
+/** The eleven cards that are on at first run, and the smaller "Gentle start" set. */
+export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm'];
 export const GENTLE_TASKS = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
 /** After a Gentle start, add one a week in this order. */
-export const GENTLE_NEXT = ['piano', 'violin', 'focus', 'puzzles'];
+export const GENTLE_NEXT = ['cutlery', 'piano', 'violin', 'focus', 'puzzles'];
 /** Suggested order for the six extras, one a week. */
 export const EXTRAS_ORDER = ['outside', 'read', 'ready', 'help', 'bag', 'bed'];
 
@@ -376,19 +431,52 @@ export function blankTask() {
 // The starter shop
 // ---------------------------------------------------------------------------------------------------------------
 
+// Small coins go to his pet, which needs no grown-up. Real treats are few and mostly later: short screen time, then
+// time together. Nothing here is a thing to buy.
+//  [id, name, icon, shelf, price, the most he can get in a day]
 const REWARD_BASE = [
-  ['r-music', 'Choose the music in the car', '🎵', 'today', 30],
-  ['r-story', "Choose tonight's story", '📚', 'today', 40],
-  ['r-game', 'Board or card game with a grown-up', '🎲', 'today', 50],
-  ['r-show', '20 minutes of a show or game you pick (daytime)', '📺', 'today', 70],
-  ['r-film', 'Choose the family film', '🎬', 'week', 150],
-  ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 150],
-  ['r-make', 'Build or make something together', '🛠️', 'week', 200],
-  ['r-friend', 'Friend over to play', '🏠', 'week', 250],
-  ['r-book', 'New chess or puzzle book', '📘', 'big', 800],
-  ['r-outing', 'Outing you choose (swimming, bowling, climbing)', '🎟️', 'big', 1200],
-  ['r-set', 'New chess set or building set', '🎁', 'big', 1600],
+  ['r-screen', '10 minutes of screen time', '📺', 'today', 50, 2],
+  ['r-film', 'Choose the family film', '🎬', 'week', 400],
+  ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 400],
+  ['r-friend', 'Friend over to play', '🏠', 'big', 800],
+  ['r-outing', 'Family outing you choose', '🎟️', 'big', 1500],
 ];
+/** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
+export const REWARD_SET = 2;
+// The first list, with its prices for a typical day of 100: what each became.
+const FIRST_LIST = {
+  'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
+  'r-music': 0, 'r-story': 0, 'r-game': 0, 'r-show': 0, 'r-make': 0, 'r-book': 0, 'r-set': 0,      // off the shelves
+};
+
+/**
+ * Brings a shop made with the first list of rewards up to date, in place. Rewards the family added or renamed are left
+ * alone, tickets he already has stay good, and a goal he is saving for keeps its price.
+ */
+export function newerShop(shop, setupDone) {
+  const fresh = defaultRewards(100);
+  if (!setupDone) shop.rewards = fresh;
+  else {
+    for (const r of shop.rewards) {
+      const was = FIRST_LIST[r.id];
+      if (was === undefined || r.custom) continue;
+      if (was === 0) {
+        r.active = false;
+        if (shop.goalRewardId === r.id) shop.goalRewardId = null;
+        continue;
+      }
+      const now = fresh.find((x) => x.id === r.id);
+      const scale = r.price / was;                       // the first setup priced the shop for his own typical day
+      if (shop.goalRewardId === r.id || !(scale >= 0.5 && scale <= 2)) continue;
+      r.price = Math.max(MIN_COINS, Math.round((now.price * scale) / 10) * 10);
+      r.shelf = now.shelf;
+      if (r.id === 'r-outing') r.name = now.name;
+    }
+    const screen = fresh.find((x) => x.id === 'r-screen');
+    if (!shop.rewards.some((r) => r.id === screen.id)) shop.rewards.unshift(screen);
+  }
+  shop.set = REWARD_SET;
+}
 
 /**
  * The default shelves, priced for a typical day of `typicalDay` coins (100 when left out).
@@ -396,13 +484,13 @@ const REWARD_BASE = [
  */
 export function defaultRewards(typicalDay) {
   const t = Number.isFinite(Number(typicalDay)) && Number(typicalDay) > 0 ? Number(typicalDay) : 100;
-  const real = REWARD_BASE.map(([id, name, icon, shelf, price]) => ({
-    id, name, icon, shelf,
+  const real = REWARD_BASE.map(([id, name, icon, shelf, price, perDay]) => ({
+    id, name, icon, shelf, perDay: perDay || null,
     price: Math.max(MIN_COINS, Math.round((price * t) / 100 / 10) * 10),
     active: true, hatId: null, custom: false,
   }));
   const hats = HATS.map((h) => ({
-    id: `hat-${h.id}`, name: h.name, icon: h.icon, shelf: 'hat', price: h.price, active: true, hatId: h.id, custom: false,
+    id: `hat-${h.id}`, name: h.name, icon: h.icon, shelf: 'hat', price: h.price, active: true, hatId: h.id, custom: false, perDay: null,
   }));
   return [...real, ...hats];
 }
@@ -416,10 +504,16 @@ export function defaultSettings() {
     childName: '', friendName: '', wake: '07:00', lightsOut: '20:00', schoolDays: [1, 2, 3, 4, 5], schoolHoliday: false,
     sunnyThreshold: 3, autoApprove: true, goodnight: true,
     focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon', reduceMotion: false,
+    petHunger: true,
   };
 }
 
-/** A brand-new state document: setup not done, the ten named cards on, the default shop, no coins. */
+/** A new pet: a tummy that is not quite full, its own colour and the first room. One colour is free to pick. */
+export function newPet(now) {
+  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, items: [], out: [], freePaint: true };
+}
+
+/** A brand-new state document: setup not done, the eleven named cards on, the default shop, no coins. */
 export function createState(now) {
   const d = toDate(now);
   const day = dayKey(d);
@@ -440,8 +534,9 @@ export function createState(now) {
     days: {},
     ledger: [],
     archive: null, // totals of the days that have been folded away (see foldHistory in levels.js)
-    shop: { rewards: defaultRewards(100), tickets: [], wishes: [], goalRewardId: null },
+    shop: { set: REWARD_SET, rewards: defaultRewards(100), tickets: [], wishes: [], goalRewardId: null },
     monsters: { companionId: null, owned: [], eggs: 0, floorReached: 0, flagsReached: 0, stage: 0, hats: [], wearing: null },
+    pet: newPet(d),
     records: { bestRun: 0, medals: [] },
     timer: null,
   };
@@ -570,6 +665,8 @@ export function addEntry(state, entry) {
   };
   if (entry.reasonId) full.reasonId = entry.reasonId;
   if (entry.hatId) full.hatId = entry.hatId;
+  if (entry.foodId) full.foodId = entry.foodId;
+  if (entry.itemId) full.itemId = entry.itemId;
   if (entry.rewardId) full.rewardId = entry.rewardId;
   if (entry.variant) full.variant = entry.variant;
   state.ledger.push(full);

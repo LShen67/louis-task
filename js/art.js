@@ -20,7 +20,23 @@ const NIGHT = '#0A4F55';
 export const MONSTER_IDS = ['pawnkin', 'rookle', 'hoppit', 'slantle', 'zoomra', 'kingle', 'blinkle', 'fuzzbrush', 'tootle',
   'mossle', 'pagewig', 'snoozle'];
 export const HAT_IDS = ['crown', 'wizard', 'knight', 'pirate', 'party', 'scarf', 'captain'];
-export const MOODS = ['happy', 'asleep', 'cheer'];
+export const MOODS = ['happy', 'asleep', 'cheer', 'hungry'];
+/** Other colours for a monster: [body, light, accent]. 'own' (or anything unknown) is the monster's own colour. */
+const PAINTS = {
+  sunny: ['#FFC83D', '#FFF3C4', '#FF8A5C'],
+  flame: ['#FF8A4C', '#FFE1C9', '#FFD24D'],
+  berry: ['#F06FA6', '#FFDDEB', '#FFD24D'],
+  grape: ['#9A78E8', '#E7DCFF', '#FF9ECF'],
+  sky: ['#4FA8F0', '#D9EDFF', '#FFD24D'],
+  lime: ['#8CCB3F', '#ECF8CF', '#FF9478'],
+  snow: ['#EDF5F7', '#FFFFFF', '#7CC4E8'],
+};
+export const PAINT_IDS = Object.keys(PAINTS);
+/** The main colour of a paint, for a swatch. 'own' gives the monster's own colour. */
+export function paintColour(monsterId, paint) {
+  return (own(PAINTS, paint) || (own(M, monsterId) || M.pawnkin).k)[0];
+}
+export const EXTRA_IDS = ['glasses', 'shades', 'bow', 'cape'];
 
 // ---------- small helpers ----------
 
@@ -325,8 +341,8 @@ function scarf(x, y, w, rot) {
 
 // ---------- drawing a monster ----------
 
-function makeCtx(def, stage, mood, hat) {
-  const [b, l, a] = def.k;
+function makeCtx(def, stage, mood, hat, paint) {
+  const [b, l, a] = own(PAINTS, paint) || def.k;
   return { k: [b, l, a, mix(b, O, 0.3), WHITE, CREAM, CORAL, YEL, O, mix(b, WHITE, 0.45)], stage, mood, hat,
     topHat: hat && hat !== 'scarf' };
 }
@@ -387,7 +403,7 @@ function eye(e, C, cx) {
 function mouth(mo, C) {
   const [x, y, w, kind] = mo, m = C.mood;
   if (m === 'asleep') return K(`M${f(x - w * 0.5)} ${f(y + 0.5)}Q${x} ${f(y + w * 0.55)} ${f(x + w * 0.5)} ${f(y + 0.5)}`, 2.6);
-  if (kind === 'g') {
+  if (kind === 'g' && m !== 'hungry') {
     if (m === 'cheer') {
       return P(`M${x - w} ${y - 1}Q${x} ${f(y + w * 1.9)} ${x + w} ${y - 1}Z`, '#0A3A40', 2.5) +
         P(`M${f(x - w * 0.72)} ${y}H${f(x + w * 0.72)}L${f(x + w * 0.6)} ${f(y + w * 0.36)}H${f(x - w * 0.6)}Z`, WHITE, 0) +
@@ -395,6 +411,10 @@ function mouth(mo, C) {
     }
     return P(`M${f(x - 2.4)} ${f(y + w * 0.4)}h4.8v3.4q0 1.8 -2.4 1.8t-2.4 -1.8Z`, WHITE, 1.8) +
       K(`M${x - w} ${y}Q${x} ${f(y + w * 0.95)} ${x + w} ${y}`, 2.8);
+  }
+  if (m === 'hungry') {
+    // a small round "ooh" with the tongue showing: hoping for a snack, not sad
+    return El(x, y + w * 0.55, w * 0.62, w * 0.72, '#0A3A40', 2.5) + El(x, y + w * 0.92, w * 0.36, w * 0.26, CORAL, 0);
   }
   if (m === 'cheer') {
     return P(`M${x - w} ${y - 1}Q${x} ${f(y + w * 2)} ${x + w} ${y - 1}Z`, '#0A3A40', 2.5) + El(x, y + w * 0.6, w * 0.44, w * 0.24, CORAL, 0);
@@ -405,6 +425,36 @@ function mouth(mo, C) {
 function arm(a, C) {
   const [x, y, s] = a, m = C.mood, [dx, dy] = m === 'cheer' ? [9, -13] : m === 'asleep' ? [5.5, 9] : [8.5, 8];
   return T(`M${x} ${y}L${x + s * dx} ${y + dy}`, 5.5, C.k[0]);
+}
+
+// Things to wear besides a hat. Glasses follow the eyes, the bow tie sits at the neck, the cape hangs behind.
+function wearExtra(def, extra) {
+  if (extra === 'glasses' || extra === 'shades') {
+    const dark = extra === 'shades', e = def.eyes, r = (q) => q[2] * (e.length === 1 ? 1.16 : 1.3);
+    let s = '';
+    if (e.length > 1) s += K(`M${f(e[0][0] + r(e[0]) - 1)} ${e[0][1]}Q${f((e[0][0] + e[1][0]) / 2)} ${f(e[0][1] - 3)} ${f(e[1][0] - r(e[1]) + 1)} ${e[1][1]}`, 2.8, dark ? '#16222B' : CORAL);
+    for (const q of e) {
+      s += dark
+        ? P(`M${f(q[0] - r(q))} ${f(q[1] - r(q) * 0.72)}H${f(q[0] + r(q))}V${f(q[1])}Q${f(q[0] + r(q))} ${f(q[1] + r(q))} ${f(q[0])} ${f(q[1] + r(q))}Q${f(q[0] - r(q))} ${f(q[1] + r(q))} ${f(q[0] - r(q))} ${f(q[1])}Z`, '#22323D', 2.4, '#16222B') +
+          K(`M${f(q[0] - r(q) * 0.5)} ${f(q[1] - r(q) * 0.3)}l${f(r(q) * 0.42)} ${f(r(q) * 0.5)}`, 2, '#8FB4C6')
+        : `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${f(r(q))}" fill="#FFFFFF" fill-opacity=".18" stroke="${CORAL}" stroke-width="2.8"/>`;
+    }
+    return s;
+  }
+  if (extra === 'bow') {
+    const [x, y, , rot] = def.neck;
+    return G(`translate(${x} ${y + 1})${rot ? ` rotate(${rot})` : ''}`,
+      P('M0 0L-11 -6.5Q-13 0 -11 6.5Z', '#F0476B', 2.4) + P('M0 0L11 -6.5Q13 0 11 6.5Z', '#F0476B', 2.4) + Ci(0, 0, 3.3, YEL, 2.2));
+  }
+  return '';
+}
+
+function cape(def) {
+  const xs = def.eyes.map((q) => q[0]), y0 = def.eyes[0][1] + 6, half = Math.min(44, def.sh + 7), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const mid = (cx + 60) / 2;
+  return P(`M${f(mid - half * 0.62)} ${y0}Q${f(60 - half * 1.18)} ${f(y0 + 28)} ${f(60 - half * 1.22)} 129Q${f(60 - half * 0.8)} 122 ${f(60 - half * 0.42)} 130Q60 123 ${f(60 + half * 0.42)} 130` +
+    `Q${f(60 + half * 0.8)} 122 ${f(60 + half * 1.22)} 129Q${f(60 + half * 1.18)} ${f(y0 + 28)} ${f(mid + half * 0.62)} ${y0}Z`, '#E8475F') +
+    K(`M${f(60 - half * 1.02)} 116Q${f(60 - half * 0.98)} ${f(y0 + 40)} ${f(60 - half * 0.86)} ${f(y0 + 28)}M${f(60 + half * 1.02)} 116Q${f(60 + half * 0.98)} ${f(y0 + 40)} ${f(60 + half * 0.86)} ${f(y0 + 28)}`, 2.2, '#B92B45');
 }
 
 function wearHat(def, hat) {
@@ -418,15 +468,16 @@ function wearHat(def, hat) {
 const SCALE = [0.78, 0.82, 0.87, 0.91, 0.96, 1];
 const FOOT_Y = 133;
 
-// The monster's markup without the <svg> wrapper, so scenes can place it. opts: { stage, mood, hat, plain, noShadow }
+// The monster's markup without the <svg> wrapper, so scenes can place it.
+// opts: { stage, mood, hat, paint, extra, plain, noShadow }
 function monsterBody(id, o = {}) {
   const def = own(M, id) || M.pawnkin;
-  const stage = clampInt(o.stage, 0, 5, 0), mood = ['asleep', 'cheer', 'rest'].includes(o.mood) ? o.mood : 'happy';
+  const stage = clampInt(o.stage, 0, 5, 0), mood = ['asleep', 'cheer', 'rest', 'hungry'].includes(o.mood) ? o.mood : 'happy';
   const hat = o.hat === 'scarf' || own(HATS, o.hat) ? o.hat : null;
-  const C = makeCtx(def, stage, mood, hat), list = (a) => (a || []).map((n) => node(n, C)).join('');
+  const C = makeCtx(def, stage, mood, hat, o.paint), list = (a) => (a || []).map((n) => node(n, C)).join('');
   const cx = def.eyes.reduce((s, e) => s + e[0], 0) / def.eyes.length;
   const arms = (def.arms || []).map((a) => arm(a, C)).join('');
-  let s = list(def.back);
+  let s = (o.extra === 'cape' ? cape(def) : '') + list(def.back);
   if (stage >= 3) s += list(def.tail);
   s += (def.feet || []).map((q) => El(q[0], q[1], q[2], q[3], C.k[3])).join('');
   s += arms + list(def.body);
@@ -434,6 +485,7 @@ function monsterBody(id, o = {}) {
   if (stage >= 4) s += list(def.mark);
   s += (def.cheeks || []).map((q) => Ci(q[0], q[1], q[2] * 0.9, '#FFA58C', 0)).join('');
   s += def.eyes.map((e) => eye(e, C, cx)).join('') + mouth(def.mouth, C) + list(def.front);
+  if (o.extra && !(mood === 'asleep' && o.extra !== 'bow')) s += wearExtra(def, o.extra);
   if (hat) s += wearHat(def, hat);
   const k = o.scale || SCALE[stage], lift = mood === 'cheer' ? -4 : 0;
   const tf = `translate(${f(60 * (1 - k))} ${f(FOOT_Y * (1 - k) + lift)}) scale(${k})`;
@@ -446,6 +498,11 @@ function monsterBody(id, o = {}) {
   if (stage >= 5 && mood !== 'asleep') {
     out += def.sp.map((p) => { const [x, y] = at(p); return P(spark(x, y, p[2]), GOLD_L, 1.2, '#E0A31A'); }).join('');
   }
+  if (mood === 'hungry') {
+    // a rumbling tummy: two wobbly lines on each side
+    const [lx, ly] = at([60 - def.sh - 4, 112]), [rx] = at([60 + def.sh + 4, 112]);
+    out += K(`M${f(lx)} ${f(ly - 7)}q-4 3.5 0 7t0 7M${f(lx - 7)} ${f(ly - 4)}q-3 2.6 0 5.2t0 5.2M${f(rx)} ${f(ly - 7)}q4 3.5 0 7t0 7M${f(rx + 7)} ${f(ly - 4)}q3 2.6 0 5.2t0 5.2`, 2.6, '#E07A3F');
+  }
   if (mood === 'asleep') {
     const [x, y] = at(def.z), zc = '#49BDB2';
     out += K(`M${f(x)} ${f(y)}h8l-8 8h8`, 2.8, zc) + K(`M${f(x + 11)} ${f(y - 11)}h5.5l-5.5 5.5h5.5`, 2.2, zc);
@@ -454,13 +511,14 @@ function monsterBody(id, o = {}) {
 }
 
 /**
- * A monster. opts: { stage: 0..5, hat: hat id or null, mood: 'happy' | 'asleep' | 'cheer', size: px, label: text,
+ * A monster. opts: { stage: 0..5, hat: hat id or null, mood: 'happy' | 'asleep' | 'cheer' | 'hungry', size: px, label: text,
+ * paint: one of PAINT_IDS or 'own', extra: one of EXTRA_IDS or null,
  * halo: false or a hex colour }. viewBox 0 0 120 140 for every monster, stage, mood and hat, so the box never jumps.
  * The halo is a thin cream rim that keeps the dark outline readable on a dark page; it cannot be seen on cream.
  */
 export function monsterSvg(id, opts = {}) {
   const o = opts || {};
-  return svg(120, 140, monsterBody(id, { stage: o.stage, mood: o.mood, hat: o.hat, rim: rimColour(o) }), o, 'monster');
+  return svg(120, 140, monsterBody(id, { stage: o.stage, mood: o.mood, hat: o.hat, paint: o.paint, extra: o.extra, rim: rimColour(o) }), o, 'monster');
 }
 
 /** One hat on its own (for the shop and the hat shelf). viewBox 0 0 64 64. */
@@ -696,7 +754,7 @@ export function hammockSvg(monsterId, opts = {}) {
   const o = opts || {}, def = own(M, monsterId) || M.pawnkin;
   // sit the monster so its face is above the hammock's edge and its feet stay inside the cloth
   const chin = def.mouth[1] + 9, sc = Math.min(0.8, 35 / (FOOT_Y - chin));
-  const mon = monsterBody(monsterId, { stage: o.stage, scale: 1, hat: o.hat, mood: 'rest', plain: true, noShadow: true });
+  const mon = monsterBody(monsterId, { stage: o.stage, scale: 1, hat: o.hat, paint: o.paint, extra: o.extra === 'cape' ? null : o.extra, mood: 'rest', plain: true, noShadow: true });
   const cloth = 'M36 80Q120 128 204 80Q120 212 36 80Z';
   return svg(240, 180,
     El(120, 168, 108, 8, '#BFE9DF', 0) +
@@ -721,7 +779,7 @@ export function hammockSvg(monsterId, opts = {}) {
  */
 export function sleepSvg(monsterId, opts = {}) {
   const o = opts || {}, sc = 0.92;
-  const mon = monsterBody(monsterId, { stage: o.stage, hat: o.hat, mood: 'asleep', noShadow: true, rim: '#BDEDE4' });
+  const mon = monsterBody(monsterId, { stage: o.stage, hat: o.hat, paint: o.paint, extra: o.extra, mood: 'asleep', noShadow: true, rim: '#BDEDE4' });
   let stars = '';
   [[30, 34, 4], [72, 20, 2.6], [112, 44, 3.2], [150, 18, 2.4], [222, 84, 3], [18, 96, 2.6], [206, 126, 2.2], [46, 70, 2]].forEach(([x, y, s2], i) => {
     stars += P(spark(x, y, s2), i % 3 ? '#FFE9A8' : '#BDEDE4', 0);

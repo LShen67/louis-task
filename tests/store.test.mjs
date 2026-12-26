@@ -50,7 +50,7 @@ test('store: nothing stored means a fresh state, and setup will run', () => {
     assert.deepEqual(r.notes, []);
     assert.equal(r.state.meta.setupDone, false);
     assert.equal(r.state.meta.lastSeenDay, MON);
-    assert.equal(r.state.tasks.length, 16);
+    assert.equal(r.state.tasks.length, 17);
     assert.equal(ls.map.size, 0, 'loading writes nothing');
     assert.doesNotThrow(() => store.load(), 'the time is optional');
   });
@@ -125,7 +125,7 @@ test('store: when storage is unavailable the app still gets a state and a plain 
     const r = store.load(at(MON, '08:00'));
     assert.equal(r.error, 'unavailable');
     assert.equal(r.fresh, true);
-    assert.ok(r.state && r.state.tasks.length === 16);
+    assert.ok(r.state && r.state.tasks.length === 17);
     assert.match(r.message, /will not let the app save/);
     const s = store.save(r.state);
     assert.deepEqual([s.ok, s.error], [false, 'unavailable']);

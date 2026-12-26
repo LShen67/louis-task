@@ -29,6 +29,12 @@ function isReal(reward) {
   return REAL_SHELVES.includes(reward.shelf);
 }
 
+/** The most he can get in a day: 1 to 9, or null for no limit. */
+function fixPerDay(value) {
+  const n = Math.round(Number(value));
+  return n >= 1 ? Math.min(9, n) : null;
+}
+
 function activeOnShelf(state, shelf, exceptId) {
   return state.shop.rewards.filter((r) => r.active && r.shelf === shelf && r.id !== exceptId).length;
 }
@@ -212,10 +218,12 @@ export function shopView(state, now, opts) {
 
   const item = (r) => {
     const canAfford = balance >= r.price;
+    const limit = dayLimit(state, r, appDay(state, now));
     return {
       id: r.id, name: r.name, icon: r.icon, shelf: r.shelf, price: r.price,
       canAfford, toGo: Math.max(0, r.price - balance),
-      canBuy: open && canAfford,
+      perDay: r.perDay || null, leftToday: limit.left, limitText: limit.message,
+      canBuy: open && canAfford && !limit.reason,
       isGoal: r.id === goalId,
       estimate: estimate(r.price, typical),
       after: canAfford ? afterBuying(r) : null,
@@ -267,6 +275,22 @@ export function shopView(state, now, opts) {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * Some rewards (screen time) can only be had so many times a day, and unused tickets cannot be piled up beyond that.
+ * -> { left, reason, message }   (left: how many more today, null without a limit; reason: null when he can get one)
+ */
+function dayLimit(state, reward, day) {
+  if (!reward.perDay) return { left: null, reason: null, message: '' };
+  const mine = state.shop.tickets.filter((t) => t.rewardId === reward.id && t.state !== 'returned');
+  const today = mine.filter((t) => dayKey(new Date(t.boughtAt)) === day).length;
+  const left = Math.max(0, reward.perDay - today);
+  if (left === 0) return { left, reason: 'day-limit', message: 'That is all for today. More tomorrow.' };
+  if (mine.filter((t) => t.state === 'waiting').length >= reward.perDay) {
+    return { left, reason: 'use-first', message: 'Use the ones in your ticket pocket first.' };
+  }
+  return { left, reason: null, message: '' };
+}
+
+/**
  * Swaps coins for a reward. The shop must be open (unless preview is true) and the wallet must hold the price.
  * A real reward becomes a golden ticket ('waiting'); a hat is his at once and goes straight on.
  * -> { ok, events: [], ticket } or { ok, events: [], hatId, ledgerId, undoUntil }
@@ -285,6 +309,8 @@ export function buy(state, { rewardId, now, preview } = {}) {
   const balance = balanceOf(state);
   if (balance < price) return fail('not-enough', `${fmtCoins(price - balance)} to go.`, { toGo: price - balance });
   const day = appDay(state, at);
+  const limit = dayLimit(state, reward, day);
+  if (limit.reason) return fail(limit.reason, limit.message);
 
   if (isHat) {
     const entry = addEntry(state, {
@@ -396,11 +422,11 @@ export function priceWish(state, { wishId, shelf, price } = {}) {
   const wish = state.shop.wishes.find((w) => w.id === wishId);
   if (!wish) return fail('no-wish', 'That wish cannot be found.');
   if (wish.state !== 'open') return fail('wish-closed', 'That wish has already been answered.');
-  if (!REAL_SHELVES.includes(shelf)) return fail('bad-shelf', 'Pick a shelf: Today, This week or Big goal.');
+  if (!REAL_SHELVES.includes(shelf)) return fail('bad-shelf', 'Pick one of the three shelves.');
   if (activeOnShelf(state, shelf, null) >= MAX_PER_SHELF) return fail('shelf-full', 'That shelf already has 4 rewards. Switch one off first.');
   const reward = {
     id: nextId(state, 'R', 4), name: cleanText(wish.text, LIMITS.rewardName), icon: wish.icon, shelf,
-    price: fixPrice(price), active: true, hatId: null, custom: true,
+    price: fixPrice(price), active: true, hatId: null, custom: true, perDay: null,
   };
   state.shop.rewards.push(reward);
   wish.state = 'granted';
@@ -439,13 +465,14 @@ export function saveReward(state, { reward } = {}) {
   const name = reward.name !== undefined ? cleanText(reward.name, LIMITS.rewardName) : (existing ? existing.name : '');
   if (!name) return fail('need-name', 'Give the reward a name.');
   const shelf = reward.shelf !== undefined ? reward.shelf : (existing ? existing.shelf : 'today');
-  if (!REAL_SHELVES.includes(shelf)) return fail('bad-shelf', 'Pick a shelf: Today, This week or Big goal.');
+  if (!REAL_SHELVES.includes(shelf)) return fail('bad-shelf', 'Pick one of the three shelves.');
   let price = existing ? existing.price : MIN_COINS;
   if (reward.price !== undefined) {
     price = fixPrice(reward.price);
     if (price !== Number(reward.price)) notes.push(`Price set to ${fmtCoins(price)} coins: prices are 10 or more, in steps of 5.`);
   }
   const active = reward.active !== undefined ? !!reward.active : (existing ? existing.active : true);
+  const perDay = reward.perDay !== undefined ? fixPerDay(reward.perDay) : (existing ? existing.perDay || null : null);
   const icon = reward.icon !== undefined ? (cleanText(reward.icon, LIMITS.icon) || '🎁') : (existing ? existing.icon : '🎁');
 
   if (existing && state.shop.goalRewardId === existing.id && price !== existing.price) {
@@ -462,10 +489,11 @@ export function saveReward(state, { reward } = {}) {
     existing.shelf = shelf;
     existing.price = price;
     existing.active = active;
+    existing.perDay = perDay;
     if (!active && state.shop.goalRewardId === existing.id) state.shop.goalRewardId = null;
     return done([], { reward: existing, notes });
   }
-  const made = { id: nextId(state, 'R', 4), name, icon, shelf, price, active, hatId: null, custom: true };
+  const made = { id: nextId(state, 'R', 4), name, icon, shelf, price, active, hatId: null, custom: true, perDay };
   state.shop.rewards.push(made);
   return done([], { reward: made, notes });
 }

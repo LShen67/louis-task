@@ -150,7 +150,7 @@ L.run(async (browser) => {
   // ---- Every screen, offline. ----
   const noProblem = async () => (await page.locator('.problem, .boot__fail:not([hidden])').count()) === 0 && !/having a rest|could not start|Try again/.test(await L.words(page));
   for (const [hash, name, must] of [
-    ['#/today', 'today', /Fun shelf/], ['#/tower', 'tower', /Sunny-day medals/], ['#/shop', 'shop', /Monster hats/],
+    ['#/today', 'today', /Fun shelf/], ['#/tower', 'tower', /Sunny-day medals/], ['#/shop', 'shop', /Things for my pet/], ['#/pet', 'pet', /Make it yours/],
     ['#/week', 'week', /This week/], ['#/coins', 'coins', /coins in your wallet/], ['#/timer', 'timer', /No timer is running/],
   ]) {
     await page.evaluate((h) => window.ltApp.go(h), hash);

@@ -14,7 +14,8 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  taskLibrary, blankTask, defaultRewards, defaultSettings, createState, taskName, fillNames,
+  REWARD_SET, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY,
+  taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
@@ -1256,7 +1257,7 @@ function normDays(value) {
 /**
  * Changes settings. `patch` may hold any of: childName, friendName, wake, lightsOut, schoolDays, schoolHoliday,
  * sunnyThreshold (2 to 5), autoApprove, goodnight, focus { minutes 15|20|25|30, lookSeconds 20|30|60, paidPerDay 1..4 },
- * sound, reduceMotion, theme, and useDeviceDate: true (a grown-up accepts the device date after the clock looked odd).
+ * sound, reduceMotion, petHunger, theme, and useDeviceDate: true (a grown-up accepts the device date after the clock looked odd).
  * Nothing is changed when any value is not valid.
  */
 export function saveSettings(state, { patch, now } = {}) {
@@ -1282,7 +1283,7 @@ export function saveSettings(state, { patch, now } = {}) {
       const days = normDays(v);
       if (!days) return bad('School days must be a list of weekdays.');
       next.schoolDays = days;
-    } else if (key === 'schoolHoliday' || key === 'autoApprove' || key === 'goodnight' || key === 'sound' || key === 'reduceMotion') {
+    } else if (key === 'schoolHoliday' || key === 'autoApprove' || key === 'goodnight' || key === 'sound' || key === 'reduceMotion' || key === 'petHunger') {
       next[key] = !!v;
     } else if (key === 'sunnyThreshold') {
       const n = Math.round(Number(v));
@@ -1437,6 +1438,8 @@ function entryLine(state, e) {
   }
   if (e.type === 'spend') {
     if (e.hatId) return { icon: '🎩', kind: 'hat', text: `Hat: ${name}` };
+    if (e.foodId) return { icon: (FOODS.find((f) => f.id === e.foodId) || FOODS[0]).icon, kind: 'food', text: `Food: ${name}` };
+    if (e.itemId) return { icon: '🐾', kind: 'pet', text: `For my pet: ${name}` };
     return { icon: '🎟️', kind: 'ticket', text: `Ticket: ${name}` };
   }
   if (e.type === 'refund') {
@@ -1832,6 +1835,11 @@ export function tick(state, now) {
 
   if (endTimers(state, at)) changed = true;
   if (foldHistory(state)) changed = true;
+  // Fed while the device date was wrong: the pet's day starts again from now.
+  if (new Date(state.pet.at).getTime() > at.getTime() + 60000) {
+    state.pet.at = iso(at);
+    changed = true;
+  }
 
   if (finish(state, at, [], true).length > 0) changed = true;
   if (state.meta.seq !== beforeSeq) changed = true;
@@ -1991,6 +1999,7 @@ export function sanitize(input, now) {
     st.theme = ds.theme;
   }
   if (typeof st.reduceMotion !== 'boolean') st.reduceMotion = false;
+  if (typeof st.petHunger !== 'boolean') st.petHunger = true;
 
   // ---- pin ----
   if (s.pin === undefined) s.pin = null;
@@ -2131,12 +2140,16 @@ export function sanitize(input, now) {
     settleTask(t);
     tasks.push(t);
   });
+  // Saved before the knife-and-fork card and the present rewards: both are brought in, once.
+  const older = isObj(s.shop) && s.shop.set !== REWARD_SET;
   for (const x of lib) {
     if (seenTasks.has(x.id)) continue;
-    x.active = false;
-    x.activeFrom = null;
+    const joins = older && x.id === 'cutlery';
+    const bedtime = joins ? tasks.find((y) => y.id === 'brush-pm') : null;
+    x.active = joins;
+    x.activeFrom = joins ? m.lastSeenDay : null;
     x.createdOn = startDayKey;
-    x.order = 2000 + x.order;
+    x.order = bedtime ? bedtime.order - 0.5 : 2000 + x.order;
     tasks.push(x);
   }
   tasks.sort((a, b) => a.order - b.order);
@@ -2309,6 +2322,11 @@ export function sanitize(input, now) {
   if (!Array.isArray(shop.rewards)) {
     shop.rewards = defaultRewards(100);
     note('The rewards were missing and were set to the usual ones.');
+    shop.set = REWARD_SET;
+  }
+  if (older && shop.set !== REWARD_SET) {
+    shop.rewards = shop.rewards.filter(isObj);
+    newerShop(shop, m.setupDone);
   }
   const rewardIds = new Set();
   const rewards = [];
@@ -2335,6 +2353,7 @@ export function sanitize(input, now) {
     r.price = price;
     if (typeof r.active !== 'boolean') r.active = r.active !== undefined ? !!r.active : true;
     if (typeof r.custom !== 'boolean') r.custom = false;
+    r.perDay = r.perDay ? clampInt(r.perDay, 1, 9, null) : null;
     rewardIds.add(r.id);
     rewards.push(r);
   }
@@ -2423,6 +2442,7 @@ export function sanitize(input, now) {
     }
     ownedIds.add(known.id);
     o.name = (typeof o.name === 'string' && cleanText(o.name, LIMITS.monsterName)) || known.name;
+    if (o.paint === undefined) o.paint = OWN_PAINT;
     owned.push(o);
   }
   const floorsUsed = new Set();
@@ -2466,6 +2486,32 @@ export function sanitize(input, now) {
     if (mo.wearing !== undefined) note('He was wearing a hat he does not own, so it was taken off.');
     mo.wearing = null;
   }
+
+  // ---- the pet ----
+  if (s.pet === undefined) s.pet = newPet(when);
+  if (!isObj(s.pet)) {
+    s.pet = newPet(when);
+    note('The pet could not be read and was set again.');
+  }
+  const pet = s.pet;
+  const known = (list, kind) => [...new Set((Array.isArray(list) ? list : []).filter((id) => PET_ITEMS.some((x) => x.id === id && (!kind || x.kind === kind))))];
+  const items = known(pet.items);
+  const has = (id, kind) => items.includes(id) && PET_ITEMS.some((x) => x.id === id && x.kind === kind);
+  const tidy = {
+    food: clampInt(pet.food, 0, TUMMY, 3),
+    at: isIso(pet.at) ? pet.at : when.toISOString(),
+    bites: clampInt(pet.bites, 0, 1e6, 0),
+    room: has(pet.room, 'room') ? pet.room : FIRST_ROOM,
+    extra: has(pet.extra, 'extra') ? pet.extra : null,
+    items,
+    out: known(pet.out, 'toy').filter((id) => items.includes(id)),
+    freePaint: pet.freePaint === true,
+  };
+  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, items: pet.items, out: pet.out, freePaint: pet.freePaint })) {
+    note('Something about the pet was not valid and was put right.');
+  }
+  s.pet = tidy;
+  for (const o of mo.owned) if (o.paint !== OWN_PAINT && !has(o.paint, 'paint')) o.paint = OWN_PAINT;
 
   // ---- records ----
   if (!isObj(s.records)) {

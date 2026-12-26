@@ -40,13 +40,13 @@ test('defaults: the fixed ids that the drawings rely on', () => {
   assert.equal(new Set(EMOJI).size, EMOJI.length, 'no picture twice');
 });
 
-test('defaults: the library has the 16 tasks, in order, with their ids', () => {
+test('defaults: the library has the 17 tasks, in order, with their ids', () => {
   const lib = taskLibrary();
   assert.deepEqual(lib.map((t) => t.id), [
-    'brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'brush-pm',
+    'brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm',
     'ready', 'outside', 'help', 'bag', 'read', 'bed',
   ]);
-  assert.deepEqual(lib.map((t) => t.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(lib.map((t) => t.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
   assert.deepEqual(lib.filter((t) => t.active).map((t) => t.id), NAMED_TASKS);
   assert.deepEqual(GENTLE_TASKS, ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play']);
   // A fresh copy every time.
@@ -106,6 +106,7 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     focus: ['20 minutes of work, then 20 seconds looking far away.', 'Your eyes need a rest from close-up work.'],
     chess: ['One whole game, win, lose or draw.', 'You chose a game. Every game teaches you something.'],
     play: ['About 20 minutes of a game you both chose.', 'Playing together is one of the best bits of the day.'],
+    cutlery: ['Knife and fork for the whole meal. Hands only for things like bread.', 'Eating neatly makes the table nicer for everyone.'],
     'brush-pm': ["2 minutes, last thing before bed. Spit, don't rinse.", 'Night-time brushing looks after your teeth while you sleep.'],
     ready: ['Dressed, shoes on, bag by the door.', 'When you get yourself ready, the morning is yours.'],
     outside: ['30 minutes outdoors.', 'Daylight and far-away views are good for growing eyes.'],
@@ -143,13 +144,13 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
   const price = (list, id) => list.find((x) => x.id === id).price;
   const real = r.filter((x) => x.shelf !== 'hat');
   assert.deepEqual(real.map((x) => [x.shelf, x.price]), [
-    ['today', 30], ['today', 40], ['today', 50], ['today', 70],
-    ['week', 150], ['week', 150], ['week', 200], ['week', 250],
-    ['big', 800], ['big', 1200], ['big', 1600],
+    ['today', 50], ['week', 400], ['week', 400], ['big', 800], ['big', 1500],
   ]);
-  assert.equal(real[0].name, 'Choose the music in the car');
-  assert.equal(real[4].name, 'Choose the family film');
-  assert.equal(real[9].name, 'Outing you choose (swimming, bowling, climbing)');
+  assert.deepEqual(real.map((x) => x.name), [
+    '10 minutes of screen time', 'Choose the family film', 'Chess night where you set the rules', 'Friend over to play', 'Family outing you choose',
+  ]);
+  assert.deepEqual(real.map((x) => x.perDay), [2, null, null, null, null], 'screen time at most twice a day');
+  assert.ok(real.every((x) => !/new |buy|book|toy/i.test(x.name)), 'nothing here is a thing to buy');
   for (const shelf of ['today', 'week', 'big']) assert.ok(real.filter((x) => x.shelf === shelf).length <= 4);
   const hats = r.filter((x) => x.shelf === 'hat');
   assert.deepEqual(hats.map((x) => x.hatId), ['crown', 'wizard', 'knight', 'pirate', 'party', 'scarf']);
@@ -159,16 +160,7 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
 
   // Gentle start: real rewards priced for a typical day of 60, rounded to the nearest 10; hats stay at 30.
   const g = defaultRewards(60);
-  assert.equal(price(g, 'r-music'), 20); // 18
-  assert.equal(price(g, 'r-story'), 20); // 24
-  assert.equal(price(g, 'r-game'), 30);
-  assert.equal(price(g, 'r-show'), 40); // 42
-  assert.equal(price(g, 'r-film'), 90);
-  assert.equal(price(g, 'r-make'), 120);
-  assert.equal(price(g, 'r-friend'), 150);
-  assert.equal(price(g, 'r-book'), 480);
-  assert.equal(price(g, 'r-outing'), 720);
-  assert.equal(price(g, 'r-set'), 960);
+  assert.deepEqual(['r-screen', 'r-film', 'r-friend', 'r-outing'].map((id) => price(g, id)), [30, 240, 480, 900]);
   assert.ok(g.filter((x) => x.shelf === 'hat').every((x) => x.price === 30));
   for (const x of [...r, ...g, ...defaultRewards(5)]) assert.ok(x.price >= 10 && x.price % 5 === 0);
 });
@@ -176,7 +168,7 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
 test('defaults: a new state has every part, and nothing else', () => {
   const now = at(MON, '08:00');
   const s = createState(now);
-  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'records', 'timer']);
+  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'pet', 'records', 'timer']);
   assert.equal(s.schema, 1);
   assert.equal(s.meta.createdAt, now.toISOString());
   assert.equal(s.meta.seq, 0);
@@ -191,10 +183,10 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.deepEqual(usualSettings, {
     childName: '', friendName: '', wake: '07:00', lightsOut: '20:00', schoolDays: [1, 2, 3, 4, 5], schoolHoliday: false,
     sunnyThreshold: 3, autoApprove: true, goodnight: true,
-    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon',
+    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon', petHunger: true,
   });
   assert.equal(s.pin, null);
-  assert.equal(s.tasks.length, 16);
+  assert.equal(s.tasks.length, 17);
   for (const t of s.tasks) {
     for (const k of ['id', 'name', 'icon', 'kind', 'block', 'coins', 'coinsNext', 'coinsNextFrom', 'repeat', 'schoolOnly', 'mode',
       'allowNoneSet', 'nextDayOnly', 'timer', 'steps', 'stepLabels', 'jobs', 'doneMeans', 'why', 'note', 'active', 'stage',
@@ -210,7 +202,8 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.deepEqual(s.shop.tickets, []);
   assert.deepEqual(s.shop.wishes, []);
   assert.equal(s.shop.goalRewardId, null);
-  assert.equal(s.shop.rewards.length, 17);
+  assert.equal(s.shop.rewards.length, 11);
+  assert.deepEqual(s.pet, { food: 3, at: now.toISOString(), bites: 0, room: 'meadow', extra: null, items: [], out: [], freePaint: true });
   const { flagsReached, ...monsters } = s.monsters;
   assert.equal(flagsReached, 0);
   assert.deepEqual(monsters, { companionId: null, owned: [], eggs: 0, floorReached: 0, stage: 0, hats: [], wearing: null });

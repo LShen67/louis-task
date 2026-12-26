@@ -1,0 +1,284 @@
+// His pet: hunger, food, tricks, looks and the room. Also screen time's daily limit, and older saved data.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import * as rules from '../js/rules.js';
+import * as shop from '../js/shop.js';
+import * as levels from '../js/levels.js';
+import * as backup from '../js/backup.js';
+import * as petRules from '../js/pet.js';
+import { FOODS, PET_ITEMS, TRICKS, TUMMY } from '../js/defaults.js';
+import { addDays } from '../js/time.js';
+import { MON, TUE, WED, at, plus, ok, bad, setup, checkInvariants } from './kit.test.mjs';
+
+/** A state with about `coins` coins, all seen. */
+function rich(coins, opts) {
+  const state = setup(opts);
+  for (let i = 0; i < coins; i += 30) ok(rules.grownupBonus(state, { amount: 30, reason: 'started', now: at(MON, '06:50') }));
+  rules.markDelivered(state);
+  return state;
+}
+const n = (state, now) => petRules.tummy(state, now).n;
+
+test('pet: it gets one bite hungrier at breakfast time and one at teatime, and stops at empty', () => {
+  const state = setup();                                                 // set up at 06:45 with 3 bites
+  assert.equal(n(state, at(MON, '06:50')), 3);
+  assert.equal(n(state, at(MON, '07:00')), 2, 'breakfast is at wake-up time');
+  assert.equal(n(state, at(MON, '17:29')), 2);
+  assert.equal(n(state, at(MON, '17:30')), 1, 'tea is when the evening begins');
+  assert.deepEqual(petRules.tummy(state, at(MON, '18:00')), { n: 1, of: 5, level: 'peckish', words: 'Getting hungry' });
+  assert.equal(petRules.tummy(state, at(TUE, '07:00')).level, 'hungry');
+  assert.equal(n(state, at(addDays(MON, 40), '12:00')), 0, 'a long time away is no worse than a day');
+  // The times follow the settings.
+  ok(rules.saveSettings(state, { patch: { wake: '08:30' }, now: at(MON, '06:50') }));
+  assert.equal(n(state, at(MON, '08:00')), 3);
+  assert.equal(n(state, at(MON, '08:30')), 2);
+});
+
+test('pet: hunger never costs him anything but the food', () => {
+  const state = rich(120);
+  const before = JSON.stringify({ w: rules.wallet(state), l: levels.levelView(state, at(MON, '08:00')).stage, m: state.monsters });
+  ok(rules.tick(state, at(addDays(MON, 60), '12:00')));
+  assert.equal(petRules.petView(state, at(addDays(MON, 60), '12:00')).tummy.level, 'hungry');
+  assert.equal(JSON.stringify({ w: rules.wallet(state), l: levels.levelView(state, at(addDays(MON, 60), '12:00')).stage, m: state.monsters }), before);
+  // The smallest task pays for a snack.
+  assert.ok(Math.min(...FOODS.map((f) => f.price)) <= 10);
+});
+
+test('pet: food fills the tummy, costs its price, and what does not fit is refused', () => {
+  const state = rich(120);
+  const now = at(MON, '08:00');                                          // 2 of 5
+  const r = ok(petRules.feed(state, { foodId: 'sandwich', now }));
+  assert.equal(r.tummy.n, 4);
+  assert.equal(rules.wallet(state).balance, 100);
+  bad(petRules.feed(state, { foodId: 'sandwich', now: plus(now, 10) }), 'too-big');
+  ok(petRules.feed(state, { foodId: 'apple', now: plus(now, 20) }));
+  bad(petRules.feed(state, { foodId: 'apple', now: plus(now, 30) }), 'full');
+  assert.equal(rules.wallet(state).balance, 90, 'a refusal costs nothing');
+  assert.equal(n(state, at(MON, '17:30')), 4);
+  assert.equal(n(state, at(TUE, '18:00')), 2);
+  const line = rules.history(state, {})[0];
+  assert.deepEqual([line.icon, line.text, line.amount], ['🍎', 'Food: Crunchy apple', -10]);
+  assert.equal(rules.wallet(state).lifetime, 120, 'the Tower does not mind');
+  bad(petRules.feed(state, { foodId: 'gravel', now }), 'no-food');
+  const poor = setup();
+  assert.equal(bad(petRules.feed(poor, { foodId: 'apple', now }), 'not-enough').toGo, 10);
+  bad(petRules.feed(setup({ starter: false }), { foodId: 'apple', now }), 'no-pet');
+  checkInvariants(state, plus(now, 40), []);
+});
+
+test('pet: two bites a day keep it happy, which is about 20 coins', () => {
+  const state = rich(600);
+  let spent = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const now = at(addDays(MON, i), '18:00');
+    ok(rules.tick(state, now));
+    const before = rules.wallet(state).balance;
+    while (petRules.feed(state, { foodId: 'apple', now }).ok) { /* until it is full */ }
+    spent += before - rules.wallet(state).balance;
+    assert.equal(n(state, now), TUMMY);
+  }
+  assert.equal(spent, 40 + 13 * 20, 'the first day fills it up, then 20 coins a day');
+});
+
+test('pet: with "gets hungry" switched off it never does', () => {
+  const state = setup();
+  ok(rules.saveSettings(state, { patch: { petHunger: false }, now: at(MON, '07:00') }));
+  const t = petRules.tummy(state, at(addDays(MON, 30), '12:00'));
+  assert.equal(t.n, 2);
+  assert.equal(t.level, 'fine');
+});
+
+test('pet: being fed teaches it tricks, one at a time, and each is told once', () => {
+  const state = rich(3000);
+  const learned = [];
+  for (let i = 0; i < 70; i += 1) {
+    const now = at(addDays(MON, i), '18:00');
+    ok(rules.tick(state, now));
+    for (;;) {
+      const r = petRules.feed(state, { foodId: 'apple', now });
+      if (!r.ok) break;
+      if (r.trick) learned.push([r.trick.id, state.pet.bites]);
+    }
+  }
+  assert.deepEqual(learned, TRICKS.map((t) => [t.id, t.at]));
+  const v = petRules.petView(state, at(addDays(MON, 70), '12:00'));
+  assert.ok(v.tricks.every((t) => t.known));
+  assert.equal(v.nextTrick, null);
+});
+
+test('pet: the first colour is free, then things cost coins and are his for good', () => {
+  const state = rich(300);
+  const now = at(MON, '08:00');
+  let v = petRules.petView(state, now);
+  assert.equal(v.paints[0].id, 'own');
+  assert.ok(v.paints.slice(1).every((p) => p.free && p.canBuy));
+  const free = ok(petRules.buyItem(state, { itemId: 'grape', now }));
+  assert.deepEqual([free.price, free.ledgerId], [0, null]);
+  assert.equal(rules.wallet(state).balance, 300);
+  assert.equal(levels.levelView(state, now).companion.paint, 'grape');
+  v = petRules.petView(state, now);
+  assert.ok(v.paints.slice(1).filter((p) => !p.owned).every((p) => p.price === 30 && !p.free));
+  bad(petRules.buyItem(state, { itemId: 'grape', now }), 'owned');
+
+  ok(petRules.buyItem(state, { itemId: 'cape', now }));
+  ok(petRules.buyItem(state, { itemId: 'beach', now }));
+  ok(petRules.buyItem(state, { itemId: 'ball', now }));
+  assert.equal(rules.wallet(state).balance, 300 - 60 - 80 - 40);
+  assert.deepEqual([state.pet.extra, state.pet.room, state.pet.out], ['cape', 'beach', ['ball']]);
+  // On, off and back again costs nothing.
+  ok(petRules.useItem(state, { itemId: 'cape' }));
+  ok(petRules.useItem(state, { itemId: 'ball' }));
+  ok(petRules.useItem(state, { itemId: 'meadow' }));
+  ok(petRules.useItem(state, { itemId: 'own' }));
+  assert.deepEqual([state.pet.extra, state.pet.room, state.pet.out, state.monsters.owned[0].paint], [null, 'meadow', [], 'own']);
+  ok(petRules.useItem(state, { itemId: 'grape' }));
+  bad(petRules.useItem(state, { itemId: 'space' }), 'not-owned');
+  bad(petRules.buyItem(state, { itemId: 'dragon', now }), 'no-item');
+  bad(petRules.buyItem(state, { itemId: 'space', now }), 'not-enough');
+  assert.equal(rules.history(state, {})[0].text, 'For my pet: Bouncy ball');
+  checkInvariants(state, now, []);
+});
+
+test('pet: "Oops, undo" gives the coins back for 10 minutes and takes the thing off', () => {
+  const state = rich(200);
+  const now = at(MON, '08:00');
+  ok(petRules.buyItem(state, { itemId: 'grape', now }));                 // the free one
+  const r = ok(petRules.buyItem(state, { itemId: 'sky', now: plus(now, 60) }));
+  assert.equal(petRules.petView(state, plus(now, 120)).undo.itemId, 'sky');
+  bad(petRules.undoItem(state, { ledgerId: r.ledgerId, now: plus(now, 60 + 601) }), 'too-late');
+  assert.equal(petRules.petView(state, plus(now, 60 + 601)).undo, null);
+  ok(petRules.undoItem(state, { ledgerId: r.ledgerId, now: plus(now, 120) }));
+  assert.equal(rules.wallet(state).balance, 210);
+  assert.equal(state.monsters.owned[0].paint, 'own');
+  assert.deepEqual(state.pet.items, ['grape']);
+  bad(petRules.undoItem(state, { ledgerId: r.ledgerId, now: plus(now, 130) }), 'already-undone');
+  assert.equal(rules.history(state, {}).length, 7, 'only the surprises: the pair is hidden');
+  checkInvariants(state, plus(now, 130), []);
+});
+
+test('pet: a device date that was wrong does not leave it fed for years, or starving', () => {
+  const state = rich(60);
+  ok(petRules.feed(state, { foodId: 'apple', now: at('2031-01-01', '12:00') }));
+  ok(rules.tick(state, at(MON, '18:00')));
+  assert.equal(state.pet.at, at(MON, '18:00').toISOString());
+  assert.equal(n(state, at(TUE, '07:00')), petRules.tummy(state, at(MON, '18:00')).n - 1);
+});
+
+test('pet: every item has a kind, a fair price and a short name', () => {
+  assert.equal(new Set([...PET_ITEMS.map((x) => x.id), 'own', 'meadow']).size, PET_ITEMS.length + 2);
+  for (const x of PET_ITEMS) {
+    assert.ok(['paint', 'extra', 'room', 'toy'].includes(x.kind));
+    assert.ok(x.price >= 30 && x.price <= 150 && x.price % 10 === 0);
+    assert.ok(x.name.length <= 16);
+  }
+});
+
+test('screen time: 10 minutes at a time, twice a day at most, and tickets cannot be piled up', () => {
+  const state = rich(600, { fresh: true });
+  const buy = (day, time) => shop.buy(state, { rewardId: 'r-screen', now: at(day, time) });
+  const card = (day, time) => shop.shopView(state, at(day, time)).shelves[0].items.find((x) => x.id === 'r-screen');
+  assert.equal(card(MON, '08:00').name, '10 minutes of screen time');
+  assert.equal(card(MON, '08:00').leftToday, 2);
+  const first = ok(buy(MON, '08:00'));
+  ok(buy(MON, '08:01'));
+  bad(buy(MON, '08:02'), 'day-limit');
+  assert.deepEqual([card(MON, '08:02').canBuy, card(MON, '08:02').limitText], [false, 'That is all for today. More tomorrow.']);
+  ok(rules.tick(state, at(TUE, '07:00')));
+  bad(buy(TUE, '08:00'), 'use-first');
+  ok(shop.markGiven(state, { ticketId: first.ticket.id, now: at(TUE, '08:01') }));
+  ok(buy(TUE, '08:02'));
+  bad(buy(TUE, '08:03'), 'use-first');
+  // A ticket handed back does not count.
+  const t = state.shop.tickets.filter((x) => x.state === 'waiting');
+  ok(shop.handBack(state, { ticketId: t[t.length - 1].id, by: 'child', now: at(TUE, '08:04') }));
+  ok(buy(TUE, '08:05'));
+  // A grown-up can change or drop the limit.
+  ok(shop.saveReward(state, { reward: { id: 'r-screen', perDay: 1 } }));
+  assert.equal(card(TUE, '08:06').canBuy, false);
+  ok(shop.saveReward(state, { reward: { id: 'r-screen', perDay: 0 } }));
+  assert.equal(card(TUE, '08:06').canBuy, true);
+  checkInvariants(state, at(TUE, '08:06'), []);
+});
+
+/** Saved data as the app wrote it before the pet and the present rewards. */
+function olderData(change) {
+  const state = setup();
+  if (change) change(state);
+  const doc = JSON.parse(JSON.stringify(state));
+  delete doc.pet;
+  delete doc.shop.set;
+  delete doc.settings.petHunger;
+  for (const r of doc.shop.rewards) delete r.perDay;
+  for (const o of doc.monsters.owned) delete o.paint;
+  doc.tasks = doc.tasks.filter((t) => t.id !== 'cutlery').map((t, i) => ({ ...t, order: i + 1 }));
+  return doc;
+}
+
+test('older data: the pet, the knife-and-fork card and the present rewards are brought in, once', () => {
+  let ticket;
+  const doc = olderData((state) => {
+    for (let i = 0; i < 4; i += 1) ok(rules.grownupBonus(state, { amount: 30, reason: 'started', now: at(MON, '08:00') }));
+    ticket = ok(shop.buy(state, { rewardId: 'r-music', now: at(MON, '09:00') })).ticket;
+    ok(shop.setRewardActive(state, { rewardId: 'r-make', active: false }));
+    ok(shop.saveReward(state, { reward: { name: 'Choose the pudding', shelf: 'week', price: 100 } }));
+    ok(rules.tick(state, at(TUE, '07:00')));
+  });
+  const { state, notes } = rules.sanitize(doc, at(TUE, '08:00'));
+  assert.deepEqual(notes, [], 'nothing was wrong, so nothing is reported as repaired');
+  const by = Object.fromEntries(state.shop.rewards.map((r) => [r.id, r]));
+  assert.deepEqual(state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id.replace(/^R\d+$/, 'theirs'), r.shelf, r.price]), [
+    ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-friend', 'big', 800], ['r-outing', 'big', 1500], ['theirs', 'week', 100],
+  ]);
+  for (const id of ['r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
+  assert.equal(by['r-screen'].perDay, 2);
+  assert.equal(state.shop.tickets.find((t) => t.id === ticket.id).state, 'waiting', 'a ticket he has stays good');
+  assert.equal(rules.wallet(state).balance, 90);
+
+  const card = state.tasks.find((t) => t.id === 'cutlery');
+  assert.deepEqual([card.active, card.activeFrom, card.coins], [true, TUE, 15]);
+  assert.equal(state.tasks[state.tasks.indexOf(card) + 1].id, 'brush-pm', 'just before bedtime teeth');
+  assert.ok(rules.dayView(state, null, at(TUE, '18:00')).cards.some((c) => c.taskId === 'cutlery'));
+  assert.equal(state.pet.food, 3);
+  assert.equal(state.pet.freePaint, true);
+  checkInvariants(state, at(TUE, '08:00'));
+
+  // Switching something back on, or the card off, lasts: it does not happen a second time.
+  ok(shop.setRewardActive(state, { rewardId: 'r-music', active: true }));
+  ok(rules.setTaskActive(state, { taskId: 'cutlery', active: false, now: at(TUE, '08:10') }));
+  const again = rules.sanitize(JSON.parse(JSON.stringify(state)), at(WED, '08:00'));
+  assert.deepEqual(again.notes, []);
+  assert.equal(again.state.shop.rewards.find((r) => r.id === 'r-music').active, true);
+  assert.equal(again.state.tasks.find((t) => t.id === 'cutlery').active, false);
+});
+
+test('older data: a goal he is saving for keeps its price, and one that has gone is cleared', () => {
+  const saving = rules.sanitize(olderData((s) => ok(shop.setGoal(s, { rewardId: 'r-outing' }))), at(MON, '08:00'));
+  assert.deepEqual(saving.notes, []);
+  assert.equal(saving.state.shop.goalRewardId, 'r-outing');
+  assert.equal(saving.state.shop.rewards.find((r) => r.id === 'r-outing').price, 1200);
+  const gone = rules.sanitize(olderData((s) => ok(shop.setGoal(s, { rewardId: 'r-book' }))), at(MON, '08:00'));
+  assert.deepEqual(gone.notes, []);
+  assert.equal(gone.state.shop.goalRewardId, null);
+  // A price the family chose for itself, far from the usual one, is left alone.
+  const own = rules.sanitize(olderData((s) => ok(shop.saveReward(s, { reward: { id: 'r-film', price: 900 } }))), at(MON, '08:00'));
+  assert.equal(own.state.shop.rewards.find((r) => r.id === 'r-film').price, 900);
+});
+
+test('older data: a backup from before still comes in, and damaged pets are put right', () => {
+  const file = JSON.stringify({ ...olderData(), app: 'louis-task', exportedAt: at(MON, '09:00').toISOString() });
+  const read = backup.readImport(file, at(TUE, '08:00'));
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.notes, []);
+  assert.equal(read.state.shop.set, 2);
+  for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
+    const doc = JSON.parse(JSON.stringify(setup()));
+    doc.pet = broken;
+    doc.monsters.owned[0].paint = 'invisible';
+    const out = rules.sanitize(doc, at(MON, '08:00'));
+    assert.ok(out.notes.length >= 1);
+    assert.equal(out.state.monsters.owned[0].paint, 'own');
+    assert.ok(petRules.petView(out.state, at(MON, '08:00')).tummy.n <= 5);
+    checkInvariants(out.state, at(MON, '08:00'));
+  }
+});

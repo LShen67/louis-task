@@ -1,10 +1,10 @@
 // Louis Task: the Tower.
 // Lifetime coins as floors, the bar to the next floor, eggs to hatch, his monsters, the companion's size,
-// hats, sunny-day medals and the "Things I just do" shelf. Every number comes from levels.levelView().
+// sunny-day medals and the "Things I just do" shelf. Every number comes from levels.levelView().
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { levelView, pickEgg, setCompanion, renameMonster, wearHat } from '../levels.js';
+import { levelView, pickEgg, setCompanion, renameMonster } from '../levels.js';
 import { LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -147,12 +147,12 @@ function hatched(app, monster) {
     ],
     actions: [
       {
-        label: 'Be my companion', icon: '🤝', id: 'tw-hatched-companion',
+        label: 'Make this my pet', icon: '🤝', id: 'tw-hatched-companion',
         onClick: () => {
           if (chosen) return;
           chosen = true;
           const result = app.commit((state) => setCompanion(state, { monsterId: monster.id }));
-          app.toast(result.ok ? monster.name + ' is your companion now.' : result.message);
+          app.toast(result.ok ? monster.name + ' is your pet now.' : result.message);
         },
       },
       { label: 'OK', kind: 'ghost', id: 'tw-hatched-ok' },
@@ -179,15 +179,16 @@ function companionCard(app, lv) {
   return ui.card({ class: 'tw-companion' },
     h('div.tw-companion__row', null,
       h('button.tw-companion__pic', {
-        type: 'button', id: 'tw-companion', 'aria-label': c.name + ', your companion. Change name',
+        type: 'button', id: 'tw-companion', 'aria-label': c.name + ', your pet. Change name',
         onclick: () => openMonster(app, c.id),
       }, ui.monster(app, { id: c.id, stage: c.stage, hat: c.hat, size: 'lg' })),
       h('div.tw-companion__info', null,
-        h('p.tw-companion__tag', null, 'My companion'),
+        h('p.tw-companion__tag', null, 'My pet'),
         h('h2.tw-companion__name', null, c.name),
         h('p.tw-companion__size', null, pips, h('span', null, 'Size ' + size + ' of ' + SIZES)),
         h('p.tw-companion__stars', null, ui.svg(ui.artMarkup('starSvg'), 'tw-companion__star'), h('span', null, stars)),
-        h('p.tw-companion__grow', { id: 'tw-grow' }, grow))),
+        h('p.tw-companion__grow', { id: 'tw-grow' }, grow),
+        ui.button('Visit ' + c.name, { kind: 'ghost', small: true, href: '#/pet', icon: '🐾', id: 'tw-to-pet' }))),
     c.captain ? h('p.tw-companion__captain', null, h('span.emoji', { 'aria-hidden': 'true' }, '🧢'), ' ' + c.name + ' wears the captain\'s hat today.') : null);
 }
 
@@ -196,14 +197,14 @@ function monstersSection(app, lv) {
   for (const m of lv.monsters) {
     grid.append(h('button', {
       class: ['tw-monster', m.isCompanion && 'is-companion'], type: 'button', id: 'tw-monster-' + m.id, dataset: { monster: m.id },
-      'aria-label': m.name + (m.isCompanion ? ', your companion' : '') + '. Open',
+      'aria-label': m.name + (m.isCompanion ? ', your pet' : '') + '. Open',
       onclick: () => openMonster(app, m.id),
     },
     ui.monster(app, { id: m.id, stage: m.stage, hat: m.isCompanion && lv.companion ? lv.companion.hat : null }),
     h('span.tw-monster__name', null, m.name),
-    m.isCompanion ? h('span.tw-monster__tag', null, 'Companion') : null));
+    m.isCompanion ? h('span.tw-monster__tag', null, 'My pet') : null));
   }
-  const words = lv.monsters.length === 1 ? 'More monsters hatch from Tower eggs.' : 'Tap one to rename it or make it your companion.';
+  const words = lv.monsters.length === 1 ? 'More monsters hatch from Tower eggs.' : 'Tap one to rename it or make it your pet.';
   return ui.section('My monsters', h('p.tw-hint', null, words), grid);
 }
 
@@ -232,12 +233,12 @@ function openMonster(app, id) {
       h('div.tw-sheet__pic', null, ui.monster(app, {
         id, stage: m.stage, size: 'lg', hat: m.isCompanion && lv.companion ? lv.companion.hat : null,
       })),
-      m.isCompanion ? h('p.center', null, h('span.tw-monster__tag', null, 'Your companion')) : null,
+      m.isCompanion ? h('p.center', null, h('span.tw-monster__tag', null, 'Your pet')) : null,
       nameField('Name', m.name, 'tw-name', (v) => { name = v; }),
     ],
     actions: [
       m.isCompanion ? null : {
-        label: 'Be my companion', icon: '🤝', id: 'tw-make-companion',
+        label: 'Make this my pet', icon: '🤝', id: 'tw-make-companion',
         onClick: () => {
           if (chosen) return true;
           if (!saveName()) return false;
@@ -249,7 +250,7 @@ function openMonster(app, id) {
           chosen = true;
           audio.done();
           const now = view(app).companion;
-          app.toast((now ? now.name : 'This one') + ' is your companion now.');
+          app.toast((now ? now.name : 'This one') + ' is your pet now.');
           return true;
         },
       },
@@ -262,36 +263,8 @@ function openMonster(app, id) {
 }
 
 // ---------------------------------------------------------------------------
-// Hats, medals, things I just do
+// Medals, things I just do
 // ---------------------------------------------------------------------------
-
-function hatsSection(app, lv) {
-  const owned = lv.hats.filter((x) => x.owned);
-  if (!owned.length) {
-    return ui.section('My hats', ui.card({ flat: true, class: 'tw-nohats' },
-      h('p', null, 'No hats yet. Monster hats are in the Shop.'),
-      h('div', null, ui.button('See the hats', { kind: 'ghost', href: '#/shop', icon: '🎩', id: 'tw-to-shop' }))));
-  }
-  const grid = h('div.tw-hats');
-  for (const hat of owned) {
-    grid.append(h('button.tw-hat', {
-      type: 'button', id: 'tw-hat-' + hat.id, 'aria-pressed': hat.wearing ? 'true' : 'false', dataset: { hat: hat.id },
-      'aria-label': hat.name + (hat.wearing ? '. On. Tap to take it off' : '. Tap to wear'),
-      onclick: () => {
-        const result = app.commit((state) => wearHat(state, { hatId: hat.wearing ? null : hat.id }));
-        if (result.ok) audio.done();
-        else app.toast(result.message);
-      },
-    },
-    ui.svg(ui.artMarkup('hatSvg', hat.id), 'tw-hat__pic'),
-    h('span.tw-hat__name', null, hat.name),
-    h('span.tw-hat__state', null, hat.wearing ? 'On' : 'Wear')));
-  }
-  const captain = lv.companion && lv.companion.captain;
-  return ui.section('My hats',
-    h('p.tw-hint', null, captain ? 'The captain\'s hat is on today. Your own hat comes back tomorrow.' : 'Tap a hat to wear it. Tap again to take it off.'),
-    grid);
-}
 
 function medalsCard(lv) {
   const card = ui.card({ class: 'tw-medals', title: 'Sunny-day medals' });
@@ -337,7 +310,6 @@ export function render(app, root) {
     eggCard(app, lv),
     companionCard(app, lv),
     monstersSection(app, lv),
-    hatsSection(app, lv),
     medalsCard(lv),
     graduatedSection(lv));
   body.append(h('div.tw-layout', null, side, main));

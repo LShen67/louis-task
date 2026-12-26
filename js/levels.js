@@ -4,7 +4,7 @@
 
 import { addDays, mondayOf, dayKey } from './time.js';
 import {
-  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, LIMITS,
+  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, OWN_PAINT, LIMITS,
   appDay, seqOf, cleanText, fail, done, taskName, tasksInOrder,
 } from './defaults.js';
 
@@ -300,6 +300,8 @@ export function levelView(state, now) {
       id: companionOwned.id,
       name: companionOwned.name,
       stage,
+      paint: companionOwned.paint || OWN_PAINT,
+      extra: (state.pet && state.pet.extra) || null,
       wearing: m.wearing || null,
       captain: captainToday,
       hat: captainToday ? CAPTAIN_HAT : (m.wearing || null),
@@ -339,7 +341,7 @@ export function levelView(state, now) {
     nextOffer: eggOffer(state),
     monsters: (m.owned || []).map((o) => ({
       id: o.id, name: o.name, floor: o.floor, isCompanion: o.id === m.companionId,
-      stage: o.id === m.companionId ? stage : 0,
+      stage: o.id === m.companionId ? stage : 0, paint: o.paint || OWN_PAINT,
     })),
     companion,
     soloStars: stars,
@@ -372,7 +374,7 @@ export function pickStarter(state, { monsterId, name } = {}) {
   const m = state.monsters;
   if ((m.owned || []).length > 0) return fail('already-picked', 'You already have your first monster.');
   const given = cleanText(name, LIMITS.monsterName) || monsterDefault(monsterId);
-  m.owned = [{ id: monsterId, name: given, floor: 0 }];
+  m.owned = [{ id: monsterId, name: given, floor: 0, paint: OWN_PAINT }];
   m.companionId = monsterId;
   return done([], { monster: m.owned[0] });
 }
@@ -386,7 +388,7 @@ export function pickEgg(state, { monsterId, name } = {}) {
   const usedFloors = new Set((m.owned || []).map((o) => o.floor));
   let floor = 0;
   while (usedFloors.has(floor)) floor += 1;
-  const monster = { id: monsterId, name: cleanText(name, LIMITS.monsterName) || monsterDefault(monsterId), floor };
+  const monster = { id: monsterId, name: cleanText(name, LIMITS.monsterName) || monsterDefault(monsterId), floor, paint: OWN_PAINT };
   m.owned.push(monster);
   m.eggs -= 1;
   if (!m.companionId) m.companionId = monsterId;

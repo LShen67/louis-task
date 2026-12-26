@@ -151,6 +151,6 @@ test('setup: a brand-new state can be looked at before setup is finished', () =>
     shop.shopView(state, now);
   });
   assert.equal(rules.lastNight(state, now).count, 0);
-  assert.equal(shop.typicalDay(state, now), 100);
+  assert.equal(shop.typicalDay(state, now), 110);
   assert.deepEqual(rules.wallet(state), { balance: 0, pending: 0, lifetime: 0 });
 });

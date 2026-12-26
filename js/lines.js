@@ -111,6 +111,20 @@ const TASKS = {
       'Chess puzzles done. That took careful looking.',
     ],
   },
+  cutlery: {
+    solo: [
+      'Knife and fork all by yourself. Smart eating.',
+      'You remembered your knife and fork on your own.',
+      'Nobody had to ask. You ate like a king.',
+      'Tidy fingers, tidy plate. All your own work.',
+    ],
+    reminded: [
+      'Knife and fork used. Well done.',
+      'You kept going with your knife and fork.',
+      'A whole meal with a knife and fork.',
+      'Neat eating today.',
+    ],
+  },
   'brush-pm': {
     solo: [
       'You brushed your teeth at bedtime on your own.',

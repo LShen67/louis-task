@@ -8,6 +8,7 @@ import { UNDO_MINUTES } from '../defaults.js';
 import { levelView } from '../levels.js';
 import * as lines from '../lines.js';
 import * as fx from '../fx.js';
+import { tummy } from '../pet.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown per part of the day before the "More" fold
@@ -31,10 +32,12 @@ function heroNode(app, view, mem, now) {
     part: view.tab, name: view.childName, left: view.left.inTab, leftAll: view.left.count,
     cards: view.cards.length, nothingLeft: view.allDone.nothingLeft, seed: view.day,
   });
-  const text = recent ? mem.said.text : greeting;
+  const belly = view.companion ? tummy(app.state, now) : null;
+  const hungry = !!belly && belly.level === 'hungry';
+  const text = recent ? mem.said.text : hungry ? `My tummy is rumbling${view.childName ? `, ${view.childName}` : ''}. Can you feed me?` : greeting;
   const says = ui.monsterSays(app, {
     text, stage: c.stage, hat: c.hat === undefined ? undefined : c.hat,
-    mood: view.captain.hat || view.allDone.nothingLeft ? 'cheer' : 'happy', wrapClass: 'td-hero__says',
+    mood: hungry && !recent ? 'hungry' : view.captain.hat || view.allDone.nothingLeft ? 'cheer' : 'happy', wrapClass: 'td-hero__says',
   });
   const bubble = says.querySelector('.bubble');
   if (bubble) {
@@ -59,6 +62,9 @@ function heroNode(app, view, mem, now) {
     hero.append(ui.h('p.td-solo', { id: 'td-solo', dataset: { stars: String(n) } },
       artSpan('starSvg', 'td-solo__star'),
       ui.h('span.td-solo__text', null, words)));
+  }
+  if (belly && (hungry || belly.level === 'peckish')) {
+    hero.append(ui.h('div.td-feed', null, ui.button(`Feed ${view.companion.name || 'my pet'}`, { href: '#/pet', kind: hungry ? 'gold' : 'ghost', small: true, icon: '🍎', id: 'td-feed' })));
   }
   return hero;
 }
@@ -220,7 +226,7 @@ function tabsNode(app, view, mem) {
 function allDoneNode(app, view, mem) {
   const c = view.companion || {};
   const sec = ui.h('section.td-alldone', { 'aria-label': 'All done', dataset: { allDone: 'true' } });
-  const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat });
+  const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra });
   const scene = ui.h('div.card.td-alldone__scene', null,
     markup ? ui.h('div.td-alldone__art', { 'aria-hidden': 'true', html: markup }) : ui.monster(app, { size: 'lg' }),
     ui.h('h2.td-alldone__title', null, "That's everything. Go and play."));

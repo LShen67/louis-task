@@ -15,8 +15,12 @@ to the home screen of a tablet, phone or Chromebook.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
   without a reminder earns gold stars, and stars help the companion monster grow.
+- **My Pet.** His first monster is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
+  teatime. He chooses its colour, hats, extras, room and toys, and it learns tricks as it is fed. A hungry pet asks for a
+  snack and does no tricks until it has eaten; it never gets ill, shrinks or runs away. A grown-up can switch hunger off.
 - **Tower.** Coins earned over time build a tower floor by floor. New floors bring eggs that hatch into new monsters.
-- **Shop.** Coins swap for a golden ticket for a reward, to show to a grown-up. A ticket can be handed back for a
+- **Shop.** Coins swap for a golden ticket for a treat, to show to a grown-up: 10 minutes of screen time (at most twice a
+  day, set by a grown-up) or, later, something to do together. Nothing in it is a thing to buy. A ticket can be handed back for a
   full refund until it has been used. A wish list lets the child suggest new rewards.
 - **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening
@@ -111,12 +115,12 @@ node tests/e2e/first-run.cjs
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | the page, the install manifest and the offline service worker |
 | `css/base.css` | the design system: colours, three themes, the page frame and shared components |
-| `css/child.css`, `css/more.css`, `css/parent.css` | styles for the child's screens and the grown-up screens |
+| `css/child.css`, `css/more.css`, `css/pet.css`, `css/parent.css` | styles for the child's screens and the grown-up screens |
 | `js/main.js` | starts the app: routing, the once-a-minute tick, the PIN lock, themes |
 | `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
-| `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
+| `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
-| `js/art.js`, `icons/` | the drawings (coin, tower, monsters, hats) and the app icons |
+| `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, tower, monsters, hats, rooms, toys) and the app icons |
 | `js/views/` | one file per screen |
 | `fonts/` | the Fredoka typeface, served from here |
 | `tests/` | rule tests and end-to-end scripts |

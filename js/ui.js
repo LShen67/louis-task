@@ -77,6 +77,7 @@ const ICONS = {
   today: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8.2 12.4l2.8 2.8 5-6"/>',
   tower: '<path d="M5 21h14M7.5 21V11.5h9V21M5.5 11.5V4.5h3v2.2h2V4.5h3v2.2h2V4.5h3v7z"/><path d="M12 21v-4"/>',
   shop: '<path d="M4 10l1.6-5.5h12.8L20 10M5.5 12.5V20h13v-7.5"/><path d="M4 10a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0A2.7 2.7 0 0020 10M10 20v-4.5h4V20"/>',
+  paw: '<path d="M12 12.5c-3.2 0-5.6 2.6-5.6 5 0 1.700 1.300 2.700 2.900 2.700 1 0 1.800-.5 2.700-.5s1.700.5 2.700.5c1.600 0 2.900-1 2.900-2.700 0-2.400-2.400-5-5.600-5z"/><ellipse cx="5.300" cy="11" rx="1.700" ry="2.200"/><ellipse cx="9.400" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="14.600" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="18.700" cy="11" rx="1.700" ry="2.200"/>',
   week: '<rect x="4" y="5.5" width="16" height="15" rx="4"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01"/>',
   home: '<path d="M4 11.5L12 4l8 7.5M6.5 10v10h11V10M10 20v-5h4v5"/>',
   tasks: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2.2M4 12l1 1 2-2.2M4 17.5l1 1 2-2.2"/>',
@@ -633,9 +634,13 @@ export function monster(app, opts) {
   const isCompanion = !o.id || o.id === m.companionId;
   const stage = o.stage !== undefined ? o.stage : (isCompanion ? (m.stage || 0) : 0);
   const hat = o.hat !== undefined ? o.hat : (isCompanion ? (m.wearing || null) : null);
-  const el = svg(artMarkup('monsterSvg', id, { stage, hat, mood: o.mood || 'happy' }),
-    ['monster', o.size && o.size !== 'md' ? 'monster--' + o.size : '', o.class]);
   const owned = (m.owned || []).find((x) => x && x.id === id);
+  // His own choices: each monster has its colour, and the companion wears what he picked in My Pet.
+  const paint = o.paint !== undefined ? o.paint : (owned && owned.paint) || null;
+  const pet = (app && app.state && app.state.pet) || {};
+  const extra = o.extra !== undefined ? o.extra : (isCompanion ? pet.extra || null : null);
+  const el = svg(artMarkup('monsterSvg', id, { stage, hat, paint, extra, mood: o.mood || 'happy' }),
+    ['monster', o.size && o.size !== 'md' ? 'monster--' + o.size : '', o.class]);
   const name = o.label || (owned && owned.name) || '';
   if (name) {
     el.setAttribute('role', 'img');
@@ -1078,8 +1083,9 @@ export function toast(text, opts) {
 
 const CHILD_TABS = [
   { id: 'today', label: 'Today', hash: '#/today', icon: 'today' },
-  { id: 'tower', label: 'Tower', hash: '#/tower', icon: 'tower' },
+  { id: 'pet', label: 'My Pet', hash: '#/pet', icon: 'paw' },
   { id: 'shop', label: 'Shop', hash: '#/shop', icon: 'shop' },
+  { id: 'tower', label: 'Tower', hash: '#/tower', icon: 'tower' },
   { id: 'week', label: 'My Week', hash: '#/week', icon: 'week' },
 ];
 
@@ -1141,7 +1147,7 @@ export function keyButton(app) {
     n ? h('span.key-btn__badge', { 'aria-hidden': 'true' }, String(n), h('span.key-btn__badge-word', null, 'waiting')) : null);
 }
 
-/** The bottom bar: Today, Tower, Shop, My Week. active is one of 'today', 'tower', 'shop', 'week' or null. */
+/** The bottom bar: Today, My Pet, Shop, Tower, My Week. active is one of their ids or null. */
 export function bottomBar(app, active) {
   const inner = h('div.bottombar__inner');
   for (const t of CHILD_TABS) {

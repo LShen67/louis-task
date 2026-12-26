@@ -125,7 +125,7 @@ async function home(page, tag) {
   await toastGone(page);
   await page.click('#wish-price-' + w1.id);
   await page.waitForSelector('#wish-save');
-  check(tag + 'pricing a wish: full shelves are marked, and the estimate is shown', /Today \(full\)/.test(await L.text(page, '.sheet')) && /At about 100 coins a day/.test(await L.text(page, '#wish-estimate')));
+  check(tag + 'pricing a wish: full shelves are marked, and the estimate is shown', /Small \(full\)/.test(await L.text(page, '.sheet')) && /At about 100 coins a day/.test(await L.text(page, '#wish-estimate')));
   await L.checkLayout(page, tag + 'price-a-wish sheet');
   await page.click('#wish-save');
   await page.waitForFunction(() => !document.querySelector('.sheet'));
@@ -228,7 +228,7 @@ async function week(page, tag) {
 
 async function tasks(page, tag) {
   await tab(page, 'tasks', 'parent/tasks');
-  check(tag + 'Tasks lists the library: 10 on, 6 off', /10 on, 6 off/.test(await L.words(page)) && (await page.locator('[id^="task-on-"]').count()) === 16);
+  check(tag + 'Tasks lists the library: 10 on, 7 off', /10 on, 7 off/.test(await L.words(page)) && (await page.locator('[id^="task-on-"]').count()) === 17);
   await L.checkLayout(page, tag + 'grown-ups Tasks');
   await L.shot(page, tag + 'tasks', true);
 

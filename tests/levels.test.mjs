@@ -117,12 +117,12 @@ test('levels: the two eggs on offer are the first two not yet owned; the other c
   bad(levels.pickEgg(state, { monsterId: 'dragon', now: at(MON) }), 'not-on-offer');
 
   const first = ok(levels.pickEgg(state, { monsterId: 'hoppit', name: 'Bounce', now: at(MON) }));
-  assert.deepEqual(first.monster, { id: 'hoppit', name: 'Bounce', floor: 1 });
+  assert.deepEqual(first.monster, { id: 'hoppit', name: 'Bounce', floor: 1, paint: 'own' });
   v = levels.levelView(state, at(MON, '12:00'));
   assert.equal(v.eggs, 1);
   assert.deepEqual(v.offer.map((m) => m.id), ['rookle', 'slantle'], 'Rookle comes back, with the next one along');
   const second = ok(levels.pickEgg(state, { monsterId: 'rookle', now: at(MON) }));
-  assert.deepEqual(second.monster, { id: 'rookle', name: 'Rookle', floor: 2 });
+  assert.deepEqual(second.monster, { id: 'rookle', name: 'Rookle', floor: 2, paint: 'own' });
   assert.equal(state.monsters.eggs, 0);
   assert.deepEqual(levels.levelView(state, at(MON, '12:00')).offer, []);
   assert.deepEqual(levels.levelView(state, at(MON, '12:00')).nextOffer.map((m) => m.id), ['slantle', 'zoomra']);
@@ -134,7 +134,7 @@ test('levels: the two eggs on offer are the first two not yet owned; the other c
 test('levels: twelve monsters in all: the starter and eleven eggs', () => {
   const state = setup({ starter: false });
   ok(levels.pickStarter(state, { monsterId: 'blinkle', name: '' }));
-  assert.deepEqual(state.monsters.owned, [{ id: 'blinkle', name: 'Blinkle', floor: 0 }]);
+  assert.deepEqual(state.monsters.owned, [{ id: 'blinkle', name: 'Blinkle', floor: 0, paint: 'own' }]);
   give(state, 8000);
   for (let i = 0; i < 11; i += 1) {
     const offer = levels.levelView(state, at(MON, '12:00')).offer;

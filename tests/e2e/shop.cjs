@@ -1,5 +1,5 @@
 // The Shop and the Tower as he uses them: the goal bar, "N to go", the swap sheet in the engine's own words,
-// a golden ticket and its full refund, a hat with its "Oops, undo", a wish typed with markup, pinning a goal,
+// a golden ticket and its full refund, a wish typed with markup, pinning a goal,
 // hatching an egg, the closed shutter outside shop hours, and "A grown-up is here" opening it.
 // Run: node tests/e2e/shop.cjs [base address]     (default http://127.0.0.1:9331/)
 'use strict';
@@ -27,7 +27,7 @@ async function shopFlow(page, tag) {
     && (await page.locator('[data-shelf="week"] [data-reward]').count()) === 4 && (await page.locator('[data-shelf="big"] [data-reward]').count()) === 3);
   check(tag + 'a reward he cannot afford shows "N to go" and no button', /225 to go/.test(await L.text(page, '[data-reward="r-book"]')) && (await page.locator('#sh-get-r-book').count()) === 0
     && /625 to go/.test(await L.text(page, '[data-reward="r-outing"]')));
-  check(tag + 'six hats at 30 coins, and monsters are not for sale', (await page.locator('[data-hat]').count()) === 6 && !/Pawnkin|Rookle|Hoppit/.test(words));
+  check(tag + 'the way to things for his pet, and monsters are not for sale', (await page.getAttribute('#sh-to-pet', 'href')) === '#/pet' && !/Pawnkin|Rookle|Hoppit/.test(words));
   check(tag + 'no sales, offers or countdowns', !/sale|offer|only today|hurry|limited|% off|ends in|left!/i.test(words));
   await L.checkLayout(page, tag + 'Shop');
   await L.shot(page, tag + 'shop', true);
@@ -36,7 +36,7 @@ async function shopFlow(page, tag) {
   const after = await L.read(page, "return shop.shopView(state, now).shelves[1].items.find((i) => i.id === 'r-film').after.text;");
   await page.click('#sh-get-r-film');
   await page.waitForSelector('#sh-yes');
-  check(tag + 'the swap sheet asks "Swap 150 coins for Choose the family film?"', (await L.text(page, '#sh-ask')) === 'Swap 150 coins for Choose the family film?');
+  check(tag + 'the swap sheet asks before anything is swapped', (await L.text(page, '#sh-ask')) === 'Swap 150 coins for: Choose the family film?');
   check(tag + 'and says what will be left, in the engine\'s words', (await L.text(page, '#sh-after')) === after && after === 'You will have 425 left. Your goal bar will show 425 of 800.', after);
   check(tag + 'two buttons: "Yes, get my ticket" and "Keep my coins"', /Yes, get my ticket/.test(await L.text(page, '#sh-yes')) && /Keep my coins/.test(await L.text(page, '#sh-keep')));
   await L.checkLayout(page, tag + 'swap sheet');
@@ -73,29 +73,8 @@ async function shopFlow(page, tag) {
   check(tag + 'a ticket handed back is refunded in full', (await L.wallet(page)).balance === 575 && s.shop.tickets[0].state === 'returned' && (await page.locator('.sh-ticket--waiting').count()) === 0);
   await L.forward(page, 4000);
 
-  // ---- A hat: his at once, with a 10-minute "Oops, undo" and no countdown. ----
-  await page.click('#sh-hat-wizard');
-  await page.waitForSelector('#sh-yes');
-  check(tag + 'a hat asks "Swap 30 coins for the Wizard hat?"', (await L.text(page, '#sh-ask')) === 'Swap 30 coins for the Wizard hat?' && /Yes, get my hat/.test(await L.text(page, '#sh-yes')));
-  await page.click('#sh-yes');
-  await page.waitForSelector('#sh-hat-ok');
-  check(tag + 'the hat is his at once and his monster wears it', (await L.state(page)).monsters.wearing === 'wizard' && (await L.wallet(page)).balance === 545);
-  await L.shot(page, tag + 'hat-yours');
-  await page.click('#sh-hat-oops');
-  await page.waitForTimeout(200);
-  s = await L.state(page);
-  check(tag + '"Oops, undo" gives the 30 coins back and takes the hat off', (await L.wallet(page)).balance === 575 && !s.monsters.hats.includes('wizard') && s.monsters.wearing === null);
-  await L.forward(page, 4000);
-  await page.click('#sh-hat-crown');
-  await page.waitForSelector('#sh-yes');
-  await page.click('#sh-yes');
-  await page.waitForSelector('#sh-hat-ok');
-  await page.click('#sh-hat-ok');
-  await page.waitForSelector('#sh-undo');
-  check(tag + 'the Shop keeps an "Oops, undo" for the hat, with no countdown', !/\d+\s*(min|sec|:)/i.test(await L.text(page, '#sh-undo')));
-  await L.forward(page, 11 * 60000, 400);
-  check(tag + 'after 10 minutes the undo has gone, and the hat stays', (await page.locator('#sh-undo').count()) === 0 && (await L.state(page)).monsters.hats.includes('crown'));
-  check(tag + 'a hat he owns cannot be bought twice', (await page.locator('#sh-hat-crown').count()) === 0 && (await L.engine(page, "return shop.buy(state, { rewardId: 'hat-crown', now });")).error === 'owned');
+  // ---- Hats and the other things for his pet have their own screen (pet.cjs). ----
+  await L.engine(page, "return shop.buy(state, { rewardId: 'hat-crown', now });");
 
   // ---- A wish: typed text is always plain characters. ----
   await page.click('#sh-wish');
@@ -141,12 +120,7 @@ async function shopFlow(page, tag) {
   check(tag + 'the egg hatches: a second monster with the typed name, shown as text', s.monsters.owned.length === 2 && s.monsters.owned[1].id === 'rookle' && s.monsters.owned[1].name === '<i>Bri</i>' && s.monsters.eggs === 2
     && (await page.locator('#tw-monster-rookle i').count()) === 0 && /<i>Bri<\/i>/.test(await L.text(page, '#tw-monster-rookle')));
   check(tag + 'the other egg comes back next time', (await L.read(page, 'return levels.levelView(state, now).offer.map((m) => m.id);')).includes('hoppit'));
-  await page.click('#tw-hat-crown');
-  await page.waitForTimeout(150);
-  check(tag + 'tapping a hat takes it off, tapping again puts it on', (await L.state(page)).monsters.wearing === null);
-  await page.click('#tw-hat-crown');
-  await page.waitForTimeout(150);
-  check(tag + 'the hat is back on', (await L.state(page)).monsters.wearing === 'crown');
+  check(tag + 'the Tower leads to his pet', (await page.getAttribute('#tw-to-pet', 'href')) === '#/pet' && /Visit Rooky/.test(await L.text(page, '#tw-to-pet')));
 
   // ---- My Week: his own numbers, no crosses, no red. ----
   await page.click('.bottombar__btn[data-tab="week"]');
@@ -185,7 +159,7 @@ async function shopFlow(page, tag) {
   check(tag + 'a ticket can still be shown while the shop is closed', (await page.locator('.sh-ticket--waiting').count()) === 1);
 
   s = await L.state(page);
-  check(tag + 'the history holds every swap, hand-back and hat', s.ledger.filter((e) => e.type === 'spend').length === 4 && s.ledger.filter((e) => e.type === 'refund').length >= 1);
+  check(tag + 'the history holds every swap, hand-back and hat', s.ledger.filter((e) => e.type === 'spend').length === 3 && s.ledger.filter((e) => e.type === 'refund').length >= 1);
   await L.checkInvariants(page, tag + 'after shopping');
 }
 

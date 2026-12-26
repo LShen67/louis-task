@@ -4,18 +4,19 @@
 // Also exports the sheets Home shares: openPriceWish, openDeclineWish, openHandBack, giveTicket.
 
 import * as ui from '../ui.js';
-import { SHELVES, LIMITS, EMOJI, MAX_PER_SHELF } from '../defaults.js';
+import { SHELVES, LIMITS, EMOJI, MAX_PER_SHELF, FOODS, PET_ITEMS } from '../defaults.js';
 import {
   shopView, typicalDay, estimate, economyWarnings, saveReward, setRewardActive,
   priceWish, declineWish, handBack, markGiven,
 } from '../shop.js';
 import { today } from '../rules.js';
+import { levelView } from '../levels.js';
 import { dayKey } from '../time.js';
 import { formError, reasonPicker, priceControl, item, switchEl } from './pinpad.js';
 
 const { h } = ui;
 
-const REWARD_EMOJI = ['🎵', '📚', '🎲', '📺', '🎬', '♟️', '🛠️', '🏠', '📘', '🎟️', '🎁', '🍿', '🏕️', '🎳', '🧗', '🏊', '🎨', '🧁', '🚲', '🎈'];
+const REWARD_EMOJI = ['📺', '🎵', '📚', '🎲', '🎬', '♟️', '🛠️', '🏠', '📘', '🎟️', '🎁', '🍿', '🏕️', '🎳', '🧗', '🏊', '🎨', '🧁', '🚲', '🎈'];
 
 function round10(n) {
   return Math.max(10, Math.round(n / 10) * 10);
@@ -24,7 +25,7 @@ function round10(n) {
 /** The suggested price range for a shelf at a typical day of T coins: [low, high]. */
 export function priceRange(shelf, typical) {
   const t = Math.max(10, Number(typical) || 100);
-  if (shelf === 'week') return [round10(1.5 * t), round10(3 * t)];
+  if (shelf === 'week') return [round10(3 * t), round10(5 * t)];
   if (shelf === 'big') return [round10(8 * t), round10(16 * t)];
   return [30, Math.max(30, round10((2 * t) / 3))];
 }
@@ -81,7 +82,7 @@ export function openPriceWish(app, wish) {
         h('span.field__label', null, 'Shelf'),
         ui.segmented({
           label: 'Shelf', value: shelf,
-          options: SHELVES.map((s) => ({ value: s.id, label: s.label + (isFull(s.id) ? ' (full)' : '') })),
+          options: SHELVES.map((s) => ({ value: s.id, label: s.short + (isFull(s.id) ? ' (full)' : '') })),
           onChange: (v) => {
             shelf = v;
             if (!touched) price.set(priceRange(v, typical)[0]);
@@ -249,6 +250,7 @@ function openRewardForm(app, reward, shelfId) {
   const isGoal = !!reward && state.shop.goalRewardId === reward.id;
   const draft = {
     name: reward ? reward.name : '', icon: reward ? reward.icon : '🎁', shelf: reward ? reward.shelf : (shelfId || 'today'),
+    perDay: (reward && reward.perDay) || 0,
   };
   const err = formError('reward-error');
   let touched = !isNew;
@@ -290,7 +292,7 @@ function openRewardForm(app, reward, shelfId) {
         h('div.pa-picture', null, shown, gridBtn),
         grid),
       ui.field('Shelf', ui.segmented({
-        label: 'Shelf', value: draft.shelf, options: SHELVES.map((s) => ({ value: s.id, label: s.label })),
+        label: 'Shelf', value: draft.shelf, options: SHELVES.map((s) => ({ value: s.id, label: s.short })),
         onChange: (v) => {
           draft.shelf = v;
           if (!touched && !isGoal) price.set(priceRange(v, typical)[0]);
@@ -301,6 +303,11 @@ function openRewardForm(app, reward, shelfId) {
         h('span.field__label', null, 'Price in coins (tens, from 10)'),
         price.el, est, range,
         isGoal ? ui.note('This is his goal, so its price is frozen until he buys it or picks another.', { icon: '📌' }) : null),
+      h('div.pa-setting', { id: 'reward-limit' },
+        h('div.pa-setting__text', null,
+          h('span.bold', null, 'The most in one day'),
+          h('span.muted.small', null, '0 means no limit. Unused tickets cannot be piled up beyond this either.')),
+        ui.stepper({ value: draft.perDay, min: 0, max: 9, label: 'The most in one day', onChange: (n) => { draft.perDay = n; } })),
       err.el,
     ],
     actions: [
@@ -312,7 +319,7 @@ function openRewardForm(app, reward, shelfId) {
             err.show('Give the reward a name.');
             return false;
           }
-          const patch = { name: draft.name, icon: draft.icon, shelf: draft.shelf };
+          const patch = { name: draft.name, icon: draft.icon, shelf: draft.shelf, perDay: draft.perDay };
           if (!isGoal) patch.price = price.get();
           if (!isNew) patch.id = reward.id;
           const result = app.commit((s) => saveReward(s, { reward: patch }));
@@ -339,8 +346,9 @@ function economyCard(app, typical) {
     h('p', { id: 'rw-typical' }, 'A typical day is about ', h('strong', null, ui.fmt(typical) + ' coins'), '.'),
     h('p.muted.small', null, 'Worked out from the tasks that are on. After two weeks it follows what he really earns.'),
     h('ul.pa-bullets.small', null,
-      h('li', null, 'Today shelf: ' + rangeWords('today', typical) + '. Keep one reward at 30, so a treat is never more than a day away.'),
-      h('li', null, 'This week: ' + rangeWords('week', typical) + '.'),
+      h('li', null, 'His pet: food from ' + Math.min(...FOODS.map((f) => f.price)) + ' coins, about 20 a day. These small swaps need no grown-up.'),
+      h('li', null, 'Screen time and small treats: ' + rangeWords('today', typical) + '.'),
+      h('li', null, 'Save up: ' + rangeWords('week', typical) + '.'),
       h('li', null, 'Big goal: ' + rangeWords('big', typical) + '.')));
   if (warnings.length) {
     for (const w of warnings) card.append(ui.note(w.text, { warn: true, icon: '⚖️', class: 'pa-economy-warning' }));
@@ -379,6 +387,7 @@ function rewardItem(app, reward, typical) {
       },
     }),
     under: [
+      reward.active && reward.perDay ? h('span.tag.tag--line', null, 'At most ' + reward.perDay + ' a day') : null,
       isGoal ? h('span.tag.pa-goal-tag', null, '📌 His goal: price frozen at ' + ui.fmt(reward.price)) : null,
       !reward.active ? h('span.tag.tag--line', null, 'Off the shelf') : null,
     ],
@@ -408,15 +417,14 @@ function shelfSection(app, shelf, typical) {
         : on.length + ' of ' + MAX_PER_SHELF + ' on the shelf.')));
 }
 
-function hatsSection(app) {
-  const hats = app.state.shop.rewards.filter((r) => r.shelf === 'hat' && r.active);
-  if (!hats.length) return null;
-  return ui.section('In the app',
-    ui.list(ui.row({
-      icon: '🎩', title: 'Monster hats (' + hats.length + ')',
-      sub: 'Always in the shop. His at once, with a 10-minute undo. Monsters are never for sale: they come from the Tower.',
-      end: ui.coins(hats[0].price, { size: 'sm' }),
-    })));
+function petSection(app) {
+  const name = (levelView(app.state, app.now()).companion || {}).name || 'His pet';
+  const low = Math.min(...PET_ITEMS.map((x) => x.price));
+  const high = Math.max(...PET_ITEMS.map((x) => x.price));
+  return ui.section('His pet, in the app',
+    h('div.list', null,
+      ui.row({ icon: '🍎', title: 'Food for ' + name, sub: 'It gets a little hungry at breakfast time and at teatime. Settings has a switch for this.', end: ui.coins(FOODS[0].price, { size: 'sm' }) }),
+      ui.row({ icon: '🎨', title: 'Colours, hats, extras, rooms and toys', sub: low + ' to ' + high + ' coins each. His for good, with a 10-minute undo. New monsters are never for sale: they come from the Tower.' })));
 }
 
 function ticketsSection(app, view) {
@@ -481,8 +489,7 @@ export function render(app, root) {
 
   const shelves = h('div.stack.stack--loose.pa-rewards__shelves');
   for (const shelf of SHELVES) shelves.append(shelfSection(app, shelf, typical));
-  const hats = hatsSection(app);
-  if (hats) shelves.append(hats);
+  shelves.prepend(petSection(app));
 
   // Phones: what he can earn, then the shelves, then tickets and wishes. From 720 px the shelves sit on the left.
   body.append(h('div.pa-rewards', null,

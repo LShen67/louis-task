@@ -312,8 +312,8 @@ function stepFour(app, body, mem) {
     hats.length
       ? ui.section('In the app',
         ui.list(ui.row({
-          icon: '🎩', title: 'Monster hats (' + hats.length + ')',
-          sub: 'His at once. About 1 day of saving each.', end: ui.coins(hats[0].price, { size: 'sm' }),
+          icon: '🐾', title: 'His pet: food, colours, hats, rooms and toys',
+          sub: 'His at once, from 10 coins. Small swaps that need no grown-up.', end: ui.coins(10, { size: 'sm' }),
         })))
       : null,
     ui.note('Rewards here are time together and small choices. No sweets and no later bedtimes are suggested.', { icon: '🎟️' }),

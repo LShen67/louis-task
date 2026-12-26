@@ -33,7 +33,7 @@ export function render(app, root) {
   let markup = '';
   if (companion) {
     const hat = companion.wearing === undefined ? companion.hat : companion.wearing;
-    markup = ui.artMarkup('sleepSvg', companion.id, { stage: companion.stage, hat: hat || null });
+    markup = ui.artMarkup('sleepSvg', companion.id, { stage: companion.stage, hat: hat || null, paint: companion.paint, extra: companion.extra });
   }
   if (!markup) markup = skyMarkup();
   const who = companion && companion.name ? `${companion.name} is asleep` : 'A quiet night sky';

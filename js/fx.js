@@ -373,7 +373,7 @@ function heroNode(app, plan) {
   if (hero.kind === 'medal') return artNode(ui.artMarkup('medalSvg', hero.n), 'fx-art--medal');
   if (hero.kind === 'graduation') return artNode(ui.artMarkup('medalSvg', 'task'), 'fx-art--medal');
   if (hero.kind === 'allDone') {
-    const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat });
+    const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra });
     if (markup) return artNode(markup, 'fx-art--hammock');
     return ui.monster(app, { mood: 'cheer', size: 'lg', class: 'fx-art--monster' });
   }

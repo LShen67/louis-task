@@ -253,14 +253,12 @@
 }
 
 /* His monsters */
-.tw-monsters,
-.tw-hats {
+.tw-monsters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-3);
 }
-.tw-monster,
-.tw-hat {
+.tw-monster {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -277,8 +275,7 @@
   box-shadow: 0 4px 0 var(--line), 0 6px 14px var(--shade);
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.tw-monster:active,
-.tw-hat:active {
+.tw-monster:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--line), 0 2px 6px var(--shade);
 }
@@ -290,8 +287,7 @@
   border-color: var(--brand);
   box-shadow: none;
 }
-.tw-monster__name,
-.tw-hat__name {
+.tw-monster__name {
   max-width: 100%;
   font-size: var(--fs-m);
   font-weight: 600;
@@ -310,34 +306,6 @@
 }
 
 /* Hats he owns: the one he wears has a solid outline and a filled "On" pill. */
-.tw-hat {
-  padding-top: var(--s-3);
-}
-.tw-hat__pic {
-  width: 60px;
-  height: 60px;
-}
-.tw-hat__state {
-  padding: 2px 14px;
-  font-size: var(--fs-s);
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--ink);
-  border: 2px solid var(--line-strong);
-  border-radius: var(--r-pill);
-}
-.tw-hat[aria-pressed="true"] {
-  border-color: var(--brand);
-  box-shadow: none;
-}
-.tw-hat[aria-pressed="true"] .tw-hat__state {
-  color: var(--on-brand);
-  background: var(--brand);
-  border-color: var(--brand);
-}
-.tw-nohats {
-  font-size: var(--fs-m);
-}
 
 /* Medals: seven in a row. A medal still to come is the pale drawing with a quiet number. */
 .tw-medals__count,
@@ -420,8 +388,7 @@
     width: 144px;
     height: 168px;
   }
-  .tw-monsters,
-  .tw-hats {
+  .tw-monsters {
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   }
   .tw-monster .monster {
@@ -585,10 +552,6 @@
   font-size: 64px;
   line-height: 1;
 }
-.sh-sheet__hat {
-  width: 96px;
-  height: 96px;
-}
 .sh-sheet__ask {
   font-size: var(--fs-xl);
   font-weight: 700;
@@ -608,85 +571,6 @@
 }
 
 /* Hats */
-.sh-hats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-3);
-}
-.sh-hat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  min-height: var(--tap);
-  padding: var(--s-3) var(--s-1);
-  text-align: center;
-  color: var(--ink);
-  background: var(--surface);
-  border: 3px solid transparent;
-  border-radius: var(--r-l);
-  box-shadow: 0 2px 10px var(--shade);
-}
-.sh-hat--can {
-  box-shadow: 0 4px 0 var(--line), 0 6px 14px var(--shade);
-  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
-}
-.sh-hat--can:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--line), 0 2px 6px var(--shade);
-}
-.sh-hat--owned {
-  border-color: var(--ok);
-  box-shadow: none;
-}
-.sh-hat--far {
-  background: transparent;
-  border: 2px dotted var(--line-strong);
-  box-shadow: none;
-}
-.sh-hat__pic {
-  width: 56px;
-  height: 56px;
-}
-.sh-hat__name {
-  max-width: 100%;
-  font-size: var(--fs-m);
-  font-weight: 600;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.sh-hat__get {
-  padding: 3px 14px;
-  font-size: var(--fs-s);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--on-gold);
-  background: var(--gold);
-  border-radius: var(--r-pill);
-  box-shadow: 0 2px 0 var(--gold-edge);
-}
-.sh-hat__togo {
-  font-size: var(--fs-s);
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.sh-hat__yours {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 12px 3px 8px;
-  font-size: var(--fs-s);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--on-tint);
-  background: var(--tint);
-  border-radius: var(--r-pill);
-}
-.sh-hat__yours .icon {
-  width: 16px;
-  height: 16px;
-}
 .sh-undo {
   display: flex;
   flex-wrap: wrap;
@@ -915,9 +799,6 @@
 }
 
 @media (min-width: 720px) {
-  .sh-hats {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
   .sh-tickets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4);
@@ -1638,10 +1519,6 @@
   height: auto;
   aspect-ratio: 160 / 152;
 }
-.we-how__egg {
-  width: 30px;
-  height: 36px;
-}
 
 @media (min-width: 720px) {
   .we-step {
@@ -1684,12 +1561,37 @@
   .we-how__tower {
     width: 64px;
   }
-  .we-how__egg {
-    width: 35px;
-    height: 42px;
-  }
   .we-how__title,
   .we-how__text {
     align-self: start;
   }
+}
+
+/* The way from the Shop to My Pet, and a reward with a daily limit. */
+.sh-pet {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.sh-pet__words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sh-pet__words > b {
+  font-weight: 700;
+}
+.sh-pet__words > span {
+  font-size: var(--fs-m);
+  color: var(--ink-soft);
+}
+.sh-limit,
+.sh-card__limit {
+  font-size: var(--fs-m);
+  font-weight: 600;
+  color: var(--ink-soft);
 }
