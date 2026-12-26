@@ -10,7 +10,8 @@ to the home screen of a tablet, phone or Chromebook.
 ## What it does
 
 - **Today.** Picture cards for the morning, the afternoon and the evening. Tap a card when the job is done. Cards with a
-  timer (teeth, music practice, the "look far away" eye break) run the timer first.
+  timer (teeth, music practice, the "look far away" eye break) run the timer first,
+  or he taps "I have already done it" and the coins land at once.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things

@@ -50,6 +50,8 @@ export const MESSAGES = {
   'goodnight': 'It is Goodnight time. Timers start again in the morning.',
   'timer-running': 'Another timer is running. Finish or stop it first.',
   'no-running-timer': 'No timer is running.',
+  'eyes-done': 'Coins for this are done for today.',
+  'eyes-soon': 'You have just had an eye break. The next one comes after some more work.',
   'too-early': 'Not yet. Keep going a little longer.',
   'not-pending': 'That one is not waiting for a grown-up.',
   'bad-amount': 'A surprise bonus is 10, 20 or 30 coins.',
@@ -311,9 +313,10 @@ function musicLengths(task) {
  *   by 'child' (the default): today, or yesterday for evening cards until tonight's Goodnight ("Last night").
  *   by 'parent': any of the last 7 days ("Added by a grown-up"); paid at once even for check tasks.
  * how: 'solo' | 'reminded' for must-dos. variant: 'mini' | 'full' for music tasks. job: the job he picked.
- * A child tick today on a brush or music task needs that task's timer to have run long enough.
+ * A child tick today on a brush or music task needs that task's timer to have run long enough, or `already`:
+ * he says he has done it without the timer.
  */
-export function completeTask(state, { taskId, day, how, variant, job, now, by } = {}) {
+export function completeTask(state, { taskId, day, how, variant, job, now, by, already } = {}) {
   const at = toDate(now);
   const t = appDay(state, at);
   const theDay = day || t;
@@ -344,7 +347,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by } 
   let kindOfSession = null;
   if (timerType === 'music') kindOfSession = variant === 'mini' ? 'mini' : (variant === 'full' ? 'full' : null);
   let usedTimer = false;
-  if (!isParent && theDay === t && (timerType === 'brush' || timerType === 'music')) {
+  if (!isParent && !already && theDay === t && (timerType === 'brush' || timerType === 'music')) {
     const tm = state.timer;
     if (!tm || tm.taskId !== taskId) return no('need-timer');
     const elapsed = (at.getTime() - new Date(tm.startedAt).getTime()) / 1000;
@@ -393,7 +396,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by } 
       quiet: task.kind === 'fun', day: theDay, name,
     });
   }
-  if (usedTimer) state.timer = null;
+  if (usedTimer || (already && state.timer && state.timer.taskId === taskId)) state.timer = null;
   events.push(...evaluateDay(state, theDay, at, { cause: tick.id, away: isParent }));
   return done(finish(state, at, events, isParent), { tickId: tick.id, tick, day: theDay });
 }
@@ -717,17 +720,40 @@ export function focusFinish(state, { now } = {}) {
     state.timer = null;
     return no('no-task');
   }
+  const late = ls - new Date(tm.chimeAt).getTime() > LOOK_WINDOW_MINUTES * 60000;
+  return logFocus(state, task, at, { late, activity: tm.activity || null, lookMode: tm.lookMode || 'look' });
+}
+
+/**
+ * "I have already done it" for an eye break without the timer. It pays like any other, up to the paid sessions of a day,
+ * and no sooner after the last one than a session takes.
+ */
+export function focusAlready(state, { taskId, now } = {}) {
+  const at = toDate(now);
+  const task = findTask(state, taskId);
+  if (!task || task.kind !== 'focus') return no('no-task');
+  if (isGoodnight(state.settings, at)) return no('goodnight');
+  const day = appDay(state, at);
+  if (!isScheduled(state, task, day)) return no('not-scheduled');
+  const { minutes, paidPerDay } = focusSettings(state);
+  if (focusCounts(state, day).paid >= paidPerDay) return no('eyes-done');
+  const before = (state.days[day] && state.days[day].ticks[taskId]) || [];
+  if (before.some((s) => Math.abs(at.getTime() - new Date(s.at).getTime()) < minutes * 60000)) return no('eyes-soon');
+  return logFocus(state, task, at, { late: false, activity: null, lookMode: 'look' });
+}
+
+/** Writes one finished focus session down, pays it if it counts, and puts a running focus timer away. */
+function logFocus(state, task, at, { late, activity, lookMode }) {
   const day = appDay(state, at);
   const d = getDay(state, day, true);
   const counts = focusCounts(state, day);
   const cap = focusSettings(state).paidPerDay;
-  const late = ls - new Date(tm.chimeAt).getTime() > LOOK_WINDOW_MINUTES * 60000;
   const overCap = counts.paid >= cap;
   const paid = !late && !overCap;
   const coins = paid ? coinsOn(task, day) : 0;
   const tick = {
     id: nextId(state, 'K', 6), state: 'done', how: null, variant: null, coins, at: iso(at), by: 'child',
-    ledgerId: null, job: null, paid, activity: tm.activity || null, lookMode: tm.lookMode || 'look',
+    ledgerId: null, job: null, paid, activity, lookMode,
   };
   if (!d.ticks[task.id]) d.ticks[task.id] = [];
   d.ticks[task.id].push(tick);
@@ -739,7 +765,7 @@ export function focusFinish(state, { now } = {}) {
     tick.ledgerId = entry.id;
     events.push({ type: 'earn', amount: coins, taskId: task.id, tickId: tick.id, how: null, variant: null, quiet: false, focus: true, n, day, name });
   }
-  state.timer = null;
+  if (state.timer && state.timer.type === 'focus') state.timer = null;
   events.push(...evaluateDay(state, day, at, { cause: tick.id, away: false }));
   return done(finish(state, at, events, false), {
     tickId: tick.id,

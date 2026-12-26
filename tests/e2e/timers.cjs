@@ -244,6 +244,71 @@ L.run(async (browser) => {
   problems.push(...ctx.problems);
   await ctx.context.close();
 
+  // "I have already done it": coins at once, without the timer.
+  {
+    const c4 = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
+    const p4 = c4.page;
+    await L.seed(p4, { start: L.at(MON, '06:45') });
+    const openCard = async (id) => {
+      await L.clearMoment(p4);
+      await L.showCard(p4, id);
+      await p4.click('#td-card-' + id);
+      await p4.waitForSelector('.sheet #td-start');
+    };
+    const balance = async () => (await L.wallet(p4)).balance;
+
+    await openCard('violin');
+    await L.checkLayout(p4, 'violin sheet');
+    await L.shot(p4, 'already-violin');
+    await p4.click('#td-already');
+    check('already: violin asks how long first', (await p4.locator('#td-done-solo').isDisabled()) && (await p4.locator('#td-length-full').count()) === 1);
+    await p4.click('#td-already-back');
+    check('already: "Back" shows the timer again', (await p4.locator('.sheet #td-start').count()) === 1);
+    await p4.click('#td-already');
+    await p4.click('#td-length-full');
+    await L.checkLayout(p4, 'already, how long');
+    await L.shot(p4, 'already-length');
+    await p4.click('#td-done-solo');
+    await p4.waitForFunction(() => window.ltApp.wallet().balance === 15);
+    check('already: the full session pays 15 at once', (await p4.getAttribute('#td-card-violin', 'data-status')) === 'solo');
+
+    // The timer is already running: the way out is on its screen too.
+    await start(p4, 'piano');
+    await L.forward(p4, 60000);
+    await L.checkLayout(p4, 'music timer with "already"');
+    await L.shot(p4, 'already-timer');
+    await p4.click('#td-already');
+    await p4.click('#td-length-mini');
+    await L.forward(p4, 2000);
+    await p4.click('#td-done-reminded');
+    await p4.waitForFunction(() => window.ltApp.route.name === 'today');
+    await p4.waitForSelector('.fx-moment');
+    let s4 = await L.state(p4);
+    check('already: from the running timer the mini pays 10 and the timer goes', (await balance()) === 25 && s4.timer === null && s4.days[MON].ticks.piano[0].variant === 'mini');
+
+    await openCard('brush-am');
+    await p4.click('#td-already');
+    check('already: teeth do not ask for a length', (await p4.locator('#td-length-full').count()) === 0);
+    await p4.click('#td-done-reminded');
+    await p4.waitForFunction(() => window.ltApp.wallet().balance === 35);
+    check('already: teeth pay their 10', true);
+
+    await L.clearMoment(p4);
+    await p4.click('#td-focus');
+    await p4.click('.sheet #td-already');
+    await p4.waitForFunction(() => window.ltApp.wallet().balance === 45);
+    check('already: an eye break pays its 10', (await L.state(p4)).days[MON].ticks.focus.length === 1);
+    await L.clearMoment(p4);
+    await p4.click('#td-focus');
+    await p4.click('.sheet #td-already');
+    await p4.waitForTimeout(200);
+    check('already: the next eye break waits until there was time for one', (await balance()) === 45 && /just had an eye break/.test(await p4.locator('body').innerText()));
+    await L.closeSheets(p4);
+    await L.checkInvariants(p4, 'after "I have already done it"');
+    problems.push(...c4.problems);
+    await c4.context.close();
+  }
+
   // A brush timer already running at Goodnight may finish; a music session past 5:00 is saved as a mini.
   {
     const c2 = await L.open(browser, Object.assign({}, L.TABLET, { time: L.at(MON, '18:59') }));

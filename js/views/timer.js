@@ -9,7 +9,7 @@ import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import * as rules from '../rules.js';
 import * as lines from '../lines.js';
-import { doneButtons, askHeader, startTimerFor, eyeDots } from './tasksheet.js';
+import { doneButtons, askHeader, startTimerFor, eyeDots, alreadyButton, openTaskSheet, openFocusSheet } from './tasksheet.js';
 
 const CORNERS = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
 const RESULT_MS = 10 * 60 * 1000;      // how long a finished far-look stays on this screen
@@ -302,6 +302,7 @@ function drawBrush(app, root, view, mem) {
   const dots = ui.h('div.tm-steps', { 'aria-hidden': 'true' },
     CORNERS.map((name, i) => ui.h('span', { class: ['tm-steps__dot', i < view.quarter && 'is-done', i === view.quarter && 'is-on'] })));
   body.append(ring, time, corner, dots,
+    alreadyButton(() => openTaskSheet(app, view.taskId, { already: true })),
     stopLink('Stop', () => stopNow(app, mem, "Stopped early. Nothing was saved, and that's fine.")));
 
   return (cur) => {
@@ -384,6 +385,7 @@ function drawMusic(app, root, view, mem) {
     } else {
       body.append(ui.h('p.tm-lead', null, 'Play away. The ring fills as you go.'));
     }
+    if (!view.fullReached) body.append(alreadyButton(() => openTaskSheet(app, view.taskId, { already: true })));
     body.append(stopLink('Stop', () => {
       const cur = rules.timerView(app.state, app.now());
       const early = !(cur && cur.miniReached);
@@ -436,6 +438,7 @@ function drawFocus(app, root, view, mem) {
     });
     body.append(ring, ui.h('p.tm-lead', null, 'When it chimes, look far away within 10 minutes.'));
     if (!view.coinsLeft) body.append(ui.h('p.tm-note', { id: 'tm-cap' }, 'Coins for this are done for today. The timer still works.'));
+    if (view.coinsLeft) body.append(alreadyButton(() => openFocusSheet(app)));
     body.append(stopLink('Stop', () => confirmStop(app, mem)));
     return (cur) => {
       ring.setFrac(cur.elapsed / cur.total);

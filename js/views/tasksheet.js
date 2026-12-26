@@ -189,26 +189,41 @@ function focusActivityFor(card) {
   return null;
 }
 
-/** Opens the sheet for one of today's cards. Returns the sheet, or null when the task is not on today's list. */
-export function openTaskSheet(app, taskId) {
+/** "I have already done it": the way past a timer for something he did without it. */
+export function alreadyButton(onClick) {
+  return ui.button('I have already done it', { kind: 'ghost', icon: '✅', block: true, id: 'td-already', onClick });
+}
+
+/**
+ * Opens the sheet for one of today's cards. Returns the sheet, or null when the task is not on today's list.
+ * opts.already: open it at "I have already done it" (from the timer screen).
+ */
+export function openTaskSheet(app, taskId, opts) {
   const first = findCard(app, taskId).card;
   if (!first) return null;
-  const local = { mode: 'main', job: null };
+  const local = { mode: opts && opts.already ? 'already' : 'main', job: null, variant: null };
   const sheet = ui.sheet({ title: first.name, class: 'td-sheet', label: first.name });
   sheet.el.dataset.sheetTask = String(taskId);
 
   const redraw = () => redrawKeepingFocus(sheet, draw);
 
-  function tick(how) {
+  function tick(how, more) {
     const from = rectOfTask(taskId);
-    todayMem(app).fresh = taskId;
-    const result = app.commit((s) => rules.completeTask(s, { taskId, how, job: local.job || undefined, now: app.now() }));
+    const onTimer = app.route.name === 'timer';
+    if (!onTimer) todayMem(app).fresh = taskId;
+    const result = app.commit((s) => rules.completeTask(s, Object.assign({ taskId, how, job: local.job || undefined, now: app.now() }, more)), { silent: onTimer });
     if (!result.ok) {
       app.toast(result.message);
       redraw();
       return;
     }
     sheet.close();
+    if (onTimer) {
+      // As after a timer: the coins land on Today.
+      app.mem.pendingFx = { events: result.events, taskId, at: Date.now() };
+      app.go('#/today');
+      return;
+    }
     if (result.events && result.events.length) app.celebrate(result.events, { from, onClose: backToCard });
     else backToCard();
   }
@@ -283,6 +298,47 @@ export function openTaskSheet(app, taskId) {
     }));
   }
 
+  /** Which length (when they pay differently), then how it went. */
+  function drawAlready(card) {
+    const t = card.timer;
+    const lengths = t.type === 'music' && t.miniCoins !== t.fullCoins;
+    const pick = (how) => tick(how, { already: true, variant: t.type === 'music' ? local.variant || 'full' : undefined });
+    const body = [];
+    if (lengths) {
+      const chips = ui.h('div.td-jobs', { role: 'group', 'aria-label': 'How long did you play?' });
+      for (const [id, minutes, coins] of [['full', t.fullMinutes, t.fullCoins], ['mini', t.miniMinutes, t.miniCoins]]) {
+        chips.append(ui.chip(`${ui.fmt(minutes)} minutes: ${ui.coinsText(coins)}`, {
+          on: local.variant === id, id: `td-length-${id}`,
+          onClick: () => {
+            local.variant = id;
+            redraw();
+          },
+        }));
+      }
+      body.push(ui.h('div.td-block', null, ui.h('p.td-block__title', null, 'How long did you play?'), chips));
+    } else if (card.doneMeans) body.push(ui.h('div.td-facts', null, fact('✅', 'Done means', card.doneMeans)));
+    const ready = !lengths || !!local.variant;
+    const acts = ui.h('div.td-acts');
+    if (card.kind === 'fun') {
+      acts.append(ui.button('Done', { icon: '✅', big: true, block: true, id: 'td-done-fun', disabled: !ready, onClick: () => pick(null) }));
+    } else {
+      acts.append(askHeader('How did it go?', 'td-help'), doneButtons({ disabled: !ready, onPick: pick }));
+    }
+    acts.append(ui.button('Back', {
+      kind: 'ghost', id: 'td-already-back',
+      onClick: () => {
+        if (opts && opts.already) {
+          sheet.close();
+          return;
+        }
+        local.mode = 'main';
+        redraw();
+      },
+    }));
+    sheet.body.replaceChildren(...body);
+    sheet.actions.replaceChildren(acts);
+  }
+
   function draw() {
     const { view, card } = findCard(app, taskId);
     if (!card) {
@@ -291,6 +347,11 @@ export function openTaskSheet(app, taskId) {
     }
     if (local.mode === 'skip' && card.canSkip) {
       drawSkip(card);
+      return;
+    }
+    const canSay = card.status === 'todo' && !!card.timer && (card.canTick || card.needsTimer);
+    if (local.mode === 'already' && canSay) {
+      drawAlready(card);
       return;
     }
     local.mode = 'main';
@@ -390,6 +451,12 @@ export function openTaskSheet(app, taskId) {
         acts.append(ui.h('p.td-acts__hint', null,
           `The full ${ui.fmt(card.timer.fullMinutes)} minutes, or a mini from ${ui.fmt(card.timer.miniMinutes)}.`));
       }
+      if (canSay) {
+        acts.append(alreadyButton(() => {
+          local.mode = 'already';
+          redraw();
+        }));
+      }
     } else if (todo && fun) {
       acts.append(ui.button(isPlayTask(card) ? 'We played' : 'Done', {
         icon: '✅', big: true, block: true, id: 'td-done-fun', disabled: !card.canTick,
@@ -438,6 +505,21 @@ export function openTaskSheet(app, taskId) {
 export function openFocusSheet(app, opts) {
   const local = { activity: (opts && opts.activity) || null };
   const sheet = ui.sheet({ title: 'Focus timer', class: 'td-sheet td-sheet--focus' });
+
+  function already() {
+    const { focus } = rules.dayView(app.state, null, app.now());
+    const onTimer = app.route.name === 'timer';
+    const result = app.commit((s) => rules.focusAlready(s, { taskId: focus && focus.taskId, now: app.now() }), { silent: onTimer });
+    if (!result.ok) {
+      app.toast(result.message);
+      return;
+    }
+    sheet.close();
+    if (onTimer) {
+      app.mem.pendingFx = { events: result.events, taskId: focus.taskId, at: Date.now() };
+      app.go('#/today');
+    } else app.celebrate(result.events);
+  }
 
   function draw() {
     if (!sheet.el.isConnected) return;
@@ -496,6 +578,7 @@ export function openFocusSheet(app, opts) {
     } else {
       acts.append(ui.h('p.td-acts__hint', null, 'The Focus timer is for the daytime.'));
     }
+    if (f.canStart && f.coinsLeft) acts.append(alreadyButton(already));
     sheet.body.replaceChildren(...body);
     sheet.actions.replaceChildren(acts);
   }

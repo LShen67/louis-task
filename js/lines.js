@@ -16,8 +16,8 @@ const TASKS = {
     ],
     reminded: [
       'Two whole minutes of brushing. All four corners.',
-      'You kept brushing until the timer finished.',
-      'Morning teeth done, right to the end of the timer.',
+      'You kept brushing for the whole two minutes.',
+      'Morning teeth done, right to the very end.',
       'You brushed your teeth this morning. Smooth and clean.',
     ],
   },
@@ -58,7 +58,7 @@ const TASKS = {
     ],
     reminded: [
       'You played piano today. That is how fingers remember.',
-      'Piano done. You kept playing until the timer said so.',
+      'Piano done. You kept playing right to the end.',
       'A proper piano session today.',
       'You gave the piano your time today.',
     ],

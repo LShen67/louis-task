@@ -475,3 +475,40 @@ test('timers: with Goodnight mode off, a forgotten timer is settled when the day
   assert.equal(state.days[MON].ticks.piano[0].variant, 'full');
   assert.equal(rules.wallet(state).balance, 15);
 });
+
+test('timers: "I have already done it" pays at once, without the timer', () => {
+  const state = setup();
+  const now = at(MON, '16:00');
+  bad(rules.completeTask(state, { taskId: 'violin', already: true, now }), 'need-how');
+  let r = ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', already: true, now }));
+  assert.equal(r.tick.variant, 'full');
+  assert.equal(r.events[0].amount, 15);
+  bad(rules.completeTask(state, { taskId: 'violin', how: 'solo', already: true, now }), 'already-done');
+
+  // Another task's timer is left alone; its own is put away.
+  ok(rules.startTimer(state, { taskId: 'piano', now }));
+  ok(rules.completeTask(state, { taskId: 'brush-am', how: 'reminded', already: true, now: plus(now, 10) }));
+  assert.equal(state.timer.taskId, 'piano');
+  r = ok(rules.completeTask(state, { taskId: 'piano', how: 'solo', variant: 'mini', already: true, now: plus(now, 20) }));
+  assert.equal(r.events[0].amount, 10);
+  assert.equal(state.timer, null);
+  checkInvariants(state, plus(now, 30), []);
+});
+
+test('timers: an eye break he has already had pays up to the daily cap, and not twice in one go', () => {
+  const state = setup();
+  let now = at(MON, '10:00');
+  ok(rules.startTimer(state, { taskId: 'piano', now }));
+  const cap = state.settings.focus.paidPerDay;
+  for (let i = 0; i < cap; i += 1) {
+    const r = ok(rules.focusAlready(state, { taskId: 'focus', now }));
+    assert.equal(r.session.paid, true);
+    if (i < cap - 1) bad(rules.focusAlready(state, { taskId: 'focus', now: plus(now, 60) }), 'eyes-soon');
+    now = plus(now, state.settings.focus.minutes * 60);
+  }
+  assert.equal(state.timer.taskId, 'piano', 'the timer of another task goes on');
+  bad(rules.focusAlready(state, { taskId: 'focus', now }), 'eyes-done');
+  bad(rules.focusAlready(state, { taskId: 'violin', now }), 'no-task');
+  bad(rules.focusAlready(state, { taskId: 'focus', now: at(MON, '19:30') }), 'goodnight');
+  checkInvariants(state, now, []);
+});
