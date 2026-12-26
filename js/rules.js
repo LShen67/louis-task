@@ -12,7 +12,7 @@ import {
 import {
   SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
-  CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES,
+  CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
   REWARD_SET, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
@@ -27,6 +27,7 @@ import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 // ---------------------------------------------------------------------------------------------------------------
 
 export const MESSAGES = {
+  'bad-gift': 'Pick 10 coins or more, in steps of 5, and no more than 10,000 at once.',
   'no-task': 'That task is not on the list.',
   'use-timer': 'Use the Focus timer for this one.',
   'wrong-day': 'That day cannot be ticked now.',
@@ -75,7 +76,7 @@ const iso = (d) => d.toISOString();
 const EMPTY_DAY = Object.freeze({ ticks: Object.freeze({}), skips: Object.freeze({}), steps: Object.freeze({}), sunny: false, restDay: false });
 const KIND_IDS = ['must', 'fun', 'focus'];
 const BLOCK_IDS = ['morning', 'afternoon', 'evening', 'any'];
-const LEDGER_TYPES = ['earn', 'bonus', 'spend', 'refund', 'undo', 'correction', 'note'];
+const LEDGER_TYPES = ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note'];
 
 // ---------------------------------------------------------------------------------------------------------------
 // The app day
@@ -930,6 +931,52 @@ export function grownupBonus(state, { amount, reason, now } = {}) {
   return done(finish(state, at, events, true), { ledgerId: entry.id });
 }
 
+/**
+ * Coins a grown-up puts straight into his wallet: any amount from 10, in steps of 5, with a reason or without one.
+ * They are for spending. They do not count as earned, so they bring no eggs and do not change what a typical day is.
+ */
+export function addCoins(state, { amount, reason, now } = {}) {
+  const at = toDate(now);
+  const coins = Number(amount);
+  if (!Number.isInteger(coins) || coins < MIN_COINS || coins > MAX_GIFT || coins % 5 !== 0) return no('bad-gift');
+  const entry = addEntry(state, {
+    at: iso(at), day: appDay(state, at), type: 'gift', amount: coins, reason: cleanText(reason, LIMITS.reason) || null, by: 'parent', away: true,
+  });
+  return done(finish(state, at, [], true), { ledgerId: entry.id, amount: coins });
+}
+
+/** The last coins a grown-up added, while they can still be taken back (7 days): { ledgerId, amount, at, reason } or null. */
+export function lastAdded(state, now) {
+  const t = appDay(state, toDate(now));
+  for (let i = state.ledger.length - 1; i >= 0; i -= 1) {
+    const e = state.ledger[i];
+    if (e.type !== 'gift' || isReversed(state, e.id)) continue;
+    return diffDays(t, e.day) <= PARENT_DAYS ? { ledgerId: e.id, amount: e.amount, at: e.at, reason: e.reason } : null;
+  }
+  return null;
+}
+
+/**
+ * Takes back coins that were added by mistake, never more than his wallet holds. If he has not been shown them yet
+ * and all of them come back, neither line is in his history. With sync on he may have seen them on another device, so both lines stay.
+ */
+export function takeBackAdded(state, { ledgerId, now } = {}) {
+  const at = toDate(now);
+  const entry = entryById(state, ledgerId);
+  if (!entry || entry.type !== 'gift') return no('no-entry');
+  if (isReversed(state, entry.id)) return no('already-corrected');
+  const t = appDay(state, at);
+  if (diffDays(t, entry.day) > PARENT_DAYS) return no('too-old');
+  const amount = Math.max(0, Math.min(entry.amount, balanceOf(state)));
+  const seen = !!state.meta.tag || amount < entry.amount || (seqOf(entry.id) <= (Number(state.meta.deliveredSeq) || 0) && !(state.meta.late || []).includes(entry.id));
+  if (!seen) entry.hidden = true;
+  addEntry(state, {
+    at: iso(at), day: t, type: 'correction', amount: -amount, ref: entry.id, reason: 'Added by mistake', by: 'parent', away: seen, hidden: !seen,
+    name: 'Coins from a grown-up',
+  });
+  return done(finish(state, at, [], true), { amount });
+}
+
 function loggedDay(entry) {
   try { return dayKey(entry.at); } catch { return entry.day; }
 }
@@ -1448,6 +1495,7 @@ function entryLine(state, e) {
     if (e.sub === 'graduation') return { icon: '🏅', kind: 'bonus', text: `Graduation gift: ${e.reason || name}` };
     return { icon: '🎁', kind: 'bonus', text: `Surprise from a grown-up: ${e.reason || 'well done'}` };
   }
+  if (e.type === 'gift') return { icon: '🎁', kind: 'gift', text: `Coins from a grown-up${e.reason ? `: ${e.reason}` : ''}` };
   if (e.type === 'spend') {
     if (e.hatId) return { icon: '🎩', kind: 'hat', text: `Hat: ${name}` };
     if (e.foodId) return { icon: (FOODS.find((f) => f.id === e.foodId) || FOODS[0]).icon, kind: 'food', text: `Food: ${name}` };
@@ -2287,7 +2335,7 @@ export function sanitize(input, now) {
     }
     let amount = Math.round(Number(e.amount));
     if (!Number.isFinite(amount)) amount = 0;
-    if (e.type === 'earn' || e.type === 'bonus') {
+    if (e.type === 'earn' || e.type === 'bonus' || e.type === 'gift') {
       const raised = fixCoins(amount, 0);
       if (raised !== e.amount) note(`A coin entry of ${show(e.amount)} was changed to ${raised}. Every coin entry is 10 or more, in steps of 5.`);
       amount = raised;

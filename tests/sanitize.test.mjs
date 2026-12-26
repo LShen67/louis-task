@@ -165,7 +165,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   state.days[MON].skips.violin = { reason: 'bored' };
   state.days[MON].steps = [1, 2];
   state.days[MON].sunny = 'very';
-  state.ledger.push({ type: 'gift', amount: 500 }, 'entry', { type: 'earn', amount: 'lots', at: 'then', day: 'someday', by: 'me' });
+  state.ledger.push({ type: 'treasure', amount: 500 }, { type: 'gift', amount: 12 }, 'entry', { type: 'earn', amount: 'lots', at: 'then', day: 'someday', by: 'me' });
   state.shop.rewards.push({ id: 'hat-top', name: 'Top hat', shelf: 'hat', hatId: 'tophat', price: 30, active: true }, 12);
   state.shop.tickets.push({ name: 'Mystery', price: 'free', state: 'lost' });
   state.shop.wishes.push({ text: '' }, { text: `A pony ${'y'.repeat(50)}`, state: 'maybe' });
@@ -209,7 +209,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   assert.equal(s.days[MON].ticks.chess, undefined);
   assert.equal(s.days[MON].skips.violin, undefined);
   assert.equal(s.days[MON].sunny, false);
-  assert.ok(s.ledger.every((e) => ['earn', 'bonus', 'spend', 'refund', 'undo', 'correction', 'note'].includes(e.type)));
+  assert.ok(s.ledger.every((e) => ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note'].includes(e.type)));
   const odd = s.ledger[s.ledger.length - 1];
   assert.deepEqual([odd.type, odd.amount, odd.by, odd.day], ['earn', 10, 'app', MON]);
   assert.match(odd.id, /^L\d{6}$/);

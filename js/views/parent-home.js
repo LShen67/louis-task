@@ -1,16 +1,17 @@
 // Louis Task: grown-ups' Home, the daily job.
 // The waiting list ("Approve all", "Not yet"), tickets to give or hand back, wishes to price or decline,
-// today's digest with one sentence to say out loud, bonus coins, flags, "Open his screens now", links and "Lock".
+// today's digest with one sentence to say out loud, coins to add or give as a bonus, flags, "Open his screens now", links and "Lock".
 
 import * as ui from '../ui.js';
-import { GROWNUP_BONUS_CHOICES, LIMITS } from '../defaults.js';
+import { GROWNUP_BONUS_CHOICES, LIMITS, MAX_GIFT } from '../defaults.js';
 import {
   today, waitingList, approve, approveAll, notYet, canTickAgain, bonusReasons, grownupBonus, grownupBonusWeek,
+  addCoins, lastAdded, takeBackAdded,
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { digest, flags } from '../insight.js';
 import { addDays, isGoodnight } from '../time.js';
-import { formError, reasonPicker, item } from './pinpad.js';
+import { formError, reasonPicker, item, priceControl } from './pinpad.js';
 import { ticketItem, wishItem } from './parent-rewards.js';
 import { exportBackup } from './parent-settings.js';
 import { syncNote } from './parent-sync.js';
@@ -229,10 +230,79 @@ function openBonus(app) {
   });
 }
 
-function bonusCard(app) {
-  return ui.card({ title: 'Bonus coins', id: 'home-bonus' },
-    h('p.muted', null, '10, 20 or 30 coins for something he has already done, with the reason written out.'),
-    h('div', null, ui.button('Give a bonus', { kind: 'ghost', icon: '🎁', id: 'home-bonus-open', onClick: () => openBonus(app) })));
+const QUICK_AMOUNTS = [20, 50, 100, 200];
+
+/** Any amount, straight into his wallet. */
+function openAddCoins(app) {
+  let saved = false;
+  let amount = 50;
+  let reason = '';
+  const err = formError('add-error');
+  const sum = h('p', { id: 'add-sum', role: 'status' });
+  const quick = h('div.chips', { role: 'group', 'aria-label': 'Quick amounts' }, QUICK_AMOUNTS.map((n) => h('button.chip', {
+    type: 'button', id: 'add-quick-' + n, onclick: () => { box.set(n); show(n); },
+  }, String(n))));
+  const box = priceControl({ id: 'add-amount', value: amount, max: MAX_GIFT, label: 'Coins to add', onChange: (n) => show(n) });
+  function show(n) {
+    amount = n;
+    const has = app.wallet().balance;
+    sum.textContent = 'His wallet goes from ' + ui.fmt(has) + ' to ' + ui.fmt(has + n) + ' coins.';
+    for (const b of quick.children) b.setAttribute('aria-pressed', b.textContent === String(n) ? 'true' : 'false');
+    const label = document.querySelector('#add-save .btn__label');
+    if (label) label.textContent = 'Add ' + ui.coinsText(n);
+  }
+  ui.sheet({
+    title: 'Add coins', parent: true,
+    body: [
+      quick,
+      box.el,
+      sum,
+      ui.field('What for? (optional)', ui.textInput({ id: 'add-reason', maxLength: LIMITS.reason, onInput: (v) => { reason = v; } })),
+      h('p.muted.small', null, 'He can spend them at once. They do not count as earned, so they bring no eggs.'),
+      err.el,
+    ],
+    actions: [
+      {
+        label: 'Add ' + ui.coinsText(amount), kind: 'gold', id: 'add-save',
+        onClick: () => {
+          if (saved) return true;                              // one tap, one lot of coins
+          const result = app.commit((state) => addCoins(state, { amount, reason, now: app.now() }));
+          if (!result || !result.ok) {
+            err.show(result && result.message);
+            return false;
+          }
+          saved = true;
+          app.toast(ui.coinsText(result.amount) + ' added to his wallet.');
+          return true;
+        },
+      },
+      { label: 'Cancel', kind: 'ghost' },
+    ],
+  });
+  show(amount);
+}
+
+async function takeBack(app, last) {
+  const yes = await ui.confirmBox({
+    title: 'Take back ' + ui.coinsText(last.amount) + '?', parent: true,
+    text: 'For coins that were added by mistake. Never more than his wallet holds.',
+    yes: 'Take them back', no: 'Leave them',
+  });
+  if (!yes) return;
+  const result = app.commit((state) => takeBackAdded(state, { ledgerId: last.ledgerId, now: app.now() }));
+  app.toast(result && result.ok ? ui.coinsText(result.amount) + ' taken back.' : (result && result.message) || 'That did not work.');
+}
+
+function coinsCard(app) {
+  const name = (app.state.settings.childName || '').trim();
+  const last = lastAdded(app.state, app.now());
+  return ui.card({ title: name ? 'Coins for ' + name : 'Give him coins', id: 'home-bonus' },
+    h('p.muted', null, 'Add any amount straight to his wallet, or give a small bonus with a reason he will see.'),
+    h('div.btn-row', null,
+      ui.button('Add coins', { icon: ui.icon('plus'), id: 'home-add-open', onClick: () => openAddCoins(app) }),
+      ui.button('Give a bonus', { kind: 'ghost', icon: '🎁', id: 'home-bonus-open', onClick: () => openBonus(app) })),
+    last ? h('p.small', { id: 'home-added' }, 'Last added: ' + ui.coinsText(last.amount) + (last.reason ? ' (' + last.reason + ')' : '') + ', ' + ui.fmtDay(new Date(last.at)) + '. ',
+      ui.button('Take back', { kind: 'link', id: 'home-take-back', onClick: () => { takeBack(app, last); } })) : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -303,7 +373,7 @@ export function render(app, root) {
     digestCard(app, mem, day));
   const side = h('div.stack.stack--loose', null,
     flagsCard(app),
-    bonusCard(app),
+    coinsCard(app),
     screensCard(app),
     linksCard(),
     h('div', null, ui.button('Lock', {

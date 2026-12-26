@@ -42,7 +42,11 @@ function anything(s, r, now, day) {
     case 10: rules.notYet(s, { tickId: some(ticks.filter((t) => t.state === 'pending')).id, now }); return;
     case 11: rules.correctEntry(s, { ledgerId: some(rules.correctableList(s, now)).ledgerId, reason: 'mistake', now }); return;
     case 12: rules.setHow(s, { tickId: some(ticks).id, how: r.pick(['solo', 'reminded']), now }); return;
-    case 13: rules.grownupBonus(s, { amount: r.pick([10, 20, 30]), reason: 'started', now }); return;
+    case 13:
+      if (r.chance(0.5)) rules.grownupBonus(s, { amount: r.pick([10, 20, 30]), reason: 'started', now });
+      else if (r.chance(0.6)) rules.addCoins(s, { amount: r.pick([10, 50, 200]), now });
+      else rules.takeBackAdded(s, { ledgerId: (rules.lastAdded(s, now) || {}).ledgerId, now });
+      return;
     case 14: rules.setRestDay(s, { day: addDays(day, -r.int(3)), on: r.chance(0.5), now }); return;
     case 15: case 16: shop.buy(s, { rewardId: some(real).id, now, preview: true }); return;
     case 17: shop.handBack(s, { ticketId: some(s.shop.tickets).id, by: r.pick(['child', 'parent']), now }); return;

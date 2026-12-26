@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
+import * as insight from '../js/insight.js';
+import * as shop from '../js/shop.js';
 import { addDays } from '../js/time.js';
 import {
   MON, TUE, WED, THU, FRI, SAT, SUN, at, plus, ok, bad, setup, brush, music, focusSession, doTask, bonusCoins,
@@ -346,6 +348,64 @@ test('bonuses: a surprise from a grown-up is 10, 20 or 30 with a reason', () => 
   assert.deepEqual(rules.wallet(state), { balance: 60, pending: 0, lifetime: 60 });
   assert.equal(rules.grownupBonusWeek(state, now), 60);
   assert.match(rules.history(state, {})[2].text, /Surprise from a grown-up: Started without being asked/);
+});
+
+test('coins a grown-up adds: any amount, straight into the wallet, and not counted as earned', () => {
+  const state = setup();
+  const now = at(MON, '17:00');
+  for (const amount of [0, -50, 5, 12, 10005, 1e9, 20.5, NaN, undefined, 'lots']) bad(rules.addCoins(state, { amount, now }), 'bad-gift');
+  assert.equal(state.ledger.length, 0);
+
+  const r = ok(rules.addCoins(state, { amount: 2000, reason: '  Coins from the old jar  ', now }));
+  assert.equal(r.amount, 2000);
+  ok(rules.addCoins(state, { amount: 10, now }));
+  assert.deepEqual(rules.wallet(state), { balance: 2010, pending: 0, lifetime: 0 });
+  assert.equal(state.monsters.eggs, 0, 'they bring no eggs');
+  assert.equal(rules.grownupBonusWeek(state, now), 0, 'and they are not a surprise bonus');
+  assert.equal(insight.weekSummary(state, MON, now).earned, 0);
+  assert.deepEqual(rules.history(state, {}).map((x) => x.text), ['Coins from a grown-up', 'Coins from a grown-up: Coins from the old jar']);
+
+  const d = rules.delivery(state);
+  assert.deepEqual([d.count, d.coins], [2, 2010], 'he is shown them the next time he opens the app');
+  rules.markDelivered(state);
+  assert.equal(rules.delivery(state).count, 0);
+  checkInvariants(state, now);
+});
+
+test('coins a grown-up adds can be taken back, never more than he has left', () => {
+  const now = at(MON, '17:00');
+  const state = setup();
+  assert.equal(rules.lastAdded(state, now), null);
+  // He has not seen them: nothing is left in his history.
+  const first = ok(rules.addCoins(state, { amount: 500, now }));
+  assert.equal(rules.lastAdded(state, now).amount, 500);
+  assert.equal(ok(rules.takeBackAdded(state, { ledgerId: first.ledgerId, now })).amount, 500);
+  assert.equal(rules.wallet(state).balance, 0);
+  assert.equal(rules.history(state, {}).length, 0);
+  assert.equal(rules.delivery(state).count, 0);
+  bad(rules.takeBackAdded(state, { ledgerId: first.ledgerId, now }), 'already-corrected');
+  assert.equal(rules.lastAdded(state, now), null);
+
+  // He has seen them and spent some: only what is left comes back, and he is told.
+  const next = ok(rules.addCoins(state, { amount: 100, now }));
+  rules.markDelivered(state);
+  const reward = state.shop.rewards.find((x) => x.active && x.price <= 60);
+  ok(shop.buy(state, { rewardId: reward.id, now }));
+  const left = rules.wallet(state).balance;
+  assert.ok(left > 0 && left < 100);
+  assert.equal(ok(rules.takeBackAdded(state, { ledgerId: next.ledgerId, now })).amount, left);
+  assert.equal(rules.wallet(state).balance, 0);
+  assert.match(rules.delivery(state).items[0].text, /Added by mistake/);
+  checkInvariants(state, now);
+
+  // After a week it is too late, and only added coins can be taken back this way.
+  const old = ok(rules.addCoins(state, { amount: 50, now }));
+  const later = at(addDays(MON, 8), '17:00');
+  assert.equal(rules.lastAdded(state, later), null);
+  bad(rules.takeBackAdded(state, { ledgerId: old.ledgerId, now: later }), 'too-old');
+  bad(rules.takeBackAdded(state, { ledgerId: 'L999', now }), 'no-entry');
+  ok(rules.grownupBonus(state, { amount: 10, reason: 'started', now }));
+  bad(rules.takeBackAdded(state, { ledgerId: state.ledger[state.ledger.length - 1].id, now }), 'no-entry');
 });
 
 test('bonuses: the "Brushing looked good" chip is offered once a week', () => {

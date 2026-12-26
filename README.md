@@ -27,7 +27,7 @@ to the home screen of a tablet, phone or Chromebook.
   used. A wish list lets the child suggest new rewards.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening
   cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
-- **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add a surprise bonus, edit tasks and
+- **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add coins or give a surprise bonus, edit tasks and
   rewards, see the week (one line on what is worth a look, and numbers for a task when you tap it), change settings, and
   export or import a backup.
 

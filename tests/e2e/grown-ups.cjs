@@ -134,6 +134,30 @@ async function home(page, tag) {
   check(tag + 'the wish becomes a reward on the Big goal shelf', s.shop.wishes[0].state === 'granted' && !!granted && granted.shelf === 'big' && granted.price >= 10);
   await toastGone(page);
 
+  // Coins straight into his wallet: any amount, no reason needed, and a slip can be taken back.
+  const purse = async () => (await L.read(page, 'return rules.wallet(state).balance;'));
+  const had = await purse();
+  await page.click('#home-add-open');
+  await page.waitForSelector('#add-save');
+  await page.click('#add-quick-100');
+  check(tag + 'adding coins says what his wallet goes to', (await L.text(page, '#add-sum')).includes('to ' + (had + 100).toLocaleString('en-GB') + ' coins') && /Add 100 coins/.test(await L.text(page, '#add-save')), await L.text(page, '#add-sum'));
+  await L.checkLayout(page, tag + 'add-coins sheet');
+  await L.shot(page, tag + 'add-coins');
+  await page.fill('#add-amount', '250');
+  await page.fill('#add-reason', 'Old <b>star</b> chart');
+  check(tag + 'any amount can be typed', /Add 250 coins/.test(await L.text(page, '#add-save')));
+  await page.click('#add-save');
+  await page.waitForFunction(() => !document.querySelector('.sheet'));
+  const gifts = (await L.state(page)).ledger.filter((e) => e.type === 'gift');
+  check(tag + 'the coins are in his wallet, once', gifts.length === 1 && gifts[0].amount === 250 && (await purse()) === had + 250);
+  check(tag + 'the card shows what was added last, as plain text', /Last added: 250 coins \(Old <b>star<\/b> chart\)/.test(await L.text(page, '#home-added')));
+  await toastGone(page);
+  await page.click('#home-take-back');
+  await page.click('.sheet .btn >> text=Take them back');
+  await page.waitForFunction(() => !document.querySelector('#home-added'));
+  check(tag + 'coins added by mistake can be taken back', (await purse()) === had);
+  await toastGone(page);
+
   // A surprise bonus needs a reason; "Brushing looked good" is offered once a week.
   await page.click('#home-bonus-open');
   await page.waitForSelector('#bonus-save');

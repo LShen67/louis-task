@@ -220,3 +220,17 @@ test('merge: old days are folded once, whoever does it', () => {
   const plain = levels.sunnyTotal(a.state);
   assert.ok(plain >= 179, `the sunny days are all still counted (${plain})`);
 });
+
+test('coins a grown-up adds on one device reach the other once, and are taken back once', () => {
+  const { cloud, devices } = family(setup());
+  const [a, b] = devices;
+  const now = at(MON, '17:00');
+  const gift = ok(rules.addCoins(a.state, { amount: 300, reason: 'Birthday', now }));
+  settle(cloud, devices, now);
+  assert.deepEqual(devices.map((d) => rules.wallet(d.state).balance), [300, 300]);
+  assert.match(rules.delivery(b.state).items[0].text, /Coins from a grown-up: Birthday/);
+  ok(rules.takeBackAdded(a.state, { ledgerId: gift.ledgerId, now }));
+  ok(rules.takeBackAdded(b.state, { ledgerId: gift.ledgerId, now }));
+  settle(cloud, devices, now);
+  assert.deepEqual(devices.map((d) => rules.wallet(d.state).balance), [0, 0]);
+});

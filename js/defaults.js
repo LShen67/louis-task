@@ -27,6 +27,8 @@ export const SUN_CHEST_BONUS = 30;
 export const SUN_CHEST_EVERY = 5;
 export const GRADUATION_BONUS = 100;
 export const GROWNUP_BONUS_CHOICES = [10, 20, 30];
+/** The most a grown-up can add to his wallet at once: enough for anything, and a slip of the finger is caught. */
+export const MAX_GIFT = 10000;
 export const HAT_PRICE = 30;
 
 /** The child's own "Oops, undo" lasts this long. */
