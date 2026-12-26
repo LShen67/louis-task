@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '9382ab37c92b';
+const VERSION = '4ea1a0bd5416';
 const FILES = {
   'css/base.css': 'a3d5edc9b66d15d61a5d79236ceeb7bf261fcfd7acb83b6d1b2643d678ddea6a',
   'css/child.css': 'f5b9dc706f0328d64121d76913d292741eb4cd6bc19341bee35754f85e574fb6',
@@ -29,7 +29,7 @@ const FILES = {
   'js/defaults.js': 'f5a14b00d4bddc94c6c2faf760b18a96a2e393bb64d9bb590483a2c2ca2f846b',
   'js/fx.js': 'cebe56cb57eb866bbb07a23261edc1c979e91fe4cdaf04ccfc14509df668ecb8',
   'js/insight.js': '75c63b116beff61f70f0c11c6842c279e9d11b242589884cde508cc52f3b0216',
-  'js/install.js': 'c0982718afa5427b018a82f04a3a75c3da6d5196e16e0ce9f5028664661cdc2f',
+  'js/install.js': 'd68777bb7286057a87c70c0086031d6e458e281d31744efbaaa73d8ecbfd6602',
   'js/levels.js': '41ae082e612d86cd1038d1692949073c2b4a0055dea3a3c1eaac99a098cd628d',
   'js/lines.js': 'a6a6cf27bad7c75bf0eb6524134730972a819f62cb347e58e4923c03484c4ab8',
   'js/main.js': '465aa58feb4bf4e335260d9ebe1e4ab399e5440bf6d6739c67d9f2505717c603',

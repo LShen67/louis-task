@@ -115,7 +115,8 @@ const STEPS = {
     steps: [
       { icon: '🧭', text: 'Open this page in Safari.' },
       { icon: '⬆️', text: 'Tap the Share button (a square with an arrow pointing up).' },
-      { icon: '➕', text: 'Tap "Add to Home Screen", then "Add".' },
+      { icon: '➕', text: 'Tap "Add to Home Screen". If it is not there, tap "View More" first.' },
+      { icon: '✅', text: 'If you see "Open as Web App", turn it on. Then tap "Add".' },
     ],
   },
   android: {
@@ -124,7 +125,7 @@ const STEPS = {
     steps: [
       { icon: '🌐', text: 'Open this page in Chrome.' },
       { icon: '⋮', text: 'Tap "Install app" here, or open the Chrome menu (three dots).' },
-      { icon: '📲', text: 'Tap "Install app" or "Add to Home screen", then "Install".' },
+      { icon: '📲', text: 'Tap "Install app", "Add to Home screen" or "Install and create shortcut", then "Install".' },
     ],
   },
   chromebook: {

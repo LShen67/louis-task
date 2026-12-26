@@ -46,9 +46,9 @@ clear its data.
 
 - **Android phone or tablet, or Chromebook (Chrome):** open the page, then choose "Install app" (in the app's own
   install help, in the Chrome menu, or at the end of the address bar).
-- **iPad or iPhone (Safari):** open the page in Safari, tap the Share button, then "Add to Home Screen". Do this first and
-  do the setup in the app that opens from the new icon: it keeps its own data, so nothing typed in Safari reaches it.
-  Safari can also clear a page's data after 7 days without a visit.
+- **iPad or iPhone (Safari):** open the page in Safari, tap the Share button, then "Add to Home Screen" (it can be under
+  "View More"), turn on "Open as Web App" if it is offered, and tap "Add". Do this first and do the setup in the app that
+  opens from the new icon: it keeps its own data, so nothing typed in Safari reaches it. Safari can also clear a page's data after 7 days without a visit.
 
 After the first visit the app opens from a copy kept on the device, so it starts at once and works without the internet.
 A new version is fetched in the background and is used the next time the app opens, or once it is out of sight.
