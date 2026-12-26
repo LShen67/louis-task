@@ -13,6 +13,7 @@ import { addDays, isGoodnight } from '../time.js';
 import { formError, reasonPicker, item } from './pinpad.js';
 import { ticketItem, wishItem } from './parent-rewards.js';
 import { exportBackup } from './parent-settings.js';
+import { syncNote } from './parent-sync.js';
 
 const { h } = ui;
 
@@ -251,6 +252,8 @@ function flagsCard(app) {
   } else if (storage.error === 'unavailable') {
     extra.push(ui.note('This browser will not let the app save here. Private browsing may be on.', { warn: true, icon: '⚠️' }));
   }
+  const sync = syncNote(app);
+  if (sync) extra.push(sync);
   for (const text of storage.notes || []) extra.push(ui.note(text, { icon: '🧰', line: true }));
   if (!list.length && !extra.length) return null;
   const card = ui.card({ title: 'Worth a look', id: 'home-flags' }, extra);

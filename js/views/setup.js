@@ -16,6 +16,7 @@ import { setPin, hasPin } from '../pin.js';
 import { askToPersist } from '../store.js';
 import { formError, pinChooser, weekdayChips, taskWhen, estimateWords } from './pinpad.js';
 import { timeFields, importBackup, installHelp, stepsBlock, watchInstall } from './parent-settings.js';
+import { openConnect } from './parent-sync.js';
 
 const { h } = ui;
 const STEP_NAMES = ['Names and PIN', 'Times', 'Tasks', 'Shop'];
@@ -114,7 +115,7 @@ function stepOne(app, body, mem) {
   body.append(form(next,
     ui.card({ class: 'su-card' },
       heading('Who is it for?'),
-      h('p.muted', null, 'Four short steps, about 3 minutes. Everything you type stays on this device.'),
+      h('p.muted', null, 'Four short steps, about 3 minutes. Everything you type stays on this device, unless you switch on sync later.'),
       h('div.pa-pair', null,
         ui.field("Child's first name", ui.textInput({
           id: 'su-child', value: mem.childName, maxLength: LIMITS.childName, autocapitalize: 'words',
@@ -133,7 +134,30 @@ function stepOne(app, body, mem) {
     err.el,
     actions(ui.button('Next', { id: 'su-next', type: 'submit' })),
     h('p.su-import', null,
-      h('span', null, 'Moving from another device?'),
+      h('span', null, 'Does he already use it on another device?'),
+      ui.button('Connect it', {
+        kind: 'link', id: 'su-connect',
+        onClick: async () => {
+          err.clear();
+          if (!app.sync) return;
+          // The PIN first: it is never shared, so this device needs its own.
+          const read = chooser.read(hasPin(app.state));
+          if (!read.ok) {
+            err.show('Choose a PIN and a recovery word for this device above first. They are never shared.');
+            return;
+          }
+          const connected = await openConnect(app, {
+            fresh: true,
+            before: () => (read.empty ? { ok: true } : app.commit((state) => setPin(state, read.pin, read.word), { silent: true })),
+          });
+          if (!connected || !app.state.meta.setupDone) return;
+          app.mem.setup = null;
+          app.parent.unlock();
+          app.go('#/parent');
+        },
+      })),
+    h('p.su-import', null,
+      h('span', null, 'Moving with a file?'),
       ui.button('Bring in a backup file', {
         kind: 'link', id: 'su-import',
         onClick: async () => {
@@ -377,7 +401,7 @@ function drawDone(app, root) {
       : h('p.muted.small', null, inSafari
         ? 'Safari can clear a web page\'s data after 7 days without a visit. That is one more reason to use the Home Screen app, and to export a backup now and then.'
         : 'A browser can clear a web page\'s data when the device runs low on room. Installing the app helps, and so does a backup now and then (Settings, Backup).'),
-    ui.note('Write the recovery word down. There is no sync, so pick one home device.', { icon: '📝', line: true })));
+    ui.note('Write the recovery word down. To use more than one device, switch on sync in Settings.', { icon: '📝', line: true })));
 
   window.setTimeout(() => {
     const title = document.getElementById('su-title');

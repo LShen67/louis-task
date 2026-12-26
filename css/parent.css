@@ -50,6 +50,25 @@
   overflow-wrap: anywhere;
 }
 
+.pa-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-3) 0 0 1.4em;
+  list-style: decimal;
+}
+.pa-numbers li > div {
+  padding-top: var(--s-2);
+}
+.pa-key {
+  padding: var(--s-3);
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+  background: var(--surface-2, var(--tint));
+  border-radius: var(--r-s);
+}
+
 .pa-days .chip {
   min-width: 56px;
   padding-left: 10px;

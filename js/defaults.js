@@ -570,10 +570,18 @@ export function appDay(state, now) {
   return laterDay(dayKey(now), state && state.meta ? state.meta.lastSeenDay : null);
 }
 
-/** The next id: nextId(state, 'L', 6) -> 'L000042'. One counter (meta.seq) serves every kind of id. */
+/**
+ * The next id: nextId(state, 'L', 6) -> 'L000042'. One counter (meta.seq) serves every kind of id. A device that syncs
+ * has its own short tag, which goes on the end ('L000042k7f'), so two devices never give the same id to two things.
+ */
 export function nextId(state, prefix, width) {
   state.meta.seq = (Number(state.meta.seq) || 0) + 1;
-  return prefix + String(state.meta.seq).padStart(width, '0');
+  return prefix + String(state.meta.seq).padStart(width, '0') + (state.meta.tag || '');
+}
+
+/** Is this an id of that kind? */
+export function isId(prefix, id) {
+  return typeof id === 'string' && id.startsWith(prefix) && /^\d+(?:[a-z][a-z0-9]{2,5})?$/.test(id.slice(prefix.length));
 }
 
 /** The number inside an id: seqOf('L000042') -> 42. */

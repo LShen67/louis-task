@@ -1,5 +1,5 @@
 // Louis Task: grown-ups' Settings.
-// Times, school days, the switches, eye-break settings, names, backup (export, import, one-step undo), install help,
+// Times, school days, the switches, eye-break settings, names, sync, backup (export, import, one-step undo), install help,
 // PIN and recovery word, "Use the device date", "Start fresh" and the three plain notes.
 // Also exports the pieces the setup wizard and Home use: timeFields, exportBackup, importBackup, installHelp, watchInstall.
 
@@ -14,6 +14,7 @@ import { exportData, readImport, summarise, keepPrevious, previousAvailable, res
 import { setPin, checkPin, hasPin } from '../pin.js';
 import { removeBroken } from '../store.js';
 import { formError, pinInput, pinChooser, weekdayChips } from './pinpad.js';
+import { syncCard, stopFirst } from './parent-sync.js';
 
 const { h } = ui;
 
@@ -110,6 +111,9 @@ export async function importBackup(app, opts) {
       h('p.bold', null, 'The app tidied a few things in the file:'),
       h('ul.pa-bullets', null, read.notes.map((n) => h('li', null, n)))));
   }
+  if (!fresh && app.sync && app.sync.isOn()) {
+    lines.push(ui.note('Sync is switched off on this device first, so his other devices do not change.', { icon: '🔄', line: true, class: 'pa-import-sync' }));
+  }
   const older = fresh ? null : previousAvailable(app.now());
   if (older) {
     lines.push(ui.note('Only the latest import can be undone. The copy kept from before the last one (' + ui.plural(older.days, 'day') + ', '
@@ -144,6 +148,7 @@ export async function importBackup(app, opts) {
       if (!go) return { ok: false, error: 'cancelled' };
     }
   }
+  stopFirst(app);
   const next = read.state;
   next.pin = app.state.pin || null;
   app.mem.setup = null;
@@ -187,7 +192,7 @@ export function installHelp(app) {
   const mine = install.installSteps();
   box.append(stepsBlock(mine, true));
   if (install.shouldAddFirst()) {
-    box.append(h('div', { id: 'install-move' }, ui.note('The Home Screen app keeps its own data and starts empty. To take everything with you: in Grown-ups, Settings, Backup, export a file here. Then open the new icon and choose "Bring in a backup file" on its first page.', { icon: '📦' })));
+    box.append(h('div', { id: 'install-move' }, ui.note('The Home Screen app keeps its own data and starts empty. To take everything with you, switch on sync here (Grown-ups, Settings), then open the new icon and choose "Connect it" on its first page. Or export a backup file here and bring it in there.', { icon: '📦' })));
   }
   const others = install.allInstallSteps().filter((s) => s.platform !== mine.platform);
   if (others.length) {
@@ -378,7 +383,7 @@ function namesCard(app) {
         id: 'set-friend', value: draft.friendName, maxLength: LIMITS.friendName, autocapitalize: 'words',
         onInput: (v) => { draft.friendName = v; changed(); },
       }), { hint: 'Used for the card "Play with ...". Leave empty for "Play together".' })),
-    h('p.muted.small', null, 'Names stay on this device. They are in the backup file, so keep that file private.'),
+    h('p.muted.small', null, 'Names stay on this device, and on the ones it syncs with. They are in the backup file, so keep that file private.'),
     err.el, h('div', null, btn));
 }
 
@@ -402,7 +407,7 @@ function backupCard(app) {
   card.append(h('div.btn-row', null,
     ui.button('Export', { icon: ui.icon('download'), id: 'set-export', onClick: () => exportBackup(app) }),
     ui.button('Import', { kind: 'ghost', icon: ui.icon('upload'), id: 'set-import', onClick: () => { importBackup(app); } })));
-  card.append(h('p.muted.small', null, 'Export saves one file with the whole history. Import replaces what is on this device with a file. There is no sync: pick one home device, and move with Export on the old device and Import on the new one.'));
+  card.append(h('p.muted.small', null, 'Export saves one file with the whole history. Import replaces what is on this device with a file. To keep several devices the same, use sync instead.'));
 
   const prev = previousAvailable(now);
   if (prev) {
@@ -412,11 +417,12 @@ function backupCard(app) {
         kind: 'ghost', small: true, id: 'set-undo-import',
         onClick: async () => {
           const yes = await ui.confirmBox({
-            title: 'Undo the import?', parent: true,
-            text: 'This device goes back to how it was just before the import. What the import brought in is removed from this device. The backup file itself is not touched.',
+            title: 'Bring back what was here?', parent: true,
+            text: 'This device goes back to how it was before that, and what came in is removed from it. The backup file or the shared copy is not touched.' + (app.sync && app.sync.isOn() ? ' Sync is switched off on this device first.' : ''),
             yes: 'Yes, bring it back', no: 'Leave it',
           });
           if (!yes) return;
+          stopFirst(app);
           const back = restorePrevious();
           if (!back.ok) {
             app.toast(back.message || 'There is nothing to bring back.');
@@ -427,7 +433,7 @@ function backupCard(app) {
           app.mem.settings = null;
           back.state.pin = app.state.pin || back.state.pin;         // the PIN in use today stays
           app.replaceState(back.state);
-          app.toast('The data from before the import is back.');
+          app.toast('What was here before is back.');
         },
       }))));
   }
@@ -480,7 +486,7 @@ function openStartFresh(app) {
   ui.sheet({
     title: 'Start fresh?', parent: true,
     body: [
-      ui.note('Everything on this device is removed: tasks, coins, tickets, monsters and history. Only a backup file can bring it back.', { warn: true, icon: '⚠️' }),
+      ui.note('Everything on this device is removed: tasks, coins, tickets, monsters and history. Only a backup file can bring it back.' + (app.sync && app.sync.isOn() ? ' Sync stops here first: his other devices and the shared copy keep everything.' : ''), { warn: true, icon: '⚠️' }),
       h('div', null, ui.button('Export a backup first', { kind: 'ghost', icon: ui.icon('download'), id: 'fresh-export', onClick: () => exportBackup(app) })),
       needPin ? h('p', null, 'To go ahead, type the PIN twice.') : null,
       needPin ? h('div.pin-chooser__pair', null, ui.field('PIN', first), ui.field('PIN again', again)) : null,
@@ -507,6 +513,7 @@ function openStartFresh(app) {
               return false;
             }
           }
+          stopFirst(app, true);
           // Nothing may be left behind: the copy kept for an import undo goes too (reading it back removes it).
           if (previousAvailable(app.now())) restorePrevious();
           removeBroken();
@@ -586,7 +593,7 @@ function notesCard(app) {
       'Tell ' + name + ': a good day is about ' + ui.fmt(typical) + ' coins.',
       'Fun tasks pay 10 coins too. Watch for "how many coins?" before he agrees to play.',
       'The eye-break timer cannot chime when the app is closed or the screen is off. Prop the device beside him for reading or paper homework. For a screen session on this same device, use a second device or a kitchen timer.',
-      'There is no sync. Pick one home device, export a backup now and then, and write the recovery word down.',
+      'Using more than one device? Switch on sync, so his coins and his pet are the same everywhere. With one device, export a backup now and then. Write the recovery word down.',
     ]),
     h('div.stack.stack--tight', null,
       h('p.bold.small', null, 'More reading (each opens in a new tab)'),
@@ -633,7 +640,7 @@ function notesCard(app) {
       'Use countdown offers, random prizes, streak warnings or a visible zero. A missed day produces no message and removes nothing.',
       'Compare him with anyone else. Only with his own past weeks.',
       'Ask for photo proof.',
-      'Send anything anywhere. All data stays on this device: no accounts, no sync, no analytics. The app only ever fetches its own files.',
+      'Send anything to anyone else. There are no accounts and no analytics. His data stays on this device, unless you switch on sync: then it also goes to your own private store on GitHub, and nowhere else.',
     ]));
 
   return ui.card({ title: 'Three plain notes', id: 'set-notes' }, how, sure, never);
@@ -650,6 +657,7 @@ export function render(app, root) {
     focusCard(app),
     lookCard(app),
     namesCard(app),
+    syncCard(app),
     backupCard(app),
     deviceCard(app),
     notesCard(app),

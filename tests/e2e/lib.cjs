@@ -48,6 +48,7 @@ async function open(browser, opts) {
   await context.route('**/*', (route) => {
     const url = route.request().url();
     if (url.startsWith(ORIGIN + '/') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+    if (o.hub && url.startsWith('https://api.github.com/')) return o.hub(route);      // a pretend GitHub (sync.cjs)
     problems.push('request to another host: ' + url);
     return route.abort();
   });

@@ -64,6 +64,7 @@ const app = {
   route: { name: 'today', params: {}, wanted: 'today', hash: '' },
   mem: {},                          // scratch space for views that lasts until the page is closed (which tab, which step)
   storage: { fresh: false, notes: [], error: null, saveError: null },
+  sync: null,                       // js/sync.js once loaded; it does nothing until a grown-up switches it on
   version: '1',
 
   now() {
@@ -260,13 +261,15 @@ function isSetUp() {
   return !!(app.state && app.state.meta && app.state.meta.setupDone);
 }
 
-function persist() {
+/** Saves the state. `quiet`: the sync itself is saving, so there is nothing new to share. */
+function persist(quiet) {
   let res;
   try {
     res = engine.store.save(app.state);
   } catch (err) {
     res = { ok: false, error: String((err && err.message) || err) };
   }
+  if (res && res.error === 'full' && app.sync && app.sync.makeRoom()) res = engine.store.save(app.state);
   if (!res || res.ok === false) {
     const first = !app.storage.saveError;
     app.storage.saveError = (res && res.error) || 'save-failed';
@@ -274,6 +277,7 @@ function persist() {
     return { ok: false, error: app.storage.saveError };
   }
   app.storage.saveError = null;
+  if (!quiet && app.sync) app.sync.changed();
   return { ok: true };
 }
 
@@ -489,10 +493,46 @@ function onVisible() {
   const nightBegan = !wasNight && sig.endsWith('|night') && onChildPage && !lockState.preview;
   if (replaced || changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan || replaced);
   scheduleMinute();
+  if (app.sync) app.sync.visible();
 }
 
 function onHidden() {
   if (lockState.unlocked && Date.now() >= holdUntil) app.parent.lock();
+  if (app.sync) app.sync.hidden();
+}
+
+// ---------------------------------------------------------------------------
+// Sync between devices (off until a grown-up switches it on)
+// ---------------------------------------------------------------------------
+
+function startSync(mod) {
+  app.sync = mod.createSync({
+    store: mod.storeOf(location),
+    now: () => app.now(),
+    state: () => app.state,
+    fetch: (url, options) => window.fetch(url, options),
+    wait: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    },
+    write: (fn) => {
+      fn(app.state);
+      return persist(true).ok;
+    },
+    shown: (changed) => {
+      if (changed) {
+        runTick();
+        applySettings();
+        timeRender(false);
+      }
+      document.dispatchEvent(new CustomEvent('lt-sync'));
+      if (app.sync && app.sync.status().kind === 'old' && navigator.serviceWorker) {
+        navigator.serviceWorker.getRegistration().then((reg) => reg && reg.update()).catch(() => { /* another time */ });
+      }
+    },
+  });
+  setInterval(() => { if (document.visibilityState === 'visible') app.sync.look(); }, 15000);
+  app.sync.now();
 }
 
 // ---------------------------------------------------------------------------
@@ -949,6 +989,7 @@ async function boot() {
   render();
   loadFx();
   initUpdates(isQuiet);
+  import('./sync.js').then(startSync).catch((err) => console.warn('[app] sync did not load', err));
   // A copy kept for undoing an import goes once its 7 days are over, whether or not Settings is opened.
   import('./backup.js').then((mod) => mod.previousAvailable(app.now())).catch(() => { /* another time */ });
   if (isSetUp() && install.isStandalone()) askToPersist();

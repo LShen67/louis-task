@@ -40,8 +40,8 @@ It never sends notifications, never asks anyone to come back, and has no countdo
 4. About once a day a grown-up taps the key (top right), enters the PIN, approves anything waiting and marks any
    ticket that has been used.
 
-Pick one home device. There is no sync between devices. To move to another device, export a backup on the old one and
-import it on the new one.
+To use it on more than one device, switch on sync (below). To move to another device without sync, export a backup on the
+old one and import it on the new one.
 
 ## Installing it
 
@@ -57,11 +57,32 @@ clear its data.
 After the first visit the app opens from a copy kept on the device, so it starts at once and works without the internet.
 A new version is fetched in the background and is used the next time the app opens, or once it is out of sight.
 
+## Sync between devices
+
+Off until a grown-up switches it on (Grown-ups, Settings, "Sync between devices"). There is no server: the shared copy is
+one file, `progress.json`, in a **private** GitHub repository that belongs to the family.
+
+1. Make a private repository named after the site with `-data` on the end (`louis-task-data` for a site served from
+   `<account>.github.io/louis-task/`), with a README so it is not empty. The app refuses a public one.
+2. On the first device choose "Set up sync". It opens GitHub's page for a fine-grained key with the permission
+   (Contents: Read and write) filled in. Choose "Only select repositories", pick that repository, and paste the key in the app.
+3. On every other device choose "Connect it" on the first page of setup, or "Set up sync" in Settings, and paste the same key.
+
+Every device keeps its own full copy and works offline. A few seconds after a change, and whenever the app is opened, a
+device puts together what it did and what the others did since they last agreed (`js/merge.js`) and sends back what was
+missing. What was done twice counts once: one tick for a task and day, one payment for a tick, one bonus of each kind. The
+same coins cannot be spent on two devices: the later swap is taken back. The PIN, the sound setting and a running timer are
+never shared. The key is stored on each device only; it is not in backup files or in the shared copy.
+
+When a change to the saved document would be dropped by an older version of the app, raise the last number of `FORMAT` in
+`js/merge.js`: older devices then wait for their update before they sync again.
+
 ## Your data stays on the device
 
-- Everything is kept in the browser's own storage on the device, in one entry. Nothing is sent anywhere. The app makes
-  no network requests except for its own files.
-- The names typed during setup are stored only on the device. They are not in this repository.
+- Everything is kept in the browser's own storage on the device, in one entry. Unless sync is switched on, nothing is
+  sent anywhere and the app makes no network requests except for its own files. With sync on it also talks to
+  `api.github.com`, and only about your own private repository.
+- The names typed during setup are stored on the device (and in your shared copy, with sync on). They are not in this repository.
 - Clearing the browser's data, or removing the installed app, removes the data. Use **Grown-ups, Settings, Backup**
   to export a file now and then, and keep it somewhere safe. Import replaces what is on the device, and the app keeps
   the replaced data for a week so one import can be undone.
@@ -120,6 +141,7 @@ node tests/e2e/first-run.cjs
 | `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
 | `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
+| `js/merge.js`, `js/sync.js` | putting two devices together, and the shared copy between them |
 | `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, tower, monsters, hats, rooms, toys) and the app icons |
 | `js/views/` | one file per screen |
 | `fonts/` | the Fredoka typeface, served from here |

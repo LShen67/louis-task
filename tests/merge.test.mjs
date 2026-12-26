@@ -1,0 +1,222 @@
+// Two or more devices, one child: what each did is kept, and what was done twice counts once.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { addDays } from '../js/time.js';
+import * as rules from '../js/rules.js';
+import * as levels from '../js/levels.js';
+import * as shop from '../js/shop.js';
+import * as pet from '../js/pet.js';
+import { exportData, readImport } from '../js/backup.js';
+import { mergeInto, sharedOf, isNewer, FORMAT } from '../js/merge.js';
+import { MON, TUE, at, ok, setup, doTask, playFullDay } from './kit.test.mjs';
+import { balance, coins, family, settle, sync } from './devices.mjs';
+
+test('merge: work on two devices adds up', () => {
+  const { cloud, devices: [a, b] } = family(setup());
+  ok(doTask(a.state, 'brush-am', MON, '07:10'));
+  ok(doTask(b.state, 'maths', MON, '16:00'));
+  ok(rules.approveAll(b.state, { now: at(MON, '16:10') }));
+  ok(rules.grownupBonus(b.state, { amount: 20, reason: 'started', now: at(MON, '16:11') }));
+  settle(cloud, [a, b], at(MON, '17:00'));
+  assert.equal(balance(a.state), 10 + 20 + 20);
+  assert.deepEqual(Object.keys(a.state.days[MON].ticks).sort(), ['brush-am', 'maths']);
+  // The homework and the surprise came from elsewhere, so they are shown on this device. His own tick is not news.
+  assert.deepEqual(rules.delivery(a.state).items.map((x) => x.kind).sort(), ['approved', 'bonus'].sort());
+  rules.markDelivered(a.state);
+  assert.equal(rules.delivery(a.state).count, 0);
+});
+
+test('merge: the same task on both devices pays once', () => {
+  const { cloud, devices: [a, b] } = family(setup());
+  for (const d of [a, b]) ok(doTask(d.state, 'brush-am', MON, '07:10'));
+  settle(cloud, [a, b], at(MON, '08:00'));
+  assert.equal(balance(b.state), 10);
+  assert.equal(b.state.days[MON].ticks['brush-am'].length, 1);
+});
+
+test('merge: homework that both devices approve by themselves overnight pays once', () => {
+  const start = setup();
+  ok(doTask(start, 'maths', MON, '16:00'));
+  const { cloud, devices: [a, b] } = family(start);
+  for (const d of [a, b]) {
+    ok(rules.tick(d.state, at(TUE, '07:30')));
+    assert.equal(balance(d.state), 20);
+  }
+  settle(cloud, [a, b], at(TUE, '07:31'));
+  assert.equal(balance(a.state), 20);
+  assert.equal(balance(b.state), 20);
+  // One device approved, the other said "not yet": the coins he has seen stay.
+  const c = family(start);
+  ok(rules.approveAll(c.devices[0].state, { now: at(MON, '17:00') }));
+  const tick = c.devices[1].state.days[MON].ticks.maths[0];
+  ok(rules.notYet(c.devices[1].state, { tickId: tick.id, now: at(MON, '17:01') }));
+  settle(c.cloud, c.devices, at(MON, '18:00'));
+  assert.equal(balance(c.devices[1].state), 20);
+  assert.equal(c.devices[1].state.days[MON].ticks.maths[0].state, 'done');
+});
+
+test('merge: an undo or a correction reaches the other device, and counts once', () => {
+  const start = setup();
+  const done = ok(doTask(start, 'brush-am', MON, '07:10'));
+  const { cloud, devices: [a, b] } = family(start);
+  ok(rules.undoTick(a.state, { tickId: done.tickId, now: at(MON, '07:14') }));
+  settle(cloud, [a, b], at(MON, '07:15'));
+  assert.equal(balance(b.state), 0);
+  assert.equal(b.state.days[MON].ticks['brush-am'], undefined);
+  // Undone on one, corrected on the other: the coins go back once.
+  const c = family(start);
+  const [x, y] = c.devices;
+  ok(rules.undoTick(x.state, { tickId: done.tickId, now: at(MON, '07:14') }));
+  ok(rules.correctEntry(y.state, { ledgerId: done.tick.ledgerId, reason: 'mistake', now: at(MON, '07:14') }));
+  settle(c.cloud, c.devices, at(MON, '07:15'));
+  assert.equal(balance(x.state), 0);
+});
+
+test('merge: stars earned on two devices together make the bonus', () => {
+  const { cloud, devices: [a, b] } = family(setup());
+  ok(doTask(a.state, 'brush-am', MON, '07:10'));
+  ok(doTask(a.state, 'piano', MON, '16:30'));
+  ok(doTask(b.state, 'maths', MON, '16:30'));
+  settle(cloud, [a, b], at(MON, '17:30'));
+  const paid = cloud.doc.ledger.filter((e) => e.type === 'bonus' && e.sub === 'captain');
+  assert.equal(paid.length, 1);
+  assert.equal(cloud.doc.days[MON].sunny, true);
+});
+
+test('merge: the same coins cannot be spent on two devices', () => {
+  const start = coins(setup({ fresh: true }), 60);
+  const { cloud, devices: [a, b] } = family(start);
+  ok(shop.buy(a.state, { rewardId: 'r-screen', now: at(MON, '16:00') }));
+  ok(pet.buyItem(b.state, { itemId: 'grape', now: at(MON, '16:01') }));               // free
+  ok(pet.buyItem(b.state, { itemId: 'ball', now: at(MON, '16:02') }));
+  ok(pet.feed(b.state, { foodId: 'apple', now: at(MON, '16:03') }));
+  settle(cloud, [a, b], at(MON, '16:10'));
+  assert.equal(balance(a.state), 0);
+  assert.equal(a.state.shop.tickets.length, 1, 'the ticket that was shared first stays');
+  assert.deepEqual(a.state.pet.items, ['grape'], 'the ball went back');
+  assert.equal(a.state.pet.bites, 0, 'and so did the apple');
+  assert.equal(a.state.monsters.owned[0].paint, 'grape');
+});
+
+test('merge: a daily limit holds for all his devices together', () => {
+  const { cloud, devices: [a, b] } = family(coins(setup({ fresh: true }), 600));
+  for (const d of [a, b]) for (let i = 0; i < 2; i += 1) ok(shop.buy(d.state, { rewardId: 'r-screen', now: at(MON, `16:0${i}`) }));
+  settle(cloud, [a, b], at(MON, '16:10'));
+  assert.equal(b.state.shop.tickets.length, 2);
+  assert.equal(balance(b.state), 600 - 120);
+});
+
+test('merge: the same hat, a ticket given and handed back, two feeds', () => {
+  const start = coins(setup({ fresh: true }), 300);
+  const bought = ok(shop.buy(start, { rewardId: 'r-screen', now: at(MON, '15:00') }));
+  const { cloud, devices: [a, b] } = family(start);
+  for (const d of [a, b]) ok(shop.buy(d.state, { rewardId: 'hat-crown', now: at(MON, '16:00') }));
+  ok(shop.markGiven(a.state, { ticketId: bought.ticket.id, now: at(MON, '16:01') }));
+  ok(shop.handBack(b.state, { ticketId: bought.ticket.id, now: at(MON, '16:01') }));
+  ok(pet.feed(a.state, { foodId: 'apple', now: at(MON, '16:02') }));
+  ok(pet.feed(b.state, { foodId: 'apple', now: at(MON, '16:03') }));
+  settle(cloud, [a, b], at(MON, '16:10'));
+  assert.deepEqual(b.state.monsters.hats, ['crown']);
+  assert.equal(b.state.shop.tickets[0].state, 'enjoyed', 'the ticket was used, so its coins stay spent');
+  assert.equal(balance(b.state), 300 - 60 - 30 - 20);
+  assert.equal(b.state.pet.bites, 2);
+});
+
+test('merge: a grown-up changes the lists while he is playing', () => {
+  const { cloud, devices: [a, b] } = family(setup());
+  ok(rules.saveTask(b.state, { task: { id: 'maths', name: 'Maths sheet' }, now: at(MON, '09:00') }));
+  const made = ok(rules.saveTask(b.state, { task: { name: 'Feed the cat', kind: 'must', block: 'evening', coins: 15, repeat: { type: 'daily' }, active: true }, now: at(MON, '09:01') }));
+  ok(rules.setTaskActive(b.state, { taskId: 'chess', active: false, now: at(MON, '09:02') }));
+  ok(rules.saveSettings(b.state, { patch: { lightsOut: '20:30', sound: false }, now: at(MON, '09:03') }));
+  ok(rules.saveSettings(a.state, { patch: { theme: 'deepsea' }, now: at(MON, '09:04') }));
+  ok(doTask(a.state, 'brush-am', MON, '07:10'));
+  settle(cloud, [a, b], at(MON, '10:00'));
+  const task = (id) => a.state.tasks.find((x) => x.id === id);
+  assert.equal(task('maths').name, 'Maths sheet');
+  assert.equal(task('chess').active, false);
+  assert.ok(a.state.tasks.some((x) => x.name === 'Feed the cat' && x.active), JSON.stringify(made.error));
+  assert.deepEqual([a.state.settings.lightsOut, a.state.settings.theme, b.state.settings.theme], ['20:30', 'deepsea', 'deepsea']);
+  assert.deepEqual([a.state.settings.sound, b.state.settings.sound], [true, false], 'sound belongs to each device');
+});
+
+test('merge: eggs and monsters', () => {
+  const start = coins(setup(), 300);
+  assert.equal(start.monsters.eggs, 2);
+  const { cloud, devices: [a, b] } = family(start);
+  const offer = levels.levelView(a.state, at(MON, '16:00')).offer.map((x) => x.id);
+  ok(levels.pickEgg(a.state, { monsterId: offer[0], name: 'One' }));
+  ok(levels.pickEgg(b.state, { monsterId: offer[1], name: 'Two' }));
+  coins(b.state, 300);
+  settle(cloud, [a, b], at(MON, '16:10'));
+  assert.deepEqual(a.state.monsters.owned.map((x) => x.name).sort(), ['One', 'Rooky', 'Two']);
+  const { floor } = levels.floorOf(levels.lifetimeOf(a.state));
+  assert.equal(a.state.monsters.eggs, floor - 2, 'one egg for each floor, less the two that hatched');
+});
+
+test('merge: what stays on the device', () => {
+  const state = setup();
+  state.pin = { salt: 'c2FsdA==', hash: 'aGFzaA==', recoverySalt: null, recoveryHash: null, failCount: 0, lockedUntil: null };
+  ok(rules.startTimer(state, { taskId: 'brush-am', now: at(MON, '07:10') }));
+  const doc = sharedOf(state);
+  assert.equal('pin' in doc || 'timer' in doc, false, 'the PIN and a running timer are never shared');
+  assert.ok(!/hash|salt/i.test(JSON.stringify(doc)));
+  const other = setup();
+  ok(doTask(other, 'maths', MON, '16:00'));
+  const merged = mergeInto(state, doc, sharedOf(other), at(MON, '16:01')).state;
+  assert.deepEqual(merged.pin, state.pin);
+  assert.deepEqual(merged.timer, state.timer);
+  assert.ok(merged.days[MON].ticks.maths);
+  // Nothing that ties a device to its sync goes into a backup file.
+  state.meta.tag = 'abc1';
+  state.meta.synced = 'x';
+  state.meta.late = [];
+  const text = exportData(state, at(MON, '17:00')).text;
+  assert.ok(!/"(tag|synced|late)"/.test(text));
+  assert.equal(readImport(text, at(MON, '17:00')).ok, true);
+});
+
+test('merge: without the last shared copy nothing is lost and nothing pays twice', () => {
+  const { cloud, devices: [a, b] } = family(coins(setup(), 120));
+  ok(doTask(a.state, 'brush-am', MON, '07:10'));
+  ok(shop.buy(a.state, { rewardId: 'r-music', now: at(MON, '08:00') }));
+  sync(cloud, a, at(MON, '08:01'));
+  ok(doTask(b.state, 'piano', MON, '16:30'));
+  b.base = null;
+  settle(cloud, [b, a], at(MON, '17:00'));
+  assert.equal(balance(a.state), 120 + 10 + 15 - 30);
+});
+
+test('merge: a newer app is noticed', () => {
+  assert.equal(isNewer(FORMAT), false);
+  assert.equal(isNewer(FORMAT.map((n, i) => (i === 1 ? n + 1 : n))), true);
+  assert.equal(isNewer(FORMAT.map((n) => n - 1)), false);
+  assert.equal(isNewer(undefined), true);
+});
+
+test('merge: old days are folded once, whoever does it', () => {
+  const state = setup();
+  let day = MON;
+  for (let i = 0; i < 185; i += 1) {
+    day = addDays(MON, i);
+    playFullDay(state, day);
+    rules.markDelivered(state);
+    if (i === 178) break;
+  }
+  const { cloud, devices: [a, b] } = family(state);
+  for (let i = 0; i < 12; i += 1) {
+    day = addDays(day, 1);
+    for (const d of [a, b]) ok(rules.tick(d.state, at(day, '07:00')));
+    ok(doTask(a.state, 'brush-am', day, '07:10'));
+    ok(doTask(b.state, 'piano', day, '16:30'));
+    rules.markDelivered(a.state);
+    rules.markDelivered(b.state);
+    if (i % 5 === 4) settle(cloud, [a, b], at(day, '17:00'));
+  }
+  settle(cloud, [a, b], at(day, '18:00'));
+  assert.ok(a.state.archive && a.state.archive.days > 0, 'something was folded');
+  assert.equal(levels.lifetimeOf(a.state), levels.lifetimeOf(b.state));
+  const plain = levels.sunnyTotal(a.state);
+  assert.ok(plain >= 179, `the sunny days are all still counted (${plain})`);
+});

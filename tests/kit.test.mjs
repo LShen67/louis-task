@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { atTime, hm, addDays, weekdayOf, dayKey } from '../js/time.js';
 import {
-  createState, defaultRewards, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, isScheduled,
+  createState, defaultRewards, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, isScheduled, seqOf,
 } from '../js/defaults.js';
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
@@ -224,8 +224,9 @@ export function useStorage(storage) {
 /**
  * The invariants that must hold after every single step, whatever happened.
  * `seen` (optional) is a list kept by the caller between calls: it proves the ledger is append-only.
+ * shared: true for a state put together from several devices, whose entries are in the order they happened.
  */
-export function checkInvariants(state, now, seen) {
+export function checkInvariants(state, now, seen, { shared } = {}) {
   // 1. The balance is the sum of the ledger (on top of the folded days) and was never below zero at any point.
   const folded = state.archive || { balance: 0, lifetime: 0 };
   let running = folded.balance;
@@ -235,11 +236,11 @@ export function checkInvariants(state, now, seen) {
     assert.ok(Number.isInteger(e.amount), `entry ${e.id} is whole coins`);
     assert.equal(Math.abs(e.amount) % 5, 0, `entry ${e.id} is a multiple of 5`);
     running += e.amount;
-    assert.ok(running >= 0, `the balance went below zero at ${e.id}`);
+    if (!shared) assert.ok(running >= 0, `the balance went below zero at ${e.id}`);
     assert.ok(!ids.has(e.id), `ledger id ${e.id} is used twice`);
     ids.add(e.id);
-    const seq = Number(e.id.slice(1));
-    assert.ok(seq > lastSeq, 'ledger ids rise');
+    const seq = seqOf(e.id);
+    if (!shared) assert.ok(seq > lastSeq, 'ledger ids rise');
     lastSeq = seq;
     if (e.type === 'earn' || e.type === 'bonus') {
       assert.ok(e.amount >= MIN_COINS, `${e.type} ${e.id} is at least 10`);

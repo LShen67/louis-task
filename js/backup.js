@@ -41,6 +41,7 @@ export function exportData(state, now) {
   const copy = JSON.parse(JSON.stringify(state));
   delete copy.pin;
   delete copy.timer;
+  leaveSync(copy);
   copy.app = 'louis-task';
   copy.exportedAt = at.toISOString();
   return { filename: `louis-task-backup-${dayKey(at)}.json`, text: JSON.stringify(copy) };
@@ -79,8 +80,14 @@ export function readImport(text, now) {
   delete doc.app;
   doc.pin = null;
   doc.timer = null;
+  leaveSync(doc);
   const { state, notes } = sanitize(doc, now);
   return { ok: true, state, summary: { ...summarise(state), exportedAt }, notes, error: null, message: '' };
+}
+
+/** What ties a document to this device's sync does not belong in a copy of it. */
+export function leaveSync(state) {
+  for (const k of ['tag', 'synced', 'late']) delete state.meta[k];
 }
 
 function replaceIn(target, source) {
@@ -137,7 +144,7 @@ export function previousAvailable(now) {
   return {
     keptAt: box.keptAt.toISOString(), expiresAt: expires.toISOString(),
     days: sum.days, earned: sum.earned, balance: sum.balance,
-    text: `The data from before the import (${sum.text}) is kept until ${dayLabel(dayKey(expires))}.`,
+    text: `What was on this device before (${sum.text}) is kept until ${dayLabel(dayKey(expires))}.`,
   };
 }
 

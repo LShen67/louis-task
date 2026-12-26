@@ -16,7 +16,7 @@ import {
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
   REWARD_SET, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
-  appDay, nextId, seqOf, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
+  appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory } from './levels.js';
@@ -239,6 +239,14 @@ function evaluateDay(state, day, at, ctx) {
     }
   }
   return events;
+}
+
+/** Two devices were put together: on days both worked on, he may have earned a sun or a bonus that neither had alone. */
+export function settleDays(state, days, now) {
+  const at = toDate(now);
+  const events = [];
+  for (const day of [...days].sort()) events.push(...evaluateDay(state, day, at, { cause: null, away: true }));
+  return finish(state, at, events, true);
 }
 
 /** After any change: bring the levels up to date. Things that happened while he was away are kept for delivery. */
@@ -1489,12 +1497,13 @@ export function earlierCoins(state) {
  */
 export function delivery(state) {
   const since = Number(state.meta.deliveredSeq) || 0;
+  const late = new Set(state.meta.late || []);            // came from another device, with an id from before that
   const todayKey = state.meta.lastSeenDay;
   const items = [];
   const events = [];
   let coins = 0;
   for (const e of state.ledger) {
-    if (!e.away || e.hidden || seqOf(e.id) <= since) continue;
+    if (!e.away || e.hidden || (seqOf(e.id) <= since && !late.has(e.id))) continue;
     const line = entryLine(state, e);
     let text = line.text;
     if (e.type === 'note' && e.sub === 'notYet') {
@@ -1521,6 +1530,7 @@ export function delivery(state) {
 export function markDelivered(state) {
   state.meta.deliveredSeq = Number(state.meta.seq) || 0;
   state.meta.awayEvents = [];
+  if (state.meta.late) state.meta.late = [];
   return done([]);
 }
 
@@ -1834,7 +1844,7 @@ export function tick(state, now) {
   }
 
   if (endTimers(state, at)) changed = true;
-  if (foldHistory(state)) changed = true;
+  if (!state.meta.tag && foldHistory(state)) changed = true;      // with sync on, sync.js does this just before it shares
   // Fed while the device date was wrong: the pet's day starts again from now.
   if (new Date(state.pet.at).getTime() > at.getTime() + 60000) {
     state.pet.at = iso(at);
@@ -1919,6 +1929,9 @@ export function sanitize(input, now) {
     m.lastSeenDay = dayKey(when);
   }
   m.deliveredSeq = intOr(m.deliveredSeq, 0, 0);
+  if (m.tag !== undefined && !(typeof m.tag === 'string' && /^[a-z][a-z0-9]{2,5}$/.test(m.tag))) delete m.tag;
+  if (m.synced !== undefined && typeof m.synced !== 'string') delete m.synced;
+  if (m.late !== undefined) m.late = Array.isArray(m.late) ? m.late.filter((id) => isId('L', id)) : [];
   m.awayEvents = Array.isArray(m.awayEvents) ? m.awayEvents.filter((e) => isObj(e) && typeof e.type === 'string').slice(-60) : [];
   if (m.lastExportAt !== null && !isIso(m.lastExportAt)) {
     if (m.lastExportAt !== undefined) note('The date of the last backup was not valid and was cleared.');
@@ -2194,7 +2207,7 @@ export function sanitize(input, now) {
           note(`A tick on ${key} could not be read and was left out.`);
           continue;
         }
-        if (typeof tk.id !== 'string' || !/^K\d+$/.test(tk.id) || tickIds.has(tk.id)) {
+        if (!isId('K', tk.id) || tickIds.has(tk.id)) {
           tk.id = null;
           ticksNeedingId.push(tk);
         } else tickIds.add(tk.id);
@@ -2280,7 +2293,7 @@ export function sanitize(input, now) {
     }
     if (e.reason) e.reason = cleanText(e.reason, LIMITS.note) || null;
     if (e.name) e.name = cleanText(e.name, LIMITS.rewardName) || null;
-    if (typeof e.id !== 'string' || !/^L\d+$/.test(e.id) || entryIds.has(e.id)) {
+    if (!isId('L', e.id) || entryIds.has(e.id)) {
       e.id = null;
       e.away = false; // it gets a new id below: it must not be delivered as if it had just arrived
       entriesNeedingId.push(e);
@@ -2387,7 +2400,7 @@ export function sanitize(input, now) {
     }
     if (tk.closedAt !== null && !isIso(tk.closedAt)) tk.closedAt = tk.state === 'waiting' ? null : tk.boughtAt;
     tk.note = typeof tk.note === 'string' ? cleanText(tk.note, LIMITS.reason) : '';
-    if (typeof tk.id !== 'string' || !/^T\d+$/.test(tk.id) || ticketIds.has(tk.id)) {
+    if (!isId('T', tk.id) || ticketIds.has(tk.id)) {
       tk.id = null;
       ticketsNeedingId.push(tk);
     } else ticketIds.add(tk.id);
@@ -2410,7 +2423,7 @@ export function sanitize(input, now) {
     if (!['open', 'granted', 'declined'].includes(w.state)) w.state = 'open';
     w.reply = typeof w.reply === 'string' ? cleanText(w.reply, LIMITS.reason) : '';
     w.rewardId = typeof w.rewardId === 'string' ? w.rewardId : null;
-    if (typeof w.id !== 'string' || !/^W\d+$/.test(w.id) || wishIds.has(w.id)) {
+    if (!isId('W', w.id) || wishIds.has(w.id)) {
       w.id = null;
       wishesNeedingId.push(w);
     } else wishIds.add(w.id);
@@ -2555,8 +2568,8 @@ export function sanitize(input, now) {
   tickIds.forEach(bump);
   ticketIds.forEach(bump);
   wishIds.forEach(bump);
-  for (const r of rewards) if (/^R\d+$/.test(r.id)) bump(r.id);
-  for (const x of tasks) if (/^c\d+$/.test(x.id)) bump(x.id);
+  for (const r of rewards) if (isId('R', r.id)) bump(r.id);
+  for (const x of tasks) if (isId('c', x.id)) bump(x.id);
   if (maxSeq !== m.seq) {
     m.seq = maxSeq;
     note('The id counter was behind and was moved on.');

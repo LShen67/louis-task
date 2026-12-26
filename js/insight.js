@@ -350,7 +350,9 @@ export function flags(state, now) {
   }
 
   const start = startOf(state);
-  if (state.meta.lastExportAt) {
+  if (state.meta.tag) {
+    // Sync is on, so there is a second copy already.
+  } else if (state.meta.lastExportAt) {
     const age = Math.floor((at.getTime() - new Date(state.meta.lastExportAt).getTime()) / 86400000);
     if (age > 14) out.push({ id: 'backup', kind: 'backup', text: `The last backup was ${age} days ago. Save a new one in Settings.` });
   } else if (start && diffDays(today, start) >= 14) {
