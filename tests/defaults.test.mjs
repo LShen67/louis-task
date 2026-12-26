@@ -144,12 +144,14 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
   const price = (list, id) => list.find((x) => x.id === id).price;
   const real = r.filter((x) => x.shelf !== 'hat');
   assert.deepEqual(real.map((x) => [x.shelf, x.price]), [
-    ['today', 50], ['week', 400], ['week', 400], ['big', 800], ['big', 1500],
+    ['today', 50], ['week', 200], ['week', 200], ['week', 400], ['week', 400], ['big', 800], ['big', 1500], ['big', 800],
   ]);
   assert.deepEqual(real.map((x) => x.name), [
-    '10 minutes of screen time', 'Choose the family film', 'Chess night where you set the rules', 'Friend over to play', 'Family outing you choose',
+    '10 minutes of screen time', 'Outdoor walk together', 'Go for a run together', 'Choose the family film', 'Chess night where you set the rules',
+    'Go swimming together', 'Family outing you choose', 'Friend over to play',
   ]);
-  assert.deepEqual(real.map((x) => x.perDay), [2, null, null, null, null], 'screen time at most twice a day');
+  assert.deepEqual(real.map((x) => x.perDay), [2, null, null, null, null, null, null, null], 'screen time at most twice a day');
+  assert.deepEqual(real.filter((x) => !x.active).map((x) => x.id), ['r-friend'], 'only a friend coming over starts switched off');
   assert.ok(real.every((x) => !/new |buy|book|toy/i.test(x.name)), 'nothing here is a thing to buy');
   for (const shelf of ['today', 'week', 'big']) assert.ok(real.filter((x) => x.shelf === shelf).length <= 4);
   const hats = r.filter((x) => x.shelf === 'hat');
@@ -202,7 +204,7 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.deepEqual(s.shop.tickets, []);
   assert.deepEqual(s.shop.wishes, []);
   assert.equal(s.shop.goalRewardId, null);
-  assert.equal(s.shop.rewards.length, 11);
+  assert.equal(s.shop.rewards.length, 14);
   assert.deepEqual(s.pet, { food: 3, at: now.toISOString(), bites: 0, room: 'meadow', extra: null, items: [], out: [], freePaint: true });
   const { flagsReached, ...monsters } = s.monsters;
   assert.equal(flagsReached, 0);

@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '7d6c6f99ed88';
+const VERSION = 'ad78fcf9562f';
 const FILES = {
   'css/base.css': 'e8dd11e32b66c06d35998180f67bb45f32616aad4729396973522bd2485579ea',
   'css/child.css': 'fd1e6fdd81a65d0862259615546b1b8909898541f53bb455e0e53902bedc6cb5',
@@ -27,7 +27,7 @@ const FILES = {
   'js/art.js': 'fe85563f2124adb76d1ca07eac6f00a2480f315d4d7a45aac8b8ffe9828f22b7',
   'js/audio.js': '9964a08faada8492b45966d1599295a4e42dfa0b13c0823371ac3aeffda61a6a',
   'js/backup.js': '51e36e404bcb4518e471e2312c01f2ad67bc3213305d5738de7bde7933758769',
-  'js/defaults.js': 'e11af27e39230004f98e148fda0cd1f80c3a40325d6ea8c04c703b95926168e9',
+  'js/defaults.js': 'fbb20db6218eae9ecc16e01e6c9dd33e72ef124942caff64b79c3164c179c04a',
   'js/fx.js': '1c0b35405f5c13dd9c7175af67f7fe08bc4c344281785fec1b9c253ed5fc491d',
   'js/insight.js': '75c63b116beff61f70f0c11c6842c279e9d11b242589884cde508cc52f3b0216',
   'js/install.js': '2015fe31df5ed220f6d47e05a1001fbc7596515040ec87aaa931b0325e56a94a',
@@ -46,7 +46,7 @@ const FILES = {
   'js/views/coins.js': 'ed0083c984216455890b198b85c69cb5216b4b7000909dffa43cb741253d9743',
   'js/views/goodnight.js': '38549c97c35a779225d656233aacf043718174567ec79efa87fa7aa3987945c9',
   'js/views/parent-home.js': '98c0b175867e6e1f82c0cbd11145aa3cd3df7865d6cce14e5e9f0f28fc3c06ba',
-  'js/views/parent-rewards.js': 'd88adb771586d8ad73896fefb38d51c178c664f9dc448abf20b2e1721b7e0f4a',
+  'js/views/parent-rewards.js': '2fa478afb85e4645fcbacc5dc5857bddfb61c6c1549f674a694427389e2e85f3',
   'js/views/parent-settings.js': '7297c8aa51a64f397e2cb827966f99f8f26d8812e057f1d2de55739518af9bb1',
   'js/views/parent-tasks.js': '8db2f852a0f47aa45ac6c6248538ffc2a27ea02ded7101515f67611969cf609f',
   'js/views/parent-week.js': '066905152c6b0da19ebd6b5714227fb4bf493de5284371fed225a9a3de273948',

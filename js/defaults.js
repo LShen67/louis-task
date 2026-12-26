@@ -432,17 +432,20 @@ export function blankTask() {
 // ---------------------------------------------------------------------------------------------------------------
 
 // Small coins go to his pet, which needs no grown-up. Real treats are few and mostly later: short screen time, then
-// time together. Nothing here is a thing to buy.
-//  [id, name, icon, shelf, price, the most he can get in a day]
+// time together, most of it on the move. Nothing here is a thing to buy.
+//  [id, name, icon, shelf, price, the most he can get in a day, off: true for one that starts switched off]
 const REWARD_BASE = [
   ['r-screen', '10 minutes of screen time', '📺', 'today', 50, 2],
+  ['r-walk', 'Outdoor walk together', '🥾', 'week', 200],
+  ['r-run', 'Go for a run together', '🏃', 'week', 200],
   ['r-film', 'Choose the family film', '🎬', 'week', 400],
   ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 400],
-  ['r-friend', 'Friend over to play', '🏠', 'big', 800],
+  ['r-swim', 'Go swimming together', '🏊', 'big', 800],
   ['r-outing', 'Family outing you choose', '🎟️', 'big', 1500],
+  ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 2;
+export const REWARD_SET = 3;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -455,8 +458,19 @@ const FIRST_LIST = {
  */
 export function newerShop(shop, setupDone) {
   const fresh = defaultRewards(100);
+  const put = (id, front) => {
+    // Joins its shelf at a price in step with the rest of the shop, or waits switched off when the shelf is full.
+    if (shop.rewards.some((r) => r.id === id)) return;
+    const made = { ...fresh.find((x) => x.id === id) };
+    const film = shop.rewards.find((r) => r.id === 'r-film');
+    const scale = film ? film.price / fresh.find((x) => x.id === 'r-film').price : 1;
+    if (scale >= 0.5 && scale <= 2) made.price = Math.max(MIN_COINS, Math.round((made.price * scale) / 10) * 10);
+    made.active = shop.rewards.filter((r) => r.active && r.shelf === made.shelf).length < MAX_PER_SHELF;
+    if (front) shop.rewards.unshift(made);
+    else shop.rewards.push(made);
+  };
   if (!setupDone) shop.rewards = fresh;
-  else {
+  else if (shop.set !== 2) {
     for (const r of shop.rewards) {
       const was = FIRST_LIST[r.id];
       if (was === undefined || r.custom) continue;
@@ -472,8 +486,13 @@ export function newerShop(shop, setupDone) {
       r.shelf = now.shelf;
       if (r.id === 'r-outing') r.name = now.name;
     }
-    const screen = fresh.find((x) => x.id === 'r-screen');
-    if (!shop.rewards.some((r) => r.id === screen.id)) shop.rewards.unshift(screen);
+    put('r-screen', true);
+  }
+  if (setupDone) {
+    // Being active together takes the place of a friend coming over, unless he is already saving for that.
+    const friend = shop.rewards.find((r) => r.id === 'r-friend');
+    if (friend && !friend.custom && shop.goalRewardId !== friend.id) friend.active = false;
+    for (const id of ['r-walk', 'r-run', 'r-swim']) put(id, false);
   }
   shop.set = REWARD_SET;
 }
@@ -484,10 +503,10 @@ export function newerShop(shop, setupDone) {
  */
 export function defaultRewards(typicalDay) {
   const t = Number.isFinite(Number(typicalDay)) && Number(typicalDay) > 0 ? Number(typicalDay) : 100;
-  const real = REWARD_BASE.map(([id, name, icon, shelf, price, perDay]) => ({
+  const real = REWARD_BASE.map(([id, name, icon, shelf, price, perDay, off]) => ({
     id, name, icon, shelf, perDay: perDay || null,
     price: Math.max(MIN_COINS, Math.round((price * t) / 100 / 10) * 10),
-    active: true, hatId: null, custom: false,
+    active: !off, hatId: null, custom: false,
   }));
   const hats = HATS.map((h) => ({
     id: `hat-${h.id}`, name: h.name, icon: h.icon, shelf: 'hat', price: h.price, active: true, hatId: h.id, custom: false, perDay: null,

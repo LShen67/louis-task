@@ -125,7 +125,7 @@ async function screenTime(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start: L.at(MON, '06:45'), fresh: true, hash: '#/shop', build: COINS(600) });
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
-  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Choose the family film|Chess night where you set the rules|Friend over to play|Family outing you choose', names.join('|'));
+  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Go swimming together|Family outing you choose', names.join('|'));
   check('it says how often', /Up to 2 a day/.test(await L.text(page, '[data-reward="r-screen"]')));
   for (let i = 0; i < 2; i += 1) {
     await page.click('#sh-get-r-screen');
@@ -191,7 +191,7 @@ async function olderDevice(browser) {
   check('and can be ticked', (await L.wallet(page)).balance >= before.balance + 15);
   await go(page, 'shop');
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
-  check('the shelves hold the present rewards', names.includes('10 minutes of screen time') && !names.some((n) => /music|story|book|20 minutes|set$/i.test(n)), names.join('|'));
+  check('the shelves hold the present rewards', names.includes('10 minutes of screen time') && names.includes('Go swimming together') && !names.some((n) => /friend|music|story|book|20 minutes|set$/i.test(n)), names.join('|'));
   await go(page, 'pet');
   check('the pet is there, wearing the crown he had', (await page.locator('.pt-pet .monster').count()) === 1 && (await page.locator('.pt-tile__state.is-free').count()) === 7);
   await L.checkInvariants(page, 'a device already in use');

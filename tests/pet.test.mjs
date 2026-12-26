@@ -228,9 +228,11 @@ test('older data: the pet, the knife-and-fork card and the present rewards are b
   assert.deepEqual(notes, [], 'nothing was wrong, so nothing is reported as repaired');
   const by = Object.fromEntries(state.shop.rewards.map((r) => [r.id, r]));
   assert.deepEqual(state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id.replace(/^R\d+$/, 'theirs'), r.shelf, r.price]), [
-    ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-friend', 'big', 800], ['r-outing', 'big', 1500], ['theirs', 'week', 100],
+    ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-outing', 'big', 1500], ['theirs', 'week', 100],
+    ['r-walk', 'week', 200], ['r-swim', 'big', 800],
   ]);
-  for (const id of ['r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
+  assert.equal(by['r-run'].active, false, 'the shelf already holds four, one of them theirs: this one waits, switched off');
+  for (const id of ['r-friend', 'r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
   assert.equal(by['r-screen'].perDay, 2);
   assert.equal(state.shop.tickets.find((t) => t.id === ticket.id).state, 'waiting', 'a ticket he has stays good');
   assert.equal(rules.wallet(state).balance, 90);
@@ -270,7 +272,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 2);
+  assert.equal(read.state.shop.set, 3);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -281,4 +283,34 @@ test('older data: a backup from before still comes in, and damaged pets are put 
     assert.ok(petRules.petView(out.state, at(MON, '08:00')).tummy.n <= 5);
     checkInvariants(out.state, at(MON, '08:00'));
   }
+});
+
+test('older data: from the list before this one, only the friend goes and the walk, the run and the swim come', () => {
+  const second = (change) => {
+    const state = setup({ fresh: true });
+    state.shop.rewards = state.shop.rewards.filter((r) => !['r-walk', 'r-run', 'r-swim'].includes(r.id));
+    ok(shop.setRewardActive(state, { rewardId: 'r-friend', active: true }));
+    if (change) change(state);
+    const doc = JSON.parse(JSON.stringify(state));
+    doc.shop.set = 2;
+    return rules.sanitize(doc, at(MON, '08:00'));
+  };
+  const plain = second();
+  assert.deepEqual(plain.notes, []);
+  const on = plain.state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id, r.price]);
+  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1650], ['r-walk', 220], ['r-run', 220], ['r-swim', 880]]);
+  checkInvariants(plain.state, at(MON, '08:00'));
+  // What he is saving for stays, at its price. What a grown-up switched off or repriced stays as it is.
+  const saving = second((s) => ok(shop.setGoal(s, { rewardId: 'r-friend' })));
+  const friend = saving.state.shop.rewards.find((r) => r.id === 'r-friend');
+  assert.deepEqual([friend.active, friend.price, saving.state.shop.goalRewardId], [true, 880, 'r-friend']);
+  const own = second((s) => {
+    ok(shop.saveReward(s, { reward: { id: 'r-screen', price: 100, perDay: 1 } }));
+    ok(shop.setRewardActive(s, { rewardId: 'r-film', active: false }));
+  });
+  const by = Object.fromEntries(own.state.shop.rewards.map((r) => [r.id, r]));
+  assert.deepEqual([by['r-screen'].price, by['r-screen'].perDay, by['r-film'].active], [100, 1, false]);
+  // Once only: a grown-up can switch the friend back on.
+  ok(shop.setRewardActive(plain.state, { rewardId: 'r-friend', active: true }));
+  assert.equal(rules.sanitize(JSON.parse(JSON.stringify(plain.state)), at(TUE, '08:00')).state.shop.rewards.find((r) => r.id === 'r-friend').active, true);
 });

@@ -20,7 +20,7 @@ to the home screen of a tablet, phone or Chromebook.
   snack and does no tricks until it has eaten; it never gets ill, shrinks or runs away. A grown-up can switch hunger off.
 - **Tower.** Coins earned over time build a tower floor by floor. New floors bring eggs that hatch into new monsters.
 - **Shop.** Coins swap for a golden ticket for a treat, to show to a grown-up: 10 minutes of screen time (at most twice a
-  day, set by a grown-up) or, later, something to do together. Nothing in it is a thing to buy. A ticket can be handed back for a
+  day, set by a grown-up) or, later, something to do together, such as a walk, a run or a swim. Nothing in it is a thing to buy. A ticket can be handed back for a
   full refund until it has been used. A wish list lets the child suggest new rewards.
 - **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening

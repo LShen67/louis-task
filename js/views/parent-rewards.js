@@ -25,7 +25,7 @@ function round10(n) {
 /** The suggested price range for a shelf at a typical day of T coins: [low, high]. */
 export function priceRange(shelf, typical) {
   const t = Math.max(10, Number(typical) || 100);
-  if (shelf === 'week') return [round10(3 * t), round10(5 * t)];
+  if (shelf === 'week') return [round10(2 * t), round10(5 * t)];
   if (shelf === 'big') return [round10(8 * t), round10(16 * t)];
   return [30, Math.max(30, round10((2 * t) / 3))];
 }
