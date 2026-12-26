@@ -18,7 +18,7 @@ const tummy = async (page) => Number(await page.getAttribute('#pt-tummy', 'data-
 
 async function feeding(browser, size, tag) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(TUE, '08:00'), motion: 'no-preference' }));
-  await L.seed(page, { start: L.at(MON, '06:45'), build: COINS(300) });
+  await L.seed(page, { start: L.at(MON, '06:45'), build: COINS(300) + ' state.pet.bites = 7;' });
   check(tag + 'after a day and a breakfast his pet says it is hungry on Today', /My tummy is rumbling, Sam/.test(await L.text(page, '[data-td-bubble]')) && !/sad|sorry|cry|die|sick/i.test(await L.words(page)));
   await L.checkLayout(page, tag + 'Today with a hungry pet');
   await page.click('#td-feed');
@@ -28,15 +28,19 @@ async function feeding(browser, size, tag) {
   await L.shot(page, tag + 'pet-hungry');
 
   // A double tap is one snack.
+  check(tag + 'the food is there without looking for it', await page.locator('#pt-food-sandwich').evaluate((el) => el.getBoundingClientRect().top < window.innerHeight - 90));
+  await page.locator('#pt-food-sandwich').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
   const box = await page.locator('#pt-food-sandwich').boundingBox();
   await page.mouse.click(box.x + 40, box.y + 40);
   await page.waitForTimeout(160);
   await page.mouse.click(box.x + 40, box.y + 40);
   await page.waitForTimeout(600);
   check(tag + 'a sandwich fills two bites and costs 20 coins, once', (await tummy(page)) === 2 && (await L.wallet(page)).balance === 280 && /Yum!/.test(await L.text(page, '#pt-says')));
+  check(tag + 'one bar says how far it is from growing, and which trick comes with it', /Size 1 of 6\. 1 more and Rooky grows and learns a trick: jump\./.test(await L.text(page, '#pt-grow')));
   await page.click('#pt-food-apple');
   await page.waitForTimeout(500);
-  check(tag + 'the third bite teaches it a trick, and it shows it', /I learned a trick! Watch me: wave!/.test(await L.text(page, '#pt-says')) && (await page.locator('.pt-do--wave').count()) === 1 && (await page.locator('#pt-trick-wave').count()) === 1);
+  check(tag + 'one more bite and it grows, learns a trick and shows it', /I grew! And I can do a new trick: jump!/.test(await L.text(page, '#pt-says')) && (await page.locator('.pt-do--jump').count()) === 1 && (await page.locator('#pt-trick-jump').count()) === 1 && /Size 2 of 6/.test(await L.text(page, '#pt-grow')));
   check(tag + 'food that does not fit cannot be bought', (await page.locator('#pt-food-pizza').isDisabled()) && /Too big now/.test(await L.text(page, '#pt-food-pizza')));
   await page.waitForTimeout(1400);
   await page.click('#pt-trick-wave');
@@ -69,6 +73,7 @@ async function looks(browser, size, tag) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start: L.at(MON, '06:45'), hash: '#/pet', build: COINS(600) });
   const tab = async (name) => { await page.click('.pt-tabs [data-value="' + name + '"]'); await page.waitForSelector('#pt-tiles[data-tab="' + name + '"]'); };
+  await L.openFold(page, 'pt-dress');
   const get = async (id) => { await page.click('#pt-item-' + id); await page.waitForSelector('#pt-yes'); await page.waitForTimeout(100); await page.click('#pt-yes'); await page.waitForTimeout(650); };
 
   check(tag + 'the first new colour is free', (await page.locator('.pt-tile__state.is-free').count()) === 7);
@@ -124,6 +129,7 @@ async function looks(browser, size, tag) {
 async function screenTime(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start: L.at(MON, '06:45'), fresh: true, hash: '#/shop', build: COINS(600) });
+  await page.click('#sh-all');
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
   check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Food you choose (KFC, hot chocolate or your own idea)|Go swimming together|Junior parkrun together|Family outing you choose|Museum you choose (Natural History, Science, Transport)|Design your own logo for this app|A whole day for just us two, planned by you|A trip to the seaside', names.join('|'));
   check('it says how often', /Up to 2 a day/.test(await L.text(page, '[data-reward="r-screen"]')));
@@ -181,8 +187,8 @@ async function olderDevice(browser) {
   const s = await L.state(page);
   check('a device already in use keeps its coins, hat, ticket and monster', (await L.wallet(page)).balance === before.balance && s.monsters.hats.join() === 'crown' && s.shop.tickets[0].state === 'waiting' && s.monsters.owned[0].name === 'Rooky');
   check('the knife-and-fork card is on, in the evening', s.tasks.find((t) => t.id === 'cutlery').active === true);
-  await page.click('.td-tabs [data-value="evening"]');
-  await page.waitForSelector('#td-card-cutlery');
+  await page.waitForSelector('#td-card-cutlery', { state: 'attached' });
+  await L.showCard(page, 'cutlery');
   check('it pays 15 coins', /15/.test(await L.text(page, '#td-card-cutlery')));
   await page.click('#td-card-cutlery');
   await page.click('#td-done-solo');
@@ -190,6 +196,7 @@ async function olderDevice(browser) {
   await L.clearMoment(page);
   check('and can be ticked', (await L.wallet(page)).balance >= before.balance + 15);
   await go(page, 'shop');
+  await page.click('#sh-all');
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
   check('the shelves hold the present rewards', names.includes('10 minutes of screen time') && names.includes('Go swimming together') && names.includes('A trip to the seaside') && !names.some((n) => /friend|music|tonight|book|20 minutes|set$/i.test(n)), names.join('|'));
   await go(page, 'pet');

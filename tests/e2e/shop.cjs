@@ -23,6 +23,10 @@ async function shopFlow(page, tag) {
   // ---- The page ----
   let words = await L.words(page);
   check(tag + 'the goal bar shows the wallet against the price: "575 of 800. 225 to go."', /575 of 800\. 225 to go\./.test((await L.text(page, '#sh-goal')) || ''));
+  check(tag + 'the Shop shows a few things he can get now, and the rest is behind "See all"', (await page.locator('[data-reward]').count()) === 4 && (await page.locator('[data-shelf]').count()) === 0 && /See all 11 rewards/.test(await L.text(page, '#sh-all')));
+  await L.checkLayout(page, tag + 'Shop, short');
+  await L.shot(page, tag + 'shop-short', true);
+  await page.click('#sh-all');
   check(tag + 'three shelves with four, four and three rewards', (await page.locator('[data-shelf="today"] [data-reward]').count()) === 4
     && (await page.locator('[data-shelf="week"] [data-reward]').count()) === 4 && (await page.locator('[data-shelf="big"] [data-reward]').count()) === 3);
   check(tag + 'a reward he cannot afford shows "N to go" and no button', /225 to go/.test(await L.text(page, '[data-reward="r-book"]')) && (await page.locator('#sh-get-r-book').count()) === 0
@@ -93,21 +97,24 @@ async function shopFlow(page, tag) {
   check(tag + 'with 5 wishes open the button rests', await page.locator('#sh-wish').isDisabled());
   check(tag + 'the engine refuses a sixth', (await L.engine(page, "return shop.addWish(state, { icon: '🎁', text: 'One more', now });")).error === 'too-many-wishes');
 
-  // ---- Pin another goal. ----
+  // ---- Pin another goal: tap the reward, then "Make this my goal". ----
+  await page.click('#sh-see-r-outing');
+  await page.waitForSelector('#sh-goal-r-outing');
+  check(tag + 'a reward he cannot afford yet says how far it is', /It costs 1,200 coins/.test(await L.text(page, '.sheet')) && /655 to go/.test(await L.text(page, '.sheet')) && (await page.locator('#sh-yes').count()) === 0);
   await page.click('#sh-goal-r-outing');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(400);
   check(tag + '"Make this my goal" moves the goal bar', /Outing you choose/.test(await L.text(page, '#sh-goal')) && /545 of 1,200\. 655 to go\./.test(await L.text(page, '#sh-goal')));
   await L.forward(page, 4000);
 
-  // ---- The Tower: floors from coins earned, eggs to hatch, hats to wear. ----
-  await page.click('.bottombar__btn[data-tab="tower"]');
-  await page.waitForFunction(() => window.ltApp.route.name === 'tower');
+  // ---- My Pet: eggs to hatch, and more than one monster. ----
+  await page.click('.bottombar__btn[data-tab="pet"]');
+  await page.waitForFunction(() => window.ltApp.route.name === 'pet');
   words = await L.words(page);
-  check(tag + 'the Tower shows the floor, coins earned so far and how far to the next', /Floor 3/.test(words) && /575 earned so far/.test(words) && /325 to the next floor/.test(await L.text(page, '#tw-togo')));
+  check(tag + 'three tabs only', (await page.locator('.bottombar__btn').count()) === 3);
   check(tag + 'three eggs are ready, with two silhouettes to choose from', /3 eggs are ready/.test(words) && (await page.locator('[id^="tw-egg-"]').count()) === 2);
-  check(tag + 'the companion line counts solo stars up to the next size', /more stars? and Rooky grows/.test((await L.text(page, '#tw-grow')) || ''));
-  await L.checkLayout(page, tag + 'Tower');
-  await L.shot(page, tag + 'tower', true);
+  check(tag + 'and how far the next one is', /Earn 325 coins more for the next egg\./.test(await L.text(page, '#tw-next')), await L.text(page, '#tw-next'));
+  await L.checkLayout(page, tag + 'My Pet with eggs');
+  await L.shot(page, tag + 'pet-eggs', true);
   await page.click('#tw-egg-rookle');
   await page.waitForSelector('#tw-hatch');
   check(tag + 'the hatch sheet offers the monster\'s own name', (await page.inputValue('#tw-egg-name')) === 'Rookle');
@@ -120,18 +127,15 @@ async function shopFlow(page, tag) {
   check(tag + 'the egg hatches: a second monster with the typed name, shown as text', s.monsters.owned.length === 2 && s.monsters.owned[1].id === 'rookle' && s.monsters.owned[1].name === '<i>Bri</i>' && s.monsters.eggs === 2
     && (await page.locator('#tw-monster-rookle i').count()) === 0 && /<i>Bri<\/i>/.test(await L.text(page, '#tw-monster-rookle')));
   check(tag + 'the other egg comes back next time', (await L.read(page, 'return levels.levelView(state, now).offer.map((m) => m.id);')).includes('hoppit'));
-  check(tag + 'the Tower leads to his pet', (await page.getAttribute('#tw-to-pet', 'href')) === '#/pet' && /Visit Rooky/.test(await L.text(page, '#tw-to-pet')));
-
-  // ---- My Week: his own numbers, no crosses, no red. ----
-  await page.click('.bottombar__btn[data-tab="week"]');
-  await page.waitForFunction(() => window.ltApp.route.name === 'week');
-  words = await L.words(page);
-  check(tag + 'My Week counts sunny days, solo stars and coins', /4 Sunny days/.test(words) && /575 Coins earned/.test(words) && /Sunny days: 4/.test(words) && /Best run: 4 sunny days/.test(words));
-  const statuses = await page.$$eval('.wk-cell[data-status]', (els) => Array.from(new Set(els.map((e) => e.dataset.status))));
-  check(tag + 'the grid uses stars, ticks, dots, blanks and hatching only', statuses.every((x) => ['solo', 'reminded', 'dot', 'pending', 'skipped', 'blank', 'off'].includes(x)) && statuses.includes('solo') && statuses.includes('off'), statuses.join(' '));
-  check(tag + 'no crosses and no zeros to feel bad about', !/[✗✘❌×]|missed|\b0 (sunny|stars|coins)/i.test(words));
-  await L.checkLayout(page, tag + 'My Week');
-  await L.shot(page, tag + 'week', true);
+  await page.click('#tw-monster-rookle');
+  await page.click('#tw-make-companion');
+  await page.waitForTimeout(400);
+  check(tag + 'any of his monsters can be his pet', (await L.state(page)).monsters.companionId === 'rookle' && (await page.locator('.pt-name').textContent()) === '<i>Bri</i>');
+  await page.click('#pt-rename');
+  await page.fill('#tw-name', 'Bricky');
+  await page.click('#tw-save-name');
+  await page.waitForTimeout(400);
+  check(tag + 'and can be given another name', (await page.locator('.pt-name').textContent()) === 'Bricky');
 
   // ---- Shop hours: closed from 2 hours before lights-out. ----
   await L.jumpTo(page, L.at(FRI, '18:05'));

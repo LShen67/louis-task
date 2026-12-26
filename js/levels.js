@@ -1,5 +1,5 @@
 // Louis Task: the numbers that are worked out, never stored (balance, lifetime coins, sunny days, solo stars, runs),
-// and the levels they drive (Tower floors and eggs, the companion's size, medals, best run).
+// and the levels they drive (eggs for coins earned, how big the pet is, and a few marks that are kept but not shown).
 // Pure: no clock, no storage, no page.
 
 import { addDays, mondayOf, dayKey } from './time.js';
@@ -24,7 +24,7 @@ export function balanceOf(state) {
   return sum;
 }
 
-/** Lifetime coins (the Tower): earn + bonus, less those reversed by the child's own undo. Corrections do not count. */
+/** Lifetime coins, which bring the eggs: earn + bonus, less those reversed by the child's own undo. Corrections do not count. */
 export function lifetimeOf(state) {
   let sum = carried(state, 'lifetime');
   for (const e of state.ledger) {
@@ -62,6 +62,11 @@ export function soloStars(state) {
     }
   }
   return n;
+}
+
+/** What makes his pet grow: the stars he earned by himself and the bites he fed it. */
+export function growthOf(state) {
+  return soloStars(state) + ((state.pet && Number(state.pet.bites)) || 0);
 }
 
 /** Is there a paid bonus with this key that has not been undone? */
@@ -239,7 +244,7 @@ export function refreshLevels(state, now) {
     m.flagsReached = flags;
   }
 
-  const stage = stageOf(soloStars(state));
+  const stage = stageOf(growthOf(state));
   if (stage > (m.stage || 0)) {
     for (let s = (m.stage || 0) + 1; s <= stage; s += 1) events.push({ type: 'grow', stage: s });
     m.stage = stage;
@@ -264,10 +269,10 @@ export function refreshLevels(state, now) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The Tower screen
+// Everything about his pet, his monsters and the eggs
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Everything the Tower screen (and the companion on Today) needs. */
+/** Everything My Pet (and the companion on Today) needs. */
 export function levelView(state, now) {
   const today = appDay(state, now);
   const m = state.monsters;
@@ -292,7 +297,8 @@ export function levelView(state, now) {
   const progress = { from, to: nextFloor.at, have, percent: Math.round((have / span) * 100) };
 
   const stars = soloStars(state);
-  const stage = Math.max(m.stage || 0, stageOf(stars));
+  const growth = growthOf(state);
+  const stage = Math.max(m.stage || 0, stageOf(growth));
   const companionOwned = (m.owned || []).find((o) => o.id === m.companionId) || null;
   const captainToday = bonusActive(state, `captain:${today}`);
   const companion = companionOwned
@@ -310,12 +316,17 @@ export function levelView(state, now) {
   let nextGrow = null;
   if (stage < SOLO_STEPS.length) {
     const at = SOLO_STEPS[stage];
-    const toGo = Math.max(0, at - stars);
+    const from = stage > 0 ? SOLO_STEPS[stage - 1] : 0;
+    const toGo = Math.max(0, at - growth);
     nextGrow = {
-      stage: stage + 1, at, toGo,
-      text: companion ? `${toGo} more ${toGo === 1 ? 'star' : 'stars'} and ${companion.name} grows` : `${toGo} more ${toGo === 1 ? 'star' : 'stars'} to grow`,
+      stage: stage + 1, at, toGo, have: Math.min(at - from, Math.max(0, growth - from)), span: at - from,
+      text: companion ? `${toGo} more and ${companion.name} grows` : `${toGo} more to grow`,
     };
   }
+
+  // Coins earned (never coins spent) bring the next egg, while there are monsters left to hatch.
+  const room = MONSTERS.length - (m.owned || []).length - (m.eggs || 0);
+  const nextEgg = nextFloor.flag || room <= 0 ? null : { toGo: nextFloor.toGo, have: progress.have, span };
 
   const suns = sunnyTotal(state);
   const earned = new Set(state.records.medals || []);
@@ -339,12 +350,14 @@ export function levelView(state, now) {
     eggs: m.eggs || 0,
     offer: (m.eggs || 0) > 0 ? eggOffer(state) : [],
     nextOffer: eggOffer(state),
+    nextEgg,
     monsters: (m.owned || []).map((o) => ({
       id: o.id, name: o.name, floor: o.floor, isCompanion: o.id === m.companionId,
       stage: o.id === m.companionId ? stage : 0, paint: o.paint || OWN_PAINT,
     })),
     companion,
     soloStars: stars,
+    growth,
     stage,
     nextGrow,
     hats: HATS.map((h) => ({ id: h.id, name: h.name, owned: ownedHats.has(h.id), wearing: m.wearing === h.id })),

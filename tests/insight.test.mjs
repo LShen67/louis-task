@@ -125,7 +125,7 @@ test('delivery: what arrived while he was away comes once, oldest first, with pl
   ]);
   assert.equal(d.coins, 40);
   assert.deepEqual(d.events.filter((e) => e.type === 'earn' || e.type === 'bonus').map((e) => [e.type, e.amount]), [['bonus', 20], ['earn', 10], ['earn', 20]]);
-  assert.ok(d.events.some((e) => e.type === 'floor' && e.floor === 1), 'a floor reached while he was away is celebrated when he is back');
+  assert.deepEqual([...new Set(d.events.map((e) => e.type))].sort(), ['bonus', 'earn', 'egg'], 'an egg that came while he was away is there when he is back; floors are not mentioned');
   assert.ok(d.items.every((i) => typeof i.icon === 'string' && i.icon.length > 0));
   assert.deepEqual(rules.delivery(state), d, 'asking does not use it up');
 
@@ -476,4 +476,22 @@ test('stats: per-task numbers for the grown-ups\' Week screen', () => {
   const w = insight.weekView(state, MON, now);
   assert.equal(w.rows.find((r) => r.taskId === 'brush-am').stats.pct4, 71);
   assert.equal(plus(now, 1) > now, true);
+});
+
+test('week line: says what is worth a look, at most two tasks, and nothing before there are three days to go by', () => {
+  const state = setup();
+  assert.match(insight.weekLine(state, at(MON, '18:00')).text, /too early/);
+  // Brushing every morning, piano once in five days, violin never.
+  for (const day of [MON, TUE, WED, THU, FRI]) {
+    ok(rules.tick(state, at(day, '06:50')));
+    ok(brush(state, 'brush-am', 'solo', at(day, '07:10')));
+    ok(brush(state, 'brush-pm', 'solo', at(day, '18:10')));
+    for (const taskId of ['maths', 'english']) ok(rules.completeTask(state, { taskId, how: 'solo', now: at(day, '16:00') }));
+  }
+  ok(music(state, 'piano', 'solo', at(FRI, '16:30')));
+  const line = insight.weekLine(state, at(FRI, '18:30'));
+  assert.equal(line.ok, false);
+  assert.ok(line.taskIds.length <= 2 && line.taskIds.includes('piano'), JSON.stringify(line));
+  assert.match(line.text, /^Worth a look: .*Play piano \(1 of the last/);
+  assert.ok(!/brush|homework/i.test(line.text));
 });

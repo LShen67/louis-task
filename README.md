@@ -14,20 +14,22 @@ to the home screen of a tablet, phone or Chromebook.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
-  without a reminder earns gold stars, and stars help the companion monster grow.
-- **My Pet.** His first monster is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
-  teatime. He chooses its colour, hats, extras, room and toys, and it learns tricks as it is fed. A hungry pet asks for a
+  without a reminder earns gold stars, and stars help his pet grow. Three stars a day make a sunny day.
+- **Today.** Only what is left to do now. What comes later today, and what is finished, is folded away underneath.
+- **My Pet.** One of his monsters is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
+  teatime. Stars by himself and food together make it grow, and every new size brings a trick. He chooses its colour,
+  hats, extras, room and toys. Coins he earns also bring eggs that hatch into more monsters. A hungry pet asks for a
   snack and does no tricks until it has eaten; it never gets ill, shrinks or runs away. A grown-up can switch hunger off.
-- **Tower.** Coins earned over time build a tower floor by floor. New floors bring eggs that hatch into new monsters.
-- **Shop.** Coins swap for a golden ticket for a treat, to show to a grown-up: 10 minutes of screen time (at most twice a
-  day, set by a grown-up) or, later, something to do together, such as a walk, a run or a swim, a meal he
-  picks, a museum, a logo he designs, a day he plans or a trip to the seaside. Nothing in it is a toy or a thing to keep. A ticket can be handed back for a
-  full refund until it has been used. A wish list lets the child suggest new rewards.
-- **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
+- **Shop.** His goal, and what he can get now; everything else is behind "See all". Coins swap for a golden ticket for a
+  treat, to show to a grown-up: 10 minutes of screen time (at most twice a day, set by a grown-up) or, later, something to
+  do together, such as a walk, a run or a swim, a meal he picks, a museum, a logo he designs, a day he plans or a trip to
+  the seaside. Nothing in it is a toy or a thing to keep. A ticket can be handed back for a full refund until it has been
+  used. A wish list lets the child suggest new rewards.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening
   cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
 - **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add a surprise bonus, edit tasks and
-  rewards, see the week, change settings, and export or import a backup.
+  rewards, see the week (one line on what is worth a look, and numbers for a task when you tap it), change settings, and
+  export or import a backup.
 
 It never sends notifications, never asks anyone to come back, and has no countdown offers.
 
@@ -88,7 +90,7 @@ When a change to the saved document would be dropped by an older version of the 
   to export a file now and then, and keep it somewhere safe. Import replaces what is on the device, and the app keeps
   the replaced data for a week so one import can be undone.
 - The most recent 180 days with anything on them are kept day by day. Older weeks are folded into totals, so the data
-  never outgrows the device: coins, the Tower, monsters, medals and runs all stay.
+  never outgrows the device: coins, eggs, monsters and his pet's size all stay.
 - The PIN is a child lock, not security.
 
 ## Running it yourself
@@ -143,7 +145,7 @@ node tests/e2e/first-run.cjs
 | `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
 | `js/merge.js`, `js/sync.js` | putting two devices together, and the shared copy between them |
-| `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, tower, monsters, hats, rooms, toys) and the app icons |
+| `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, monsters, eggs, hats, rooms, toys) and the app icons |
 | `js/views/` | one file per screen |
 | `fonts/` | the Fredoka typeface, served from here |
 | `tests/` | rule tests and end-to-end scripts |

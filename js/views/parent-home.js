@@ -22,7 +22,7 @@ const FLAG_ICONS = {
 };
 const FLAG_LINKS = {
   graduate: ['#/parent/tasks', 'Open Tasks'], hard: ['#/parent/tasks', 'Open Tasks'], busy: ['#/parent/tasks', 'Open Tasks'],
-  backup: ['#/parent/settings', 'Open Settings'], clock: ['#/parent/settings', 'Open Settings'],
+  backup: ['#/parent/settings?more=1', 'Open Settings'], clock: ['#/parent/settings', 'Open Settings'],
   economy: ['#/parent/rewards', 'Open Rewards'],
 };
 

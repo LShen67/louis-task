@@ -1,6 +1,7 @@
 // Louis Task: grown-ups' Settings.
-// Times, school days, the switches, eye-break settings, names, sync, backup (export, import, one-step undo), install help,
-// PIN and recovery word, "Use the device date", "Start fresh" and the three plain notes.
+// First what a grown-up needs most: times, names and sync. Under "More settings": school days, the switches, eye breaks,
+// the look, backup (export, import, one-step undo), install help, PIN and recovery word, "Start fresh" and the three
+// plain notes.
 // Also exports the pieces the setup wizard and Home use: timeFields, exportBackup, importBackup, installHelp, watchInstall.
 
 import * as ui from '../ui.js';
@@ -646,24 +647,19 @@ function notesCard(app) {
   return ui.card({ title: 'Three plain notes', id: 'set-notes' }, how, sure, never);
 }
 
-export function render(app, root) {
+export function render(app, root, params) {
   const body = ui.page(app, root, { kind: 'parent', title: 'Settings', tab: 'settings' });
-  const cols = h('div.pa-columns');
-  const cards = [
-    clockCard(app),
-    timesCard(app),
-    schoolCard(app),
-    rulesCard(app),
-    focusCard(app),
-    lookCard(app),
-    namesCard(app),
-    syncCard(app),
-    backupCard(app),
-    deviceCard(app),
-    notesCard(app),
-    freshCard(app),
-  ];
-  for (const card of cards) if (card) cols.append(card);
-  body.append(cols);
+  const mem = app.mem.settingsPage || (app.mem.settingsPage = { more: false });
+  if (params && params.more) mem.more = true;
+  const columns = (cards) => h('div.pa-columns', null, cards.filter(Boolean));
+  // The backup comes to the front when it matters: this device cannot save, or something can still be brought back.
+  const urgent = !!(app.storage && app.storage.saveError) || !!previousAvailable(app.now());
+  body.append(
+    columns([clockCard(app), urgent ? backupCard(app) : null, timesCard(app), namesCard(app), syncCard(app)]),
+    ui.fold({ id: 'set-more', title: 'More settings', open: mem.more, class: 'pa-more', onToggle: (on) => { mem.more = on; } },
+      columns([
+        schoolCard(app), rulesCard(app), focusCard(app), lookCard(app), urgent ? null : backupCard(app), deviceCard(app),
+        notesCard(app), freshCard(app),
+      ])));
   return watchInstall(app);
 }

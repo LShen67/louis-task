@@ -2,8 +2,8 @@
 //   celebrate(app, events, opts)   the events an engine call returned
 //   deliver(app, delivery, opts)   what arrived while he was away (rules.delivery)
 // Coins fly into the wallet, the number counts up and one line names what he did.
-// Bigger moments (a sunny day, Captain, a Sun chest, a new Tower floor, a medal, the
-// companion growing) get a full-screen version. Fun tasks get a small quiet "+10".
+// Bigger moments (a sunny day, Captain, a Sun chest, a new egg, his pet growing) get a
+// full-screen version. Fun tasks get a small quiet "+10".
 // A tap anywhere closes it. The small ones also close by themselves; the full-screen
 // one stays until it is tapped, so there is always time to read it. With reduced
 // motion nothing flies and nothing counts: the same words are shown still.
@@ -160,25 +160,13 @@ export function describe(app, events) {
         rows.push({ kind: 'grownup', icon: '🎁', title: 'Surprise from a grown-up', text: stop(e.reason), amount });
         lead(20, 'grownup', 'A surprise!');
       }
-    } else if (e.type === 'floor') {
-      if (e.flag) {
-        rows.push({ kind: 'floor', icon: '🚩', title: 'A gold flag for your Tower!', text: '' });
-        lead(80, 'floor', 'A gold flag!', { floor: 11, flags: Number(e.n) || 1 });
-      } else {
-        rows.push({ kind: 'floor', icon: '🏰', title: 'New Tower floor!', text: `Floor ${e.floor}.` });
-        lead(80, 'floor', 'New Tower floor!', { floor: Number(e.floor) || 1, flags: 0 });
-      }
     } else if (e.type === 'egg') {
-      rows.push({ kind: 'egg', icon: '🥚', title: 'An egg is waiting in your Tower', text: '' });
+      rows.push({ kind: 'egg', icon: '🥚', title: 'A new egg!', text: 'It is waiting in My Pet.' });
+      lead(80, 'egg', 'A new egg!');
     } else if (e.type === 'grow') {
       const who = monsterName(app, companion);
-      rows.push({ kind: 'grow', icon: '🌱', title: `${who} grew!`, text: 'The stars you earned by yourself did that.' });
+      rows.push({ kind: 'grow', icon: '🌱', title: `${who} grew!`, text: 'Your stars and your food did that.' });
       lead(60, 'grow', `${who} grew!`);
-    } else if (e.type === 'medal') {
-      rows.push({ kind: 'medal', icon: '🏅', title: 'A new medal!', text: `${ui.fmt(e.n)} sunny days.`, n: e.n });
-      lead(75, 'medal', 'A new medal!', { n: e.n });
-    } else if (e.type === 'bestRun') {
-      rows.push({ kind: 'bestRun', icon: '🌤️', title: `Best run: ${ui.fmt(e.n)} sunny days`, text: '' });
     } else if (e.type === 'graduated') {
       // The gift that comes with it carries the words; on its own it still gets a line.
       if (!list.some((x) => x.type === 'bonus' && x.sub === 'graduation')) {
@@ -294,35 +282,31 @@ function countWallet(app, total, delay) {
   return settle;
 }
 
-/** The Tower bar, moving from where it was to where it is now. */
-function towerBar(app, total) {
+/** The way to the next egg, moving from where it was to where it is now. */
+function eggBar(app, total) {
   if (!(total > 0)) return null;
-  let lv;
+  let n = null;
   try {
-    lv = levelView(app.state, app.now());
+    n = levelView(app.state, app.now()).nextEgg;
   } catch (err) {
     return null;
   }
-  if (!lv || !lv.progress || !lv.nextFloor) return null;
-  const span = Math.max(1, lv.progress.to - lv.progress.from);
-  const have = Math.max(0, Math.min(span, lv.progress.have));
-  const before = Math.max(0, have - total);
+  if (!n) return null;
+  const before = Math.max(0, n.have - total);
   const still = ui.reducedMotion();
-  const bar = ui.progress({ value: still ? have : before, max: span, label: 'Tower' });
+  const bar = ui.progress({ value: still ? n.have : before, max: n.span, label: 'The next egg' });
   if (!still) {
     const fill = bar.querySelector('.progress__fill');
-    const pct = Math.round((have / span) * 1000) / 10;
+    const pct = Math.round((n.have / n.span) * 1000) / 10;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!fill) return;
       fill.style.width = `${pct}%`;
-      if (have > 0) fill.removeAttribute('data-empty');
+      if (n.have > 0) fill.removeAttribute('data-empty');
     }));
   }
-  const what = lv.nextFloor.flag ? 'the next flag' : 'the next floor';
-  return ui.h('div.fx-tower', null,
-    ui.h('span.fx-tower__icon', { 'aria-hidden': 'true', html: ui.iconMarkup('tower') }),
-    ui.h('div.fx-tower__bar', null, bar,
-      ui.h('span.fx-tower__text', null, `${ui.fmt(lv.nextFloor.toGo)} to ${what}`)));
+  return ui.h('div.fx-egg', null,
+    ui.h('span.fx-egg__icon.emoji', { 'aria-hidden': 'true' }, '🥚'),
+    ui.h('div.fx-egg__bar', null, bar, ui.h('span.fx-egg__text', null, `${ui.fmt(n.toGo)} to the next egg`)));
 }
 
 /**
@@ -332,7 +316,7 @@ function towerBar(app, total) {
 function say(app, plan) {
   if (!plan.line) return () => {};
   const text = plan.honest ? `${plan.line} ${plan.honest}` : plan.line;
-  const mem = app.mem.today || (app.mem.today = { more: {} });
+  const mem = app.mem.today || (app.mem.today = {});
   mem.said = { text, at: app.now().getTime() };
   return () => {
     const bubble = document.querySelector('[data-td-bubble]');
@@ -367,10 +351,10 @@ function heroNode(app, plan) {
   if (hero.kind === 'captain') return ui.monster(app, { mood: 'cheer', hat: 'captain', size: 'lg', class: 'fx-art--monster' });
   if (hero.kind === 'grow') return ui.monster(app, { mood: 'cheer', size: 'lg', class: 'fx-art--monster' });
   if (hero.kind === 'sunChest') return artNode(chestMarkup(), 'fx-art--chest');
-  if (hero.kind === 'floor') {
-    return artNode(ui.artMarkup('towerSvg', { floors: Math.max(0, Math.min(11, hero.floor || 0)), flags: hero.flags || 0 }), 'fx-art--tower');
+  if (hero.kind === 'egg') {
+    const offer = levelView(app.state, app.now()).offer[0];
+    return artNode(ui.artMarkup('eggSvg', offer ? offer.id : undefined), 'fx-art--egg');
   }
-  if (hero.kind === 'medal') return artNode(ui.artMarkup('medalSvg', hero.n), 'fx-art--medal');
   if (hero.kind === 'graduation') return artNode(ui.artMarkup('medalSvg', 'task'), 'fx-art--medal');
   if (hero.kind === 'allDone') {
     const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra });
@@ -434,7 +418,7 @@ function showSmall(app, plan, o) {
     ui.h('div.fx-card__foot', null,
       ui.h('span.fx-card__coins', { dataset: { fxTotal: String(amount) } },
         ui.coins(amount, { plus: !pending, pending, size: 'lg' })),
-      pending ? null : towerBar(app, plan.total)));
+      pending ? null : eggBar(app, plan.total)));
   const moment = open(app, {
     content: card, kind: plan.kind, ms: pending ? PENDING_MS : SMALL_MS, sticky: o.sticky, onClose: o.onClose,
     label: pending ? words : `${ui.coinsText(amount)}. ${words}`,

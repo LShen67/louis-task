@@ -18,9 +18,7 @@ const PREVIEW_KEY = 'louis-task:preview';
 const ROUTES = {
   'today': { view: 'today', area: 'child' },
   'pet': { view: 'pet', area: 'child' },
-  'tower': { view: 'tower', area: 'child' },
   'shop': { view: 'shop', area: 'child' },
-  'week': { view: 'week', area: 'child' },
   'coins': { view: 'coins', area: 'child' },
   'timer': { view: 'timer', area: 'child' },
   'welcome': { view: 'welcome', area: 'child' },
@@ -32,7 +30,7 @@ const ROUTES = {
   'parent/rewards': { view: 'parent-rewards', area: 'grownup' },
   'parent/settings': { view: 'parent-settings', area: 'grownup' },
 };
-const CHILD_TABS = ['today', 'pet', 'shop', 'tower', 'week'];
+const CHILD_TABS = ['today', 'pet', 'shop'];
 
 const root = document.getElementById('app');
 const bannerRegion = document.getElementById('app-banners');
@@ -112,7 +110,7 @@ const app = {
     return saved;
   },
 
-  /** Go to a screen: go('#/tower'), go('#/timer?task=brush-am'), go('#/today', { replace: true }). */
+  /** Go to a screen: go('#/pet'), go('#/timer?task=brush-am'), go('#/today', { replace: true }). */
   go(hash, opts) {
     const target = normaliseHash(hash);
     if (target === location.hash) {
@@ -541,7 +539,7 @@ function startSync(mod) {
 // A focus timer that chimes while another child screen is open
 // ---------------------------------------------------------------------------
 
-// Today and the timer screen chime for themselves. On Tower, Shop, My Week and My coins the shell does it,
+// Today and the timer screen chime for themselves. On My Pet, Shop and My coins the shell does it,
 // once for each timer, and says where the timer is. It asks the engine every second and changes nothing.
 function watchFocusTimer() {
   const timer = app.state && app.state.timer;
@@ -799,7 +797,7 @@ function paintNow(target, mod, loadError, seq) {
   if (sameView) {
     if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
     if (refocus) {
-      const el = root.querySelector(refocus);
+      const el = ui.reachable(root.querySelector(refocus));
       if (el && typeof el.focus === 'function') {
         try { el.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
       }

@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 1];
+export const FORMAT = [SCHEMA, REWARD_SET, 2];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -233,6 +233,7 @@ function joinPet(b, m, t) {
   if (out.extra && !out.items.includes(out.extra)) out.extra = null;
   if (out.room !== FIRST_ROOM && !out.items.includes(out.room)) out.room = FIRST_ROOM;
   out.freePaint = m.freePaint && t.freePaint;
+  out.tricks = Math.max(m.tricks || 0, t.tricks || 0);
   return out;
 }
 
@@ -434,9 +435,8 @@ function announce(s, local, theirs) {
   s.meta.late = [...late].filter((id) => there.has(id));
   if (!news.length) return;
   const events = [];
-  for (let f = (local.monsters.floorReached || 0) + 1; f <= s.monsters.floorReached; f += 1) events.push({ type: 'floor', floor: f });
+  if (s.monsters.eggs > local.monsters.eggs) events.push({ type: 'egg', n: s.monsters.eggs });
   for (let n = (local.monsters.stage || 0) + 1; n <= s.monsters.stage; n += 1) events.push({ type: 'grow', stage: n });
-  for (const n of s.records.medals) if (!local.records.medals.includes(n)) events.push({ type: 'medal', n });
   s.meta.awayEvents = (s.meta.awayEvents || []).concat(events).slice(-60);
 }
 

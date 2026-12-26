@@ -1,6 +1,6 @@
 // Louis Task: the Welcome. First run only, about a minute, at #/welcome.
 // He picks one of the three starter monsters, its colour and its name, picks a theme,
-// pins a Big goal (or "Later"), and sees three pictures: do it, tap it, watch your Tower grow.
+// pins a Big goal (or "Later"), and sees three pictures: do it, tap it, look after your pet.
 // It ends by setting meta.welcomeDone through the engine and going to Today.
 
 import * as ui from '../ui.js';
@@ -191,7 +191,6 @@ function stepGoal(app, mem, body, goTo) {
 
 function stepHow(app, mem, body) {
   const icons = tasksInOrder(app.state).filter((t) => t.active && t.kind === 'must' && t.icon).slice(0, 3).map((t) => t.icon);
-  const tower = ui.svg(ui.artMarkup('towerSvg', { floors: 2 }), 'we-how__tower');
   const cards = [
     {
       n: 1, title: 'Do it', text: 'Do a task for real.',
@@ -202,8 +201,8 @@ function stepHow(app, mem, body) {
       pic: h('span.we-how__tap', null, ui.svg(ui.artMarkup('starSvg'), 'we-how__star'), ui.coins(10, { plus: true, size: 'lg' })),
     },
     {
-      n: 3, title: 'Look after your pet', text: 'Coins buy its food and its things. They build your Tower too.',
-      pic: h('span.we-how__grow', null, tower, h('span.emoji.we-how__food', null, '🍎')),
+      n: 3, title: 'Look after your pet', text: 'Coins buy its food and its things. New monsters hatch from eggs.',
+      pic: h('span.we-how__grow', null, h('span.emoji.we-how__food', null, '🍎'), ui.svg(ui.artMarkup('eggSvg', 'rookle'), 'we-how__egg')),
     },
   ];
   body.append(h('h2.we-title', null, 'How it works'));

@@ -34,7 +34,7 @@ function numbered(n) {
     edit('index.html', (t) => t.replace('<html ', '<html data-html="' + n + '" '));
     edit('css/base.css', (t) => t + '\n:root { --release: ' + n + '; }\n');
     edit('js/rules.js', (t) => t + '\nexport const RELEASE' + n + ' = ' + n + ';\n');
-    edit('js/views/tower.js', (t) => "import { RELEASE" + n + " as RELEASE } from '../rules.js';\ndocument.documentElement.dataset.tower = RELEASE;\n" + t);
+    edit('js/views/shop.js', (t) => "import { RELEASE" + n + " as RELEASE } from '../rules.js';\ndocument.documentElement.dataset.shop = RELEASE;\n" + t);
   });
 }
 
@@ -92,7 +92,7 @@ async function firstVisit(page, base) {
 const look = (page) => page.evaluate(async () => ({
   html: document.documentElement.dataset.html || '',
   css: getComputedStyle(document.documentElement).getPropertyValue('--release').trim(),
-  tower: document.documentElement.dataset.tower || '',
+  shop: document.documentElement.dataset.shop || '',
   coins: window.ltApp ? window.ltApp.wallet().balance : null,
   caches: await caches.keys(),
 }));
@@ -133,9 +133,9 @@ async function openPage(browser, host) {
   host.dir = numbered(2);
   await askForUpdate(page);
   check('a new version waits while he is looking at the app', await waiting(page) && (await look(page)).html === '1');
-  await go(page, 'tower');
+  await go(page, 'shop');
   v = await look(page);
-  check('a screen he had not opened yet still opens, from the version he started with', (await broken(page)) === 0 && v.tower === '1' && v.html === '1', JSON.stringify(v));
+  check('a screen he had not opened yet still opens, from the version he started with', (await broken(page)) === 0 && v.shop === '1' && v.html === '1', JSON.stringify(v));
 
   // With a timer running, or a grown-up at work, nothing is loaded again even when the app is out of sight.
   await page.evaluate(async () => { const rules = await import('./js/rules.js'); window.ltApp.commit((s) => rules.startTimer(s, { taskId: 'piano', now: window.ltApp.now() })); });
@@ -150,9 +150,9 @@ async function openPage(browser, host) {
   await visible(page, false);
   await loaded;
   await L.ready(page);
-  await go(page, 'tower');
+  await go(page, 'shop');
   v = await look(page);
-  check('once the app is out of sight the new version takes over, whole', v.html === '2' && v.css === '2' && v.tower === '2' && (await broken(page)) === 0, JSON.stringify(v));
+  check('once the app is out of sight the new version takes over, whole', v.html === '2' && v.css === '2' && v.shop === '2' && (await broken(page)) === 0, JSON.stringify(v));
   check('his coins are still there', v.coins === 30);
   check('the old copy is gone, and another app\'s cache is left alone', v.caches.length === 2 && !v.caches.includes(old) && v.caches.includes('another-app-v1'), v.caches.join(' '));
   let loads = 0;
@@ -166,9 +166,9 @@ async function openPage(browser, host) {
   const p2 = await context.newPage();
   await p2.goto(host.base);
   await p2.waitForFunction(() => document.documentElement.dataset.html === '3' && document.documentElement.dataset.started === '1', null, { timeout: 20000 });
-  await go(p2, 'tower');
+  await go(p2, 'shop');
   v = await look(p2);
-  check('a release published while the app was closed is in use soon after it opens', v.html === '3' && v.css === '3' && v.tower === '3' && v.coins === 30, JSON.stringify(v));
+  check('a release published while the app was closed is in use soon after it opens', v.html === '3' && v.css === '3' && v.shop === '3' && v.coins === 30, JSON.stringify(v));
   await context.close();
 }
 
@@ -188,9 +188,9 @@ async function badDownloads(browser, host) {
     await context.setOffline(true);
     await page.reload();
     await L.ready(page);
-    await go(page, 'tower');
+    await go(page, 'shop');
     const v = await look(page);
-    check(what + ': the version on the device still works with no internet', v.html === '4' && v.tower === '4' && v.coins === 30 && (await broken(page)) === 0 && v.caches.join() === start.caches.join(), JSON.stringify(v));
+    check(what + ': the version on the device still works with no internet', v.html === '4' && v.shop === '4' && v.coins === 30 && (await broken(page)) === 0 && v.caches.join() === start.caches.join(), JSON.stringify(v));
     await context.setOffline(false);
     host.spoil = null;
   }
@@ -209,7 +209,7 @@ async function badDownloads(browser, host) {
     await p.goto(host.base, { waitUntil: 'commit' });
     await L.ready(p);
     const ms = Date.now() - t;
-    await go(p, 'tower');
+    await go(p, 'shop');
     check('the host ' + (mode === 'hang' ? 'never answers' : 'answers only with errors') + ': the app opens all the same, at once', ms < 2500 && (await broken(p)) === 0 && (await look(p)).coins === 30, ms + ' ms');
     await p.close();
   }

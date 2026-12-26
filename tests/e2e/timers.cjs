@@ -14,8 +14,7 @@ async function start(page, taskId) {
   await page.evaluate(() => window.ltApp.go('#/today'));
   await page.waitForFunction(() => window.ltApp.route.name === 'today');
   await L.clearMoment(page);
-  const tab = await L.read(page, `return rules.dayView(state, null, now).cards.find((c) => c.taskId === '${taskId}').block;`);
-  await page.click('.td-tabs .seg__btn[data-value="' + tab + '"]');
+  await L.showCard(page, taskId);
   await page.click('#td-card-' + taskId);
   await page.click('.sheet #td-start');
   await page.waitForFunction(() => window.ltApp.route.name === 'timer');
@@ -229,11 +228,11 @@ L.run(async (browser) => {
   // A chime while another child screen is open (18:31): the shell chimes and says where the timer is.
   await page.click('#tm-again');
   await page.waitForFunction(() => window.ltApp.state.timer && window.ltApp.state.timer.phase === 'focus');
-  await page.evaluate(() => window.ltApp.go('#/tower'));
-  await page.waitForFunction(() => window.ltApp.route.name === 'tower');
-  const notesOnTower = await countSounds();
+  await page.evaluate(() => window.ltApp.go('#/pet'));
+  await page.waitForFunction(() => window.ltApp.route.name === 'pet');
+  const notesOnPet = await countSounds();
   await L.forward(page, 20 * 60000 + 2000);
-  check('focus: on the Tower screen the timer still chimes and says where it is', (await countSounds()) > notesOnTower && /Time to look far away/.test(await L.words(page)));
+  check('focus: on the My Pet screen the timer still chimes and says where it is', (await countSounds()) > notesOnPet && /Time to look far away/.test(await L.words(page)));
 
   // A focus session still running when Goodnight starts ends quietly.
   await L.jumpTo(page, L.at(MON, '19:00'));

@@ -150,8 +150,8 @@ L.run(async (browser) => {
   // ---- Every screen, offline. ----
   const noProblem = async () => (await page.locator('.problem, .boot__fail:not([hidden])').count()) === 0 && !/having a rest|could not start|Try again/.test(await L.words(page));
   for (const [hash, name, must] of [
-    ['#/today', 'today', /Fun shelf/], ['#/tower', 'tower', /Sunny-day medals/], ['#/shop', 'shop', /Things for my pet/], ['#/pet', 'pet', /Make it yours/],
-    ['#/week', 'week', /This week/], ['#/coins', 'coins', /coins in your wallet/], ['#/timer', 'timer', /No timer is running/],
+    ['#/today', 'today', /Fun shelf/], ['#/shop', 'shop', /Things for my pet/], ['#/pet', 'pet', /Make it yours/],
+    ['#/coins', 'coins', /coins in your wallet/], ['#/timer', 'timer', /No timer is running/],
   ]) {
     await page.evaluate((h) => window.ltApp.go(h), hash);
     await page.waitForFunction((n) => window.ltApp.route.name === n, name);
@@ -191,7 +191,7 @@ L.run(async (browser) => {
   await L.unlock(page, '#/parent');
   for (const [tab, name, must] of [
     ['home', 'parent', /Tickets to honour/], ['week', 'parent/week', /Fix a day/], ['tasks', 'parent/tasks', /His tasks/],
-    ['rewards', 'parent/rewards', /What he can earn/], ['settings', 'parent/settings', /Three plain notes/],
+    ['rewards', 'parent/rewards', /What he can earn/], ['settings', 'parent/settings', /Sync between devices/],
   ]) {
     await page.click('.parentnav__btn[data-tab="' + tab + '"]');
     await page.waitForFunction((n) => window.ltApp.route.name === n, name);

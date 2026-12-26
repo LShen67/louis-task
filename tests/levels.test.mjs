@@ -215,12 +215,12 @@ test('levels: monsters can be renamed and any of his monsters can be the compani
   bad(levels.setCompanion(state, { monsterId: 'zoomra' }), 'no-monster');
 });
 
-test('levels: the companion grows on lifetime solo stars (10, 30, 70, 130, 210) and never shrinks', () => {
+test('levels: the pet grows on stars by himself (10, 30, 70, 130, 210) and never shrinks', () => {
   assert.deepEqual([0, 9, 10, 29, 30, 69, 70, 129, 130, 209, 210, 999].map(levels.stageOf), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
   const state = setup();
   let v = levels.levelView(state, at(MON, '07:00'));
   assert.equal(v.companion.stage, 0);
-  assert.deepEqual(v.nextGrow, { stage: 1, at: 10, toGo: 10, text: '10 more stars and Rooky grows' });
+  assert.deepEqual(v.nextGrow, { stage: 1, at: 10, toGo: 10, have: 0, span: 10, text: '10 more and Rooky grows' });
 
   // Three solo stars a day for three days, then the tenth on the morning of day four.
   const grown = [];
@@ -235,7 +235,7 @@ test('levels: the companion grows on lifetime solo stars (10, 30, 70, 130, 210) 
   }
   assert.equal(levels.soloStars(state), 9);
   assert.deepEqual(grown, []);
-  assert.equal(levels.levelView(state, at(addDays(MON, 2), '17:00')).nextGrow.text, '1 more star and Rooky grows');
+  assert.equal(levels.levelView(state, at(addDays(MON, 2), '17:00')).nextGrow.text, '1 more and Rooky grows');
   const day4 = addDays(MON, 3);
   ok(rules.tick(state, at(day4, '06:55')));
   const tenth = ok(brush(state, 'brush-am', 'solo', at(day4, '07:10')));
@@ -246,7 +246,7 @@ test('levels: the companion grows on lifetime solo stars (10, 30, 70, 130, 210) 
   v = levels.levelView(state, at(day4, '08:00'));
   assert.equal(v.soloStars, 10);
   assert.equal(v.companion.stage, 1);
-  assert.deepEqual(v.nextGrow, { stage: 2, at: 30, toGo: 20, text: '20 more stars and Rooky grows' });
+  assert.deepEqual(v.nextGrow, { stage: 2, at: 30, toGo: 20, have: 0, span: 20, text: '20 more and Rooky grows' });
 
   // A star changed to a tick lowers the count, but the monster never shrinks.
   ok(rules.setHow(state, { tickId: lastTick, how: 'reminded', now: at(day4, '20:00') }));
@@ -354,6 +354,21 @@ test('levels: levelView works before a monster is picked', () => {
   const v = levels.levelView(state, at(MON, '08:00'));
   assert.equal(v.companion, null);
   assert.deepEqual(v.monsters, []);
-  assert.equal(v.nextGrow.text, '10 more stars to grow');
+  assert.equal(v.nextGrow.text, '10 more to grow');
   assert.equal(rules.dayView(state, MON, at(MON, '08:00')).companion, null);
+});
+
+test('levels: food counts towards growing too, and coins earned bring the next egg', () => {
+  const state = setup();
+  state.pet.bites = 7;
+  let v = levels.levelView(state, at(MON, '07:00'));
+  assert.deepEqual([v.soloStars, v.growth, v.nextGrow.toGo], [0, 7, 3]);
+  assert.deepEqual(v.nextEgg, { toGo: 50, have: 0, span: 50 });
+  for (let i = 0; i < 4; i += 1) ok(rules.grownupBonus(state, { amount: 30, reason: 'started', now: at(MON, '07:00') }));
+  v = levels.levelView(state, at(MON, '07:01'));
+  assert.equal(v.eggs, 1);
+  assert.deepEqual(v.nextEgg, { toGo: 80, have: 70, span: 150 });
+  // When every monster is his, or on its way, no more eggs are promised.
+  state.monsters.eggs = 11;
+  assert.equal(levels.levelView(state, at(MON, '07:01')).nextEgg, null);
 });

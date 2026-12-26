@@ -13,12 +13,12 @@ export const COIN_CHOICES = [10, 15, 20, 30];
 /** The most one task can pay (keeps a damaged or hand-edited backup sensible). */
 export const MAX_TASK_COINS = 100;
 
-/** Lifetime coins needed for Tower floors 1 to 11. After that, a gold flag for every further 1,000. */
+/** Lifetime coins that bring an egg each (kept as floors 1 to 11, with a flag for every further 1,000). */
 export const FLOORS = [50, 200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8000];
 export const FLAG_STEP = 1000;
-/** Lifetime solo stars that give companion stages 1 to 5. */
+/** What makes his pet grow, stage 1 to 5: stars he earned by himself and bites he fed it, counted together. */
 export const SOLO_STEPS = [10, 30, 70, 130, 210];
-/** Sunny-day totals that give a medal. */
+/** Sunny-day totals that are kept as medals (they are no longer shown). */
 export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 
 export const CAPTAIN_BONUS = 10;
@@ -115,15 +115,17 @@ export const PET_ITEMS = [
 /** Free from the start: the monster's own colour and the first room. */
 export const OWN_PAINT = 'own';
 export const FIRST_ROOM = 'meadow';
-/** Tricks the pet learns from being looked after: `at` is the number of bites it has been fed in all. */
+/** The pet's tricks. It knows the first one from the start and learns another with every size it grows. */
 export const TRICKS = [
-  { id: 'wave', name: 'Wave', icon: '👋', at: 3 },
-  { id: 'jump', name: 'Jump', icon: '⬆️', at: 10 },
-  { id: 'spin', name: 'Spin', icon: '🌀', at: 20 },
-  { id: 'dance', name: 'Dance', icon: '🕺', at: 35 },
-  { id: 'flip', name: 'Backflip', icon: '🤸', at: 60 },
-  { id: 'moonwalk', name: 'Moonwalk', icon: '🌙', at: 100 },
+  { id: 'wave', name: 'Wave', icon: '👋' },
+  { id: 'jump', name: 'Jump', icon: '⬆️' },
+  { id: 'spin', name: 'Spin', icon: '🌀' },
+  { id: 'dance', name: 'Dance', icon: '🕺' },
+  { id: 'flip', name: 'Backflip', icon: '🤸' },
+  { id: 'moonwalk', name: 'Moonwalk', icon: '🌙' },
 ];
+/** Earlier versions taught them by bites alone. What a pet had learned then, it keeps. */
+export const TRICKS_BY_BITES = [3, 10, 20, 35, 60, 100];
 
 /** Worn for the rest of the day after the Captain bonus. */
 export const CAPTAIN_HAT = 'captain';
@@ -564,7 +566,7 @@ export function defaultSettings() {
 
 /** A new pet: a tummy that is not quite full, its own colour and the first room. One colour is free to pick. */
 export function newPet(now) {
-  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, items: [], out: [], freePaint: true };
+  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, items: [], out: [], freePaint: true, tricks: 0 };
 }
 
 /** A brand-new state document: setup not done, the eleven named cards on, the default shop, no coins. */

@@ -315,6 +315,24 @@ async function unlock(page, hash, pin) {
   await page.waitForTimeout(100);
 }
 
+/** Opens something that is folded away, unless it is open already: openFold(page, 'td-later'). */
+async function openFold(page, id) {
+  if (!(await page.locator('#' + id).count()) || await page.$eval('#' + id, (el) => el.open)) return;
+  await page.click('#' + id + '-head');
+  await page.waitForFunction((x) => document.getElementById(x).open, id);
+  await page.waitForTimeout(60);
+}
+
+/** Makes a card on Today reachable: opens the fold it is in, if it is in one. */
+async function showCard(page, taskId) {
+  const fold = await page.evaluate((id) => {
+    const el = document.getElementById('td-card-' + id);
+    const d = el && el.closest('details:not([open])');
+    return d ? d.id : null;
+  }, taskId);
+  if (fold) await openFold(page, fold);
+}
+
 /** What breaks the layout: sideways scrolling, and things poking out of the sides of the screen. */
 async function layout(page) {
   return page.evaluate(() => {
@@ -433,6 +451,7 @@ function run(main) {
 }
 
 module.exports = {
+  openFold, showCard,
   chromium, BASE, ORIGIN, PHONE, TABLET, SHOTS,
   check, at, open, url, ready, goto, seed, engine, read, state, wallet, route, text, words, forward, jumpTo, clearMoment, closeSheets,
   typePin, unlock, layout, checkLayout, invariants, checkInvariants, shot, finish, run,

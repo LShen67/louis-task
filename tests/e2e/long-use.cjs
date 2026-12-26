@@ -33,6 +33,7 @@ async function notYet(browser, size, tag) {
   await L.jumpTo(page, L.at(TUE, '18:00'));
   await L.unlock(page, '#/parent/week');
   const before = (await L.wallet(page)).balance;
+  await L.openFold(page, 'wk-fix');
   await page.selectOption('#wk-fix-day', MON);
   await page.click('#wk-add-solo-english');
   await page.waitForTimeout(200);
@@ -73,18 +74,17 @@ async function yearOfUse(browser) {
   await page.evaluate(() => { window.ltApp.mem.coins.limit = 100000; window.ltApp.rerender(); });
   const line = await L.text(page, '#co-earlier');
   check('at the end of the list My coins says what came before', /^Before \d+ \w{3} 2027: [\d,]+ coins earned$/.test(line), line);
-  check('the wallet and the Tower count every coin ever earned', total.lifetime > was.archive.lifetime && total.balance === total.lifetime);
-  await page.evaluate(() => window.ltApp.go('#/week'));
-  await page.waitForFunction(() => window.ltApp.route.name === 'week');
+  check('the wallet counts every coin ever earned', total.lifetime > was.archive.lifetime && total.balance === total.lifetime);
+  await page.evaluate(() => window.ltApp.go('#/pet'));
+  await page.waitForFunction(() => window.ltApp.route.name === 'pet');
+  await L.unlock(page, '#/parent/week');
   let back = 0;
   while (back < 60 && await page.locator('#wk-prev').isEnabled()) {
     await page.click('#wk-prev');
     back += 1;
   }
-  check('My Week goes back about six months and stops', back >= 25 && back <= 30, String(back));
+  check('the grown-ups\' Week goes back about six months and stops', back >= 25 && back <= 30, String(back));
   await L.checkLayout(page, 'the oldest week');
-  await page.evaluate(() => window.ltApp.go('#/tower'));
-  await page.waitForFunction(() => window.ltApp.route.name === 'tower');
   await L.checkInvariants(page, 'after a year');
   await context.close();
   return problems;

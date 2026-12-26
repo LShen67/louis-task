@@ -17,7 +17,7 @@ const go = async (page, name) => {
 async function narrowPhone(browser) {
   const { context, page, problems } = await L.open(browser, { width: 360, height: 740, time: L.at(MON, '16:00') });
   await L.seed(page, { start, build: 'for (let i = 0; i < 42; i += 1) kit.must(rules.grownupBonus(state, { amount: 30, reason: "started", now })); rules.markDelivered(state);' });
-  for (const name of ['week', 'coins', 'tower', 'shop']) {
+  for (const name of ['coins', 'pet', 'shop']) {
     await go(page, name);
     const cut = await page.$eval('.topbar__title', (el) => el.scrollWidth - el.clientWidth);
     check('360 px wide with 1,260 coins: the title "' + name + '" is not cut', cut <= 0, String(cut));
@@ -75,7 +75,7 @@ async function keyboard(browser, size) {
         if (!el || el === document.body) return null;
         const r = el.getBoundingClientRect();
         const over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return { name: el.id || el.textContent.trim().slice(0, 20), seen: !!over && (el.contains(over) || over.contains(el)) };
+        return { name: el.id || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20), seen: !!over && (el.contains(over) || over.contains(el)) };
       });
       if (!now) continue;
       if (!now.seen) hidden.push(now.name);
@@ -84,7 +84,7 @@ async function keyboard(browser, size) {
     check(tag + 'nothing on ' + name + ' takes the focus while it is hidden under a bar', hidden.length === 0 && !!last, hidden.join(', '));
   }
   const heads = [];
-  for (const [name, title] of [['tower', 'Tower'], ['week', 'My Week'], ['shop', 'Shop']]) {
+  for (const [name, title] of [['pet', 'My Pet'], ['shop', 'Shop'], ['today', 'Today']]) {
     await page.locator('.bottombar a[href="#/' + name + '"]').focus();
     await page.keyboard.press('Enter');
     await page.waitForFunction((n) => window.ltApp.route.name === n, name);
@@ -100,7 +100,7 @@ async function keyboard(browser, size) {
   await page.locator('.sheet button:has-text("tired")').first().click();
   await page.waitForFunction(() => !document.querySelector('.sheet'));
   await page.waitForTimeout(150);
-  check(tag + 'after "Not today" the focus is back on the card', (await page.evaluate(() => document.activeElement.id)) === 'td-card-maths');
+  check(tag + 'after "Not today" the focus is on the fold the card went into', (await page.evaluate(() => document.activeElement.id)) === 'td-finished-head');
   await context.close();
   return problems;
 }
@@ -108,7 +108,7 @@ async function keyboard(browser, size) {
 async function grownUps(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start });
-  await L.unlock(page, '#/parent/settings');
+  await L.unlock(page, '#/parent/settings?more=1');
 
   // Typed and not saved yet: still there after another setting changes, or after a look at another page.
   await page.fill('#set-child', 'Sammy');
@@ -176,6 +176,7 @@ async function grownUps(browser) {
   // The lock after printing: a closed print dialog is over, so hiding the page locks again.
   await go(page, 'parent/week');
   await page.evaluate(() => { window.print = () => window.dispatchEvent(new Event('afterprint')); });
+  await L.openFold(page, 'wk-chart');
   await page.click('#wk-print');
   await page.waitForTimeout(1200);
   await page.evaluate(() => {
@@ -191,7 +192,7 @@ async function startFresh(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start });
   await page.evaluate(() => localStorage.setItem('louis-task:v1:broken', '{"settings":{"childName":"Sam"},"oops'));
-  await L.unlock(page, '#/parent/settings');
+  await L.unlock(page, '#/parent/settings?more=1');
   await page.locator('button:has-text("Start fresh")').first().click();
   await page.fill('#fresh-pin', '1234');
   await page.fill('#fresh-pin-again', '1234');
@@ -213,6 +214,7 @@ async function print(browser, n) {
   });
   await L.unlock(page, '#/parent/week');
   await page.evaluate(() => { window.print = () => {}; });
+  await L.openFold(page, 'wk-chart');
   await page.click('#wk-print');
   const rows = await page.locator('.print-area tbody tr').count();           // the chart goes once it is printed
   const pdf = await page.pdf({ preferCSSPageSize: true });

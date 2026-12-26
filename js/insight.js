@@ -1,4 +1,4 @@
-// Louis Task: looking back. The My Week grid, the grown-up's digest for a day, per-task numbers, and the flags.
+// Louis Task: looking back. The week grid, the grown-up's digest for a day, per-task numbers, and the flags.
 // Pure: no clock, no storage, no page. Nothing here changes the state.
 
 import { toDate, addDays, diffDays, mondayOf, weekdayOf, weekdayName, dayLabel, isDayKey, dayKey } from './time.js';
@@ -81,6 +81,20 @@ export function weekSummary(state, monday) {
 }
 
 /**
+ * One line about the week for a grown-up: what is worth a look, or that all is well. Only must-dos with at least three
+ * scheduled days in the last seven count, and at most two are named, the least done first.
+ * -> { ok, taskIds, text }
+ */
+export function weekLine(state, now) {
+  const rows = taskStats(state, now).filter((r) => r.kind === 'must' && r.last7.of >= 3);
+  if (!rows.length) return { ok: true, taskIds: [], text: 'It is too early to say how the tasks are going. Look again in a few days.' };
+  const low = rows.filter((r) => r.last7.done * 2 < r.last7.of)
+    .sort((a, b) => a.last7.done / a.last7.of - b.last7.done / b.last7.of).slice(0, 2);
+  if (!low.length) return { ok: true, taskIds: [], text: 'Everything is going well.' };
+  return { ok: false, taskIds: low.map((r) => r.taskId), text: `Worth a look: ${low.map((r) => `${r.name} (${r.last7.text})`).join(', and ')}.` };
+}
+
+/**
  * Numbers for each task that is on (the grown-ups' Week screen):
  * done and scheduled days over 4 and 10 weeks with percentages, the solo share, "5 of the last 7 days", and the
  * "not today" reasons of the last 4 weeks. Today counts only once it is ticked; rest days and "Nothing set today"
@@ -156,7 +170,7 @@ export function taskStats(state, now) {
 }
 
 /**
- * The My Week grid for the week that starts on `monday` (any day of the week will do; left out: this week).
+ * The grid for the week that starts on `monday` (any day of the week will do; left out: this week).
  * Rows are his tasks, columns the seven days. Cell status: 'solo' (gold star), 'reminded' (teal tick),
  * 'dot' (fun task, eye break, or a session with no star question), 'pending' (outlined coin), 'skipped' (leaf),
  * 'blank' (nothing), 'off' (not scheduled: pale hatch).

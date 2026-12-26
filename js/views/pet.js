@@ -1,13 +1,15 @@
-// Louis Task: My Pet. His companion monster in its own room: feed it, ask for a trick, and choose how it looks and lives.
+// Louis Task: My Pet. His companion monster in its own room: feed it, ask for a trick, watch it grow, choose how it
+// looks and lives, and hatch eggs for more monsters (monsters.js).
 // Every rule (hunger, what fits, prices, tricks) comes from pet.js; hats keep their own rules in shop.js.
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import { petView, feed, buyItem, useItem, undoItem } from '../pet.js';
 import { shopView, buy, undoHat } from '../shop.js';
-import { wearHat } from '../levels.js';
+import { wearHat, levelView } from '../levels.js';
 import { fmtCoins } from '../defaults.js';
 import { roomSvg, toySvg } from '../petart.js';
+import { eggCard, monstersSection, openMonster } from './monsters.js';
 
 const h = ui.h;
 const SAID_MS = 9000;          // how long it talks about what has just happened
@@ -49,7 +51,7 @@ function words(app, v, mem) {
 // The room
 // ---------------------------------------------------------------------------
 
-function perform(app, scene, trick) {
+function perform(scene, trick) {
   const pet = scene.querySelector('.pt-pet');
   if (!pet) return;
   if (ui.reducedMotion()) return;
@@ -67,9 +69,9 @@ function sceneNode(app, v, mem) {
   const bubble = h('p.pt-says', { id: 'pt-says', 'aria-live': 'polite' }, words(app, v, mem));
   const scene = h('div.pt-scene', { id: 'pt-scene', dataset: { room: v.room } },
     h('div.pt-scene__room', { html: roomSvg(v.room, { toys: v.out }) }), bubble, pet);
-  pet.addEventListener('click', () => perform(app, scene, v.tummy.level === 'hungry' ? 'wobble' : 'jump'));
+  pet.addEventListener('click', () => perform(scene, v.tummy.level === 'hungry' ? 'wobble' : 'jump'));
   if (act && act.food && !ui.reducedMotion()) scene.append(h('span.pt-fly.emoji', { 'aria-hidden': 'true' }, act.food));
-  if (act && act.trick) Promise.resolve().then(() => perform(app, scene, act.trick));
+  if (act && act.trick) Promise.resolve().then(() => perform(scene, act.trick));
   return scene;
 }
 
@@ -81,10 +83,16 @@ function tummyNode(v) {
     h('span.pt-tummy__label', { 'aria-hidden': 'true' }, 'Tummy'), pips, h('span.pt-tummy__words', { 'aria-hidden': 'true' }, t.words));
 }
 
+/** How big it is, and how far it is from growing. Stars by himself and food both count, on one bar. */
 function growNode(v) {
   const g = v.nextGrow;
-  const line = g ? 'Size ' + (v.stage + 1) + ' of 6. ' + ui.plural(g.toGo, 'more star') + ' by myself and ' + v.name + ' grows.' : v.name + ' is as big as it gets.';
-  return h('p.pt-grow', { id: 'pt-grow' }, ui.svg(ui.artMarkup('starSvg'), 'pt-grow__star'), h('span', null, line));
+  const size = 'Size ' + (v.stage + 1) + ' of 6';
+  if (!g) return h('p.pt-grow', { id: 'pt-grow' }, h('b', null, size + '. '), v.name + ' is as big as it gets.');
+  const trick = v.nextTrick ? ' and learns a trick: ' + v.nextTrick.name.toLowerCase() : '';
+  return h('div.pt-grow', { id: 'pt-grow' },
+    ui.progress({ value: g.have, max: g.span, gold: true, label: size + '. ' + g.text }),
+    h('p', null, h('b', null, size + '. '), ui.fmt(g.toGo) + ' more and ' + v.name + ' grows' + trick + '.'),
+    h('p.pt-hint', null, 'Stars by yourself and food both make it grow.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -99,7 +107,8 @@ function giveFood(app, mem, foodId) {
     return;
   }
   audio.done();
-  if (result.trick) say(mem, 'I learned a trick! Watch me: ' + result.trick.name.toLowerCase() + '!', { food: result.food.icon, trick: result.trick.id });
+  if (result.trick) say(mem, 'I grew! And I can do a new trick: ' + result.trick.name.toLowerCase() + '!', { food: result.food.icon, trick: result.trick.id });
+  else if (result.grew) say(mem, 'Look, I grew!', { food: result.food.icon, trick: 'jump' });
   else say(mem, 'Yum! ' + result.food.name + ', my favourite!', { food: result.food.icon });
   app.rerender();
 }
@@ -118,33 +127,28 @@ function kitchen(app, v, mem) {
     ui.coins(f.price, { size: 'sm' }),
     why ? h('span.pt-food__why', null, why) : null));
   }
-  return ui.section('Feed ' + v.name, row,
-    h('p.pt-hint', null, v.name + ' gets hungry at breakfast time and at teatime. One snack makes it happy again.'));
+  return ui.section('Feed ' + v.name, tummyNode(v), row,
+    h('p.pt-hint', null, v.name + ' gets hungry at breakfast time and at teatime.'));
 }
 
-function tricksNode(app, v, mem) {
-  const known = v.tricks.filter((t) => t.known);
+/** The tricks it knows, right under its room. */
+function tricksNode(v) {
   const hungry = v.tummy.level === 'hungry';
-  const row = h('div.pt-tricks');
-  for (const t of known) {
+  const row = h('div.pt-tricks', { role: 'group', 'aria-label': 'Tricks' });
+  for (const t of v.tricks.filter((x) => x.known)) {
     row.append(ui.button(t.name, {
-      kind: 'ghost', icon: t.icon, id: 'pt-trick-' + t.id, disabled: hungry,
+      kind: 'ghost', small: true, icon: t.icon, id: 'pt-trick-' + t.id, disabled: hungry,
       onClick: () => {
         const scene = document.getElementById('pt-scene');
         if (!scene) return;
         audio.tick();
         scene.querySelector('.pt-says').textContent = 'Ta-da!';
         scene.scrollIntoView({ block: 'nearest', behavior: ui.reducedMotion() ? 'auto' : 'smooth' });
-        perform(app, scene, t.id);
+        perform(scene, t.id);
       },
     }));
   }
-  const next = v.nextTrick;
-  const line = hungry && known.length
-    ? 'Too hungry for tricks. Give ' + v.name + ' a snack first.'
-    : next ? ui.plural(next.toGo, 'more bite') + ' and ' + v.name + ' learns a new trick: ' + next.name.toLowerCase() + '.'
-      : v.name + ' knows every trick there is.';
-  return ui.section('Tricks', known.length ? row : null, h('p.pt-hint', { id: 'pt-next-trick' }, line));
+  return h('div', null, row, hungry ? h('p.pt-hint', null, 'Too hungry for tricks. Give ' + v.name + ' a snack first.') : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -230,7 +234,7 @@ function wardrobe(app, v, mem) {
   const hats = shop.hats.map((x) => ({ ...x, on: x.wearing }));
   const items = { paint: v.paints, hat: hats, extra: v.extras, room: v.rooms, toy: v.toys }[tab];
   const undo = v.undo || (shop.hatUndo ? { ledgerId: shop.hatUndo.ledgerId, hat: true, until: shop.hatUndo.until, name: (hats.find((x) => x.hatId === shop.hatUndo.hatId) || {}).name || 'hat' } : null);
-  const sec = ui.section('Make it yours',
+  const sec = h('div.stack', null,
     ui.segmented({ label: 'What to change', value: tab, class: 'pt-tabs', options: TABS, onChange: (value) => { mem.tab = value; app.rerender(); } }),
     h('p.pt-hint', null, tab === 'paint' && v.freePaint ? 'Your first new colour is free. Pick one!' : HINTS[tab]),
     undo ? h('div.sh-undo', { id: 'pt-undo' },
@@ -244,8 +248,12 @@ function wardrobe(app, v, mem) {
       })) : null,
     h('div', { class: ['pt-tiles', tab === 'room' && 'pt-tiles--rooms'], id: 'pt-tiles', dataset: { tab } }, items.map((x) => tile(app, v, mem, tab, x))));
   if (tab === 'hat' && v.companion.captain) sec.append(h('p.pt-hint', null, 'The captain\'s hat is on today. Your own hat comes back tomorrow.'));
-  sec.undoUntil = undo ? undo.until : null;
-  return sec;
+  const el = ui.fold({
+    id: 'pt-dress', title: 'Make it yours', count: v.freePaint ? 'Free colour' : 0, open: mem.dress, class: 'pt-dress',
+    onToggle: (on) => { mem.dress = on; },
+  }, sec);
+  el.undoUntil = undo ? undo.until : null;
+  return el;
 }
 
 export function render(app, root) {
@@ -257,12 +265,17 @@ export function render(app, root) {
     body.append(ui.empty({ icon: '🥚', title: 'No monster yet', text: 'Pick your first monster in the welcome.', action: ui.button('Go to Today', { href: '#/today' }) }));
     return undefined;
   }
+  const lv = levelView(app.state, now);
   const dress = wardrobe(app, v, mem);
   body.append(h('div.pt-layout', null,
-    h('div.pt-left', null,
-      sceneNode(app, v, mem),
-      h('div.card.pt-facts', null, h('h2.pt-name', null, v.name), tummyNode(v), growNode(v))),
-    h('div.pt-right', null, kitchen(app, v, mem), tricksNode(app, v, mem), dress)));
+    h('div.pt-left', null, sceneNode(app, v, mem), tricksNode(v), kitchen(app, v, mem)),
+    h('div.pt-right', null,
+      eggCard(app, lv),
+      h('div.card.pt-facts', null,
+        h('div.pt-facts__head', null, h('h2.pt-name', null, v.name),
+          ui.button('Change name', { kind: 'link', id: 'pt-rename', onClick: () => openMonster(app, v.companion.id) })),
+        growNode(v)),
+      dress, monstersSection(app, lv))));
 
   const timers = [];
   if (mem.said && Date.now() - mem.said.at < SAID_MS) {

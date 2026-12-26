@@ -431,6 +431,6 @@ export function render(app, root) {
         sub: t.graduatedOn ? 'Graduated on ' + ui.fmtDate(t.graduatedOn) : 'Graduated',
         end: ui.art('medalSvg', 'task'), class: 'pa-graduated',
       }))),
-      h('p.muted.small', null, 'These no longer pay coins. Their medals are on his Tower screen.')));
+      h('p.muted.small', null, 'These no longer pay coins. He sees them under My coins.')));
   }
 }

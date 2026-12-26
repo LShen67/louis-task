@@ -50,7 +50,7 @@ L.run(async (browser) => {
     const page = ctx.page;
     await L.seed(page, { start: L.at('2027-01-04', '06:45'), build: BUILD });
     await L.clearMoment(page);
-    await L.unlock(page, '#/parent/settings');
+    await L.unlock(page, '#/parent/settings?more=1');
     check('before any export Settings says no backup has been saved', /No backup has been saved from this device yet/.test(await L.text(page, '#set-backup-last')));
     const original = await digest(page);
 
@@ -150,7 +150,7 @@ L.run(async (browser) => {
     check('a clean backup comes back the same', (await digest(page)) === original);
     await L.forward(page, 4000);
     await L.jumpTo(page, L.at('2027-01-14', '10:00'));
-    await L.unlock(page, '#/parent/settings');
+    await L.unlock(page, '#/parent/settings?more=1');
     check('after 7 days the undo is no longer offered', (await page.locator('#set-undo-import').count()) === 0);
 
     // ---- The 14-day reminder. ----
@@ -190,7 +190,7 @@ L.run(async (browser) => {
     await L.checkInvariants(page, 'after loading data changed by hand');
 
     // ---- Start fresh: the PIN twice. ----
-    await L.unlock(page, '#/parent/settings');
+    await L.unlock(page, '#/parent/settings?more=1');
     await page.click('#set-start-fresh');
     await page.waitForSelector('#fresh-go');
     check('"Start fresh" offers an export first and asks for the PIN twice', (await page.locator('#fresh-export').count()) === 1 && /type the PIN twice/.test(await L.text(page, '.sheet')));
@@ -245,8 +245,7 @@ L.run(async (browser) => {
     await page.waitForSelector('#td-delivery, .fx-moment');
     if (await page.locator('#td-delivery').count()) await page.click('#td-delivery');
     await L.clearMoment(page);
-    await page.click('.td-tabs .seg__btn[data-value="morning"]');
-    await page.waitForSelector('.td-list[data-tab="morning"]');
+    for (const id of ['td-later', 'td-finished']) await L.openFold(page, id);
     const today = await L.words(page);
     check('new device: Today carries on with his monster, his name and his tasks', /Sam/.test(today) && /Feed <b>the<\/b> cat/.test(today) && (await page.locator('#app b').count()) === 0, today.slice(0, 200));
     await L.checkLayout(page, 'Today on the new device');

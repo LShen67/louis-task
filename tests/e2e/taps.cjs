@@ -132,8 +132,8 @@ async function bigMoment(browser, o) {
   else await page.mouse.click(20, 200);
   await page.waitForTimeout(500);
   check(tag + (o.escape ? 'Escape' : 'one tap') + ' closes it, and the app can be used', (await big.count()) === 0 && (await page.locator('.tap-shield').count()) === 0);
-  await page.click('.bottombar a[href="#/tower"]');
-  await page.waitForFunction(() => window.ltApp.route.name === 'tower');
+  await page.click('.bottombar a[href="#/pet"]');
+  await page.waitForFunction(() => window.ltApp.route.name === 'pet');
   await context.close();
   return problems;
 }
@@ -142,7 +142,7 @@ async function sheets(browser, o) {
   const tag = `${o.w}x${o.h}${o.still ? ' still' : ''} ${o.gap} ms: `;
   const { context, page, problems } = await device(browser, { ...o, time: L.at(MON, '16:30') });
   await L.seed(page, {
-    start: L.at(MON, '06:45'), hash: '#/tower',
+    start: L.at(MON, '06:45'), hash: '#/pet',
     build: 'for (let i = 0; i < 3; i += 1) kit.must(rules.grownupBonus(state, { amount: 30, reason: "started", now })); rules.markDelivered(state);',
   });
   const companion = await L.read(page, 'return state.monsters.companionId;');

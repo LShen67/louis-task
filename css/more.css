@@ -1,103 +1,10 @@
-/* Louis Task: styles for Tower (tw-), Shop (sh-), My Week (wk-), My coins (co-) and Welcome (we-).
+/* Louis Task: styles for eggs and monsters (tw-), Shop (sh-), My coins (co-) and Welcome (we-).
    Colours come from the tokens in base.css, so all three themes work. One breakpoint: 720 px. */
 
 /* =====================================================================
-   Tower
+   Eggs and monsters
    ===================================================================== */
-
-.tw-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-4);
-}
-.tw-side,
-.tw-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-}
-
-.tw-top__row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--s-4);
-}
-.tw-top__pic {
-  flex: none;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
 /* The drawing keeps its own shape (set from its viewBox) and never grows taller than the cap. */
-.tw-tower {
-  display: block;
-  width: 116px;
-  height: auto;
-  aspect-ratio: var(--tw-ratio, 160 / 96);
-  max-height: 300px;
-}
-.tw-top__info {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  padding-bottom: var(--s-1);
-}
-.tw-top__floor {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-}
-.tw-top__life {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-m);
-  color: var(--ink-soft);
-}
-.tw-top__life .coin {
-  color: var(--ink);
-}
-.tw-top__bar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-.tw-top__togo {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-weight: 600;
-  line-height: 1.2;
-}
-.tw-top__coin {
-  width: 26px;
-  height: 26px;
-}
-.tw-nexteggs {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
-}
-.tw-nexteggs__pics {
-  flex: none;
-  display: flex;
-  gap: var(--s-1);
-}
-.tw-nexteggs__egg {
-  width: 45px;
-  height: 54px;
-}
-.tw-nexteggs__words {
-  font-size: var(--fs-m);
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
 
 .tw-hint {
   font-size: var(--fs-m);
@@ -158,99 +65,7 @@
 }
 
 /* The companion */
-.tw-companion__row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-}
-.tw-companion__pic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-height: var(--tap);
-  padding: var(--s-2) var(--s-2) var(--s-1);
-  background: var(--tint);
-  border-radius: var(--r-l);
-  transition: transform var(--t-fast) var(--ease);
-}
-.tw-companion__pic:active {
-  transform: scale(.97);
-}
-.tw-companion__pic .monster {
-  width: 108px;
-  height: 126px;
-}
-.tw-companion__info {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.tw-companion__tag {
-  font-size: var(--fs-s);
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.tw-companion__name {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-  overflow-wrap: anywhere;
-}
-.tw-companion__size {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: var(--fs-m);
-  font-weight: 600;
-}
 /* Six pips that get taller: the filled ones are the sizes reached. */
-.tw-pips {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 22px;
-}
-.tw-pip {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--line-strong);
-  border-radius: 5px;
-}
-.tw-pip:nth-child(2) { height: 12px; }
-.tw-pip:nth-child(3) { height: 14px; }
-.tw-pip:nth-child(4) { height: 17px; }
-.tw-pip:nth-child(5) { height: 19px; }
-.tw-pip:nth-child(6) { height: 22px; }
-.tw-pip.is-on {
-  background: var(--brand);
-  border-color: var(--brand);
-}
-.tw-companion__stars {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: var(--fs-m);
-  line-height: 1.25;
-}
-.tw-companion__star {
-  flex: none;
-  width: 26px;
-  height: 26px;
-}
-.tw-companion__grow {
-  font-size: var(--fs-m);
-  font-weight: 600;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-.tw-companion__captain {
-  font-size: var(--fs-m);
-  color: var(--ink-soft);
-  overflow-wrap: anywhere;
-}
 
 /* His monsters */
 .tw-monsters {
@@ -308,55 +123,6 @@
 /* Hats he owns: the one he wears has a solid outline and a filled "On" pill. */
 
 /* Medals: seven in a row. A medal still to come is the pale drawing with a quiet number. */
-.tw-medals__count,
-.wk-fact {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  line-height: 1.25;
-}
-.tw-medals__sun {
-  flex: none;
-  width: 30px;
-  height: 30px;
-}
-.tw-medals__row,
-.wk-medals {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--s-1);
-}
-.tw-medal,
-.wk-medal {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.tw-medal .art,
-.wk-medal .art {
-  width: 100%;
-  max-width: 48px;
-  height: auto;
-  aspect-ratio: 4 / 5;
-}
-.tw-medal__n,
-.wk-medal__n {
-  font-size: var(--fs-s);
-  font-weight: 700;
-  line-height: 1.2;
-}
-.tw-medal.is-locked .tw-medal__n,
-.wk-medal.is-locked .wk-medal__n {
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-.tw-medals__next,
-.wk-next {
-  font-size: var(--fs-m);
-  color: var(--ink-soft);
-}
 
 .tw-grad__medal {
   width: 40px;
@@ -364,30 +130,6 @@
 }
 
 @media (min-width: 720px) {
-  .tw-layout {
-    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-    gap: var(--s-5);
-    align-items: start;
-  }
-  .tw-top__row {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-  .tw-tower {
-    width: 190px;
-    max-height: min(38vh, 400px);
-  }
-  .tw-top__info {
-    align-items: center;
-  }
-  .tw-top__life {
-    justify-content: center;
-  }
-  .tw-companion__pic .monster {
-    width: 144px;
-    height: 168px;
-  }
   .tw-monsters {
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   }
@@ -396,23 +138,10 @@
     height: 112px;
   }
 }
-/* The Tower stays in view beside the long column, but only where the screen is tall enough to hold it. */
-@media (min-width: 720px) and (min-height: 700px) {
-  .tw-side {
-    position: sticky;
-    top: calc(var(--banner-h) + var(--topbar-h) + var(--safe-top) + var(--s-4));
-  }
-}
 
 /* =====================================================================
    Shop
    ===================================================================== */
-
-.sh-hint {
-  font-size: var(--fs-m);
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
 
 .sh-goal__head {
   display: flex;
@@ -449,100 +178,13 @@
 }
 
 /* A reward on a shelf */
-.sh-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-  padding: var(--s-3);
-  color: var(--ink);
-  background: var(--surface);
-  border: 3px solid transparent;
-  border-radius: var(--r-l);
-  box-shadow: 0 2px 10px var(--shade);
-}
-.sh-card--goal {
-  border-color: var(--brand);
-  box-shadow: none;
-}
-.sh-card__top {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-}
-.sh-card--can .sh-card__top {
-  cursor: pointer;
-}
-.sh-card__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  font-size: 36px;
-  background: var(--tint);
-  border-radius: var(--r-m);
-}
-.sh-card__main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
 .sh-card__name {
   font-size: var(--fs-l);
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.sh-card__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-  margin-top: auto;
-}
-.sh-card__foot > .btn {
-  flex: 1 1 9rem;
-}
-.sh-btn-ticket {
-  width: 34px;
-  height: 24px;
-}
-.sh-btn-ticket > svg {
-  width: 100%;
-  height: 100%;
-}
 /* "N to go": a dashed pill, never a button. */
-.sh-togo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 4px 16px 4px 10px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--ink-soft);
-  border: 2px dashed var(--line-strong);
-  border-radius: var(--r-pill);
-}
-.sh-togo__coin {
-  width: 24px;
-  height: 24px;
-}
-.sh-goaltag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 4px 16px;
-  font-weight: 700;
-  color: var(--on-tint);
-  background: var(--tint);
-  border-radius: var(--r-pill);
-}
 
 /* The swap sheet */
 .sh-sheet__pic {
@@ -665,10 +307,6 @@
 }
 .sh-ticket--enjoyed {
   padding-bottom: calc(var(--s-3) + 26px);
-}
-.sh-pocket-empty {
-  font-size: var(--fs-m);
-  color: var(--ink-soft);
 }
 
 /* Wishes */
@@ -802,335 +440,6 @@
   .sh-tickets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4);
-  }
-}
-
-/* =====================================================================
-   My Week
-   ===================================================================== */
-
-.wk-navwrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.wk-navwrap > .wk-nav {
-  align-self: stretch;
-}
-.wk-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-}
-.wk-nav__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: center;
-}
-.wk-nav__title {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-}
-.wk-nav__sub {
-  font-size: var(--fs-s);
-  color: var(--ink-soft);
-}
-.wk-nav__btn {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  color: var(--ink);
-  background: var(--surface);
-  border: 2px solid var(--line-strong);
-  border-radius: 50%;
-  box-shadow: 0 3px 0 var(--line);
-  transition: transform var(--t-fast) var(--ease);
-}
-.wk-nav__btn:active {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-.wk-nav__btn:disabled {
-  opacity: .4;
-  border-style: dashed;
-  box-shadow: none;
-  transform: none;
-}
-.wk-nav__btn .icon {
-  width: 28px;
-  height: 28px;
-}
-.wk-nav__btn--prev .icon {
-  transform: scaleX(-1);
-}
-
-/* The four numbers of the week, each beside his own last week */
-.wk-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-3);
-}
-.wk-stat {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--s-2);
-  min-width: 0;
-  padding: var(--s-3);
-  background: var(--surface-2);
-  border-radius: var(--r-m);
-}
-.wk-stat__pic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-}
-.wk-stat__pic .art {
-  width: 36px;
-  height: 36px;
-}
-.wk-stat__main {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.wk-stat__n {
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-  line-height: 1.05;
-}
-.wk-stat__n--none {
-  font-size: var(--fs-l);
-  font-weight: 600;
-  line-height: 1.68;
-  color: var(--ink-soft);
-}
-.wk-stat__label {
-  font-size: var(--fs-s);
-  font-weight: 600;
-  line-height: 1.2;
-}
-.wk-stat__last {
-  flex: 1 1 100%;
-  padding-top: 4px;
-  font-size: var(--fs-s);
-  line-height: 1.2;
-  color: var(--ink-soft);
-}
-
-/* The grid. On a phone each task has its name on one line and its seven days under it;
-   from 720 px the name sits in a first column. */
-.wk-gridcard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  padding: var(--s-3);
-}
-.wk-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-.wk-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-}
-.wk-row--head {
-  position: sticky;
-  top: calc(var(--banner-h) + var(--topbar-h) + var(--safe-top));
-  z-index: 1;
-  padding: var(--s-2) 0 2px;
-  background: var(--surface);
-}
-.wk-corner {
-  display: none;
-}
-.wk-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px 0;
-  font-size: var(--fs-s);
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink-soft);
-  border-radius: var(--r-s);
-}
-.wk-day.is-today {
-  font-weight: 700;
-  color: var(--on-tint);
-  background: var(--tint);
-}
-.wk-day__sun {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  font-size: 10px;
-  line-height: 1;
-}
-.wk-day__sun .art {
-  width: 24px;
-  height: 24px;
-}
-.wk-task {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-  margin-top: var(--s-1);
-}
-.wk-task__icon {
-  flex: none;
-  width: 28px;
-  font-size: 22px;
-  text-align: center;
-}
-.wk-task__name {
-  min-width: 0;
-  font-size: var(--fs-m);
-  font-weight: 600;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.wk-cell {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  height: 42px;
-  background: var(--surface-2);
-  border: 2px solid transparent;
-  border-radius: var(--r-s);
-}
-.wk-cell .art {
-  width: 30px;
-  height: 30px;
-}
-.wk-cell.is-today {
-  border-color: var(--line-strong);
-}
-/* Not scheduled: a pale hatch. */
-.wk-cell--off {
-  background: repeating-linear-gradient(135deg, var(--line) 0 3px, transparent 3px 8px);
-}
-/* Days still to come: an empty dotted box. */
-.wk-cell--blank.is-future {
-  background: transparent;
-  border: 2px dotted var(--line);
-}
-.wk-cell--blank.is-future.is-today {
-  border-color: var(--line-strong);
-}
-.wk-dots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 28px;
-}
-.wk-dot {
-  width: 11px;
-  height: 11px;
-  background: var(--ok);
-  border-radius: 50%;
-}
-.wk-dots[data-n="1"] .wk-dot {
-  width: 15px;
-  height: 15px;
-}
-
-.wk-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-4);
-  font-size: var(--fs-s);
-  line-height: 1.2;
-  color: var(--ink-soft);
-}
-.wk-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.wk-legend__pic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-}
-.wk-legend__pic .art {
-  width: 22px;
-  height: 22px;
-}
-.wk-hatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: repeating-linear-gradient(135deg, var(--line) 0 3px, transparent 3px 8px);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.wk-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-.wk-fact__pic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  font-size: 24px;
-}
-.wk-fact__pic .art {
-  width: 30px;
-  height: 30px;
-}
-
-@media (min-width: 720px) {
-  .wk-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .wk-gridcard {
-    padding: var(--s-4);
-  }
-  .wk-grid {
-    gap: 4px;
-  }
-  .wk-row {
-    grid-template-columns: minmax(220px, 1.7fr) repeat(7, minmax(0, 1fr));
-    gap: 4px;
-    align-items: center;
-  }
-  .wk-corner {
-    display: block;
-  }
-  .wk-task {
-    grid-column: 1;
-    margin-top: 0;
-    padding-right: var(--s-2);
-  }
-  .wk-cell {
-    height: 46px;
-  }
-  .wk-facts {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--s-2) var(--s-5);
-  }
-  .wk-medals {
-    max-width: 520px;
   }
 }
 
@@ -1432,7 +741,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Three pictures: do it, tap it, watch your Tower grow. */
+/* Three pictures: do it, tap it, look after your pet. */
 .we-how {
   width: 100%;
   display: grid;
@@ -1514,11 +823,6 @@
   align-items: flex-end;
   gap: 4px;
 }
-.we-how__tower {
-  width: 52px;
-  height: auto;
-  aspect-ratio: 160 / 152;
-}
 
 @media (min-width: 720px) {
   .we-step {
@@ -1558,9 +862,6 @@
     gap: var(--s-3);
     font-size: 30px;
   }
-  .we-how__tower {
-    width: 64px;
-  }
   .we-how__title,
   .we-how__text {
     align-self: start;
@@ -1568,30 +869,112 @@
 }
 
 /* The way from the Shop to My Pet, and a reward with a daily limit. */
-.sh-pet {
+
+/* The Shop: one line for each reward. */
+.sh-rows {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.sh-row {
+  display: flex;
   align-items: center;
   gap: var(--s-3);
-  color: var(--ink);
+  width: 100%;
+  min-height: 68px;
+  padding: var(--s-2) var(--s-4) var(--s-2) var(--s-3);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  color: var(--ink);
+  background: transparent;
+  border: 2px dotted var(--line-strong);
+  border-radius: var(--r-m);
 }
-.sh-pet__words {
+.sh-row--can {
+  background: var(--surface);
+  border: 2px solid transparent;
+  box-shadow: 0 3px 0 var(--line), 0 5px 12px var(--shade);
+}
+.sh-row--goal {
+  border: 2px solid var(--gold);
+}
+.sh-row:active {
+  transform: translateY(2px);
+}
+.sh-row__icon {
+  flex: none;
+  width: 44px;
+  font-size: 32px;
+  line-height: 1.2;
+  text-align: center;
+}
+.sh-row__pet {
+  flex: none;
+  width: 44px;
+  height: 50px;
+}
+.sh-row__main {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  line-height: 1.2;
 }
-.sh-pet__words > b {
-  font-weight: 700;
+.sh-row__name,
+.sh-row .sh-card__name {
+  font-size: var(--fs-l);
+  font-weight: 600;
+  line-height: 1.2;
 }
-.sh-pet__words > span {
-  font-size: var(--fs-m);
+.sh-row__sub,
+.sh-row__togo,
+.sh-near {
+  font-size: var(--fs-s);
+  font-weight: 600;
   color: var(--ink-soft);
 }
-.sh-limit,
-.sh-card__limit {
-  font-size: var(--fs-m);
+.sh-row__end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.sh-wishask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+.sh-goal--none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+/* The way to the next egg. */
+.tw-next {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-4);
+}
+.tw-next__egg {
+  flex: none;
+  width: 48px;
+  height: 58px;
+}
+.tw-next__main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
   font-weight: 600;
+}
+.co-words {
   color: var(--ink-soft);
 }

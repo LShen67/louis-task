@@ -1,5 +1,5 @@
 // Louis Task: the Shop.
-// The goal bar, three shelves of real rewards, the ticket pocket and wishes. Things for his pet are in My Pet.
+// His goal, his tickets, and what he can get now. All the shelves are behind "See all". Things for his pet are in My Pet.
 // Everything shown (what he can afford, "N to go", the words of the swap sheet, opening hours)
 // comes from shop.shopView(). There are no sales, offers or countdowns.
 
@@ -9,7 +9,7 @@ import { shopView, buy, handBack, setGoal, addWish } from '../shop.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
-const ENJOYED_SHOWN = 3;      // enjoyed tickets shown before "Show all"
+const NOW_SHOWN = 4;          // things he can get now; the rest is behind "See all"
 const ANSWERED_SHOWN = 5;     // answered wishes kept on the page
 
 function look(app) {
@@ -39,21 +39,26 @@ function keepClear(sheet, ev) {
   }
 }
 
-function toGoLine(n) {
-  return h('p.sh-togo', null, ui.svg(ui.artMarkup('coinSvg', { outline: true }), 'sh-togo__coin'), h('span', null, ui.fmt(n) + ' to go'));
-}
-
 // ---------------------------------------------------------------------------
-// The goal bar
+// The goal
 // ---------------------------------------------------------------------------
 
-function goalCard(v) {
+function goalCard(app, v, mem) {
   const g = v.goal;
   if (!g) {
     const big = v.shelves.find((s) => s.id === 'big');
     if (!big || !big.items.length) return null;
     return ui.card({ flat: true, class: 'sh-goal sh-goal--none', id: 'sh-goal' },
-      h('p', null, h('span.emoji', { 'aria-hidden': 'true' }, '📌 '), 'No goal yet. Pick one from the Big goal shelf.'));
+      h('p', null, h('span.emoji', { 'aria-hidden': 'true' }, '📌 '), 'You have no goal yet.'),
+      ui.button('Pick a big goal', {
+        kind: 'ghost', small: true, id: 'sh-pick-goal',
+        onClick: () => {
+          mem.all = true;
+          app.rerender();
+          const shelf = document.querySelector('[data-shelf="big"]');
+          if (shelf) shelf.closest('.section').scrollIntoView({ block: 'start', behavior: ui.reducedMotion() ? 'auto' : 'smooth' });
+        },
+      }));
   }
   return ui.card({ class: 'sh-goal', id: 'sh-goal' },
     h('div.sh-goal__head', null,
@@ -65,76 +70,73 @@ function goalCard(v) {
 }
 
 // ---------------------------------------------------------------------------
-// The shelves
+// The rewards: one line each, a tap opens it
 // ---------------------------------------------------------------------------
 
-function rewardCard(app, item) {
-  const foot = h('div.sh-card__foot');
-  if (item.canBuy) {
-    foot.append(ui.button('Get it', {
-      kind: 'gold', id: 'sh-get-' + item.id, label: 'Get it: ' + item.name + ', ' + ui.coinsText(item.price),
-      icon: ui.svg(ui.artMarkup('ticketSvg'), 'sh-btn-ticket'),
-      onClick: (ev) => openSwap(app, item.id, ev),
-    }));
-  } else {
-    foot.append(item.limitText && item.canAfford ? h('p.sh-limit', null, item.limitText) : toGoLine(item.toGo));
-  }
-  if (item.shelf === 'big') {
-    if (item.isGoal) {
-      foot.append(h('p.sh-goaltag', null, h('span.emoji', { 'aria-hidden': 'true' }, '📌'), h('span', null, 'My goal')));
-    } else {
-      foot.append(ui.button('Make this my goal', {
-        kind: 'ghost', id: 'sh-goal-' + item.id,
-        onClick: () => {
-          const result = app.commit((state) => setGoal(state, { rewardId: item.id }));
-          if (result.ok) {
-            audio.done();
-            app.toast('Your goal is set.');
-          } else {
-            app.toast(result.message);
-          }
-        },
-      }));
-    }
-  }
-  // The picture and name open the sheet too when he can afford it; the gold button is the real control.
-  const top = h('div.sh-card__top', { onclick: item.canBuy ? (ev) => openSwap(app, item.id, ev) : null },
-    h('span.sh-card__icon.emoji', { 'aria-hidden': 'true' }, item.icon || '🎁'),
-    h('div.sh-card__main', null,
-      h('h3.sh-card__name', null, item.name),
-      ui.coins(item.price),
-      item.perDay ? h('p.sh-card__limit', null, item.perDay === 1 ? 'Once a day' : 'Up to ' + item.perDay + ' a day') : null));
-  return h('article', { class: ['sh-card', item.isGoal && 'sh-card--goal', item.canBuy && 'sh-card--can'], dataset: { reward: item.id } },
-    top, foot);
+function rewardRow(app, item) {
+  const rests = !item.canBuy && item.canAfford && item.limitText;
+  let sub = null;
+  if (rests) sub = item.limitText;
+  else if (item.isGoal) sub = 'My goal';
+  else if (item.perDay) sub = item.perDay === 1 ? 'Once a day' : 'Up to ' + item.perDay + ' a day';
+  return h('button.sh-row', {
+    type: 'button', id: (item.canBuy ? 'sh-get-' : 'sh-see-') + item.id, dataset: { reward: item.id },
+    class: [item.canBuy && 'sh-row--can', item.isGoal && 'sh-row--goal'],
+    'aria-label': item.name + ', ' + ui.coinsText(item.price) + '. ' + (item.canBuy ? 'You can get this now' : rests ? item.limitText : ui.fmt(item.toGo) + ' to go'),
+    onclick: (ev) => openReward(app, item.id, ev),
+  },
+  h('span.sh-row__icon.emoji', { 'aria-hidden': 'true' }, item.icon || '🎁'),
+  h('span.sh-row__main', null, h('span.sh-card__name', null, item.name), sub ? h('span.sh-row__sub', null, sub) : null),
+  h('span.sh-row__end', null, ui.coins(item.price, { size: 'sm' }),
+    item.canBuy || rests ? null : h('span.sh-row__togo', null, ui.fmt(item.toGo) + ' to go')));
 }
 
-function shelfSection(app, shelf) {
-  if (!shelf.items.length) return null;
-  return ui.section(shelf.label, h('div.sh-shelf.grid-2', { dataset: { shelf: shelf.id } }, shelf.items.map((item) => rewardCard(app, item))));
+function rows(app, items, shelf) {
+  return h('div.sh-rows', { dataset: shelf ? { shelf } : null }, items.map((item) => rewardRow(app, item)));
 }
 
-// ---------------------------------------------------------------------------
-// The swap sheet (the words and sums are the engine's)
-// ---------------------------------------------------------------------------
+/** What he can have now: his goal first when it is ready, then the smaller things. */
+function nowSection(app, v) {
+  const all = v.shelves.flatMap((s) => s.items);
+  const can = all.filter((x) => x.canBuy).sort((a, b) => Number(b.isGoal) - Number(a.isGoal) || a.price - b.price);
+  const sec = ui.section('You can get now', petRow(app));
+  if (can.length) sec.append(rows(app, can.slice(0, NOW_SHOWN)));
+  else {
+    const near = all.filter((x) => x.toGo > 0).sort((a, b) => a.toGo - b.toGo)[0];
+    if (near) sec.append(h('p.sh-near', null, 'Next: ' + near.name + '. ' + ui.fmt(near.toGo) + ' to go.'));
+  }
+  return sec;
+}
 
-function openSwap(app, rewardId, tap) {
-  const found = findItem(look(app), rewardId);
-  if (!found || !found.canBuy || !found.after) {
+/** One reward: swap coins for it, or make it the goal. The words and sums are the engine's. */
+function openReward(app, rewardId, tap) {
+  const item = findItem(look(app), rewardId);
+  if (!item) {
     app.rerender();
     return;
   }
-  const item = found;
+  const buying = item.canBuy && !!item.after;
   let got = null;
+  const goal = item.shelf === 'big' && !item.isGoal ? {
+    label: 'Make this my goal', kind: buying ? 'ghost' : 'primary', id: 'sh-goal-' + item.id,
+    onClick: () => {
+      const result = app.commit((state) => setGoal(state, { rewardId }));
+      if (result.ok) audio.done();
+      app.toast(result.ok ? 'Your goal is set.' : result.message);
+    },
+  } : null;
   const sheet = ui.sheet({
-    title: 'Swap coins?',
+    title: buying ? 'Swap coins?' : item.name,
     class: 'sh-sheet',
     body: [
       h('div.sh-sheet__pic', { 'aria-hidden': 'true' }, h('span.emoji', null, item.icon || '🎁')),
-      h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for: ' + item.name + '?'),
-      h('p.sh-sheet__after', { id: 'sh-after' }, item.after.text),
+      buying
+        ? h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for: ' + item.name + '?')
+        : h('p.sh-sheet__ask', { id: 'sh-ask' }, 'It costs ' + ui.fmt(item.price) + ' coins.'),
+      h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' : item.limitText || ''),
     ],
     actions: [
-      {
+      buying ? {
         label: 'Yes, get my ticket', kind: 'gold', id: 'sh-yes',
         onClick: () => {
           if (got) return;                                   // a second tap on the same button buys nothing more
@@ -142,8 +144,9 @@ function openSwap(app, rewardId, tap) {
           if (result.ok) got = result;
           else app.toast(result.message);
         },
-      },
-      { label: 'Keep my coins', kind: 'ghost', id: 'sh-keep' },
+      } : null,
+      goal,
+      { label: buying ? 'Keep my coins' : 'OK', kind: 'ghost', id: 'sh-keep' },
     ],
   });
   keepClear(sheet, tap);
@@ -179,10 +182,10 @@ function showTicket(ticket) {
 }
 
 /** The way to My Pet, where small coins go. */
-function petCard(app) {
-  return h('a.card.card--tap.sh-pet', { href: '#/pet', id: 'sh-to-pet' },
-    ui.monster(app, { size: 'sm', class: 'sh-pet__pic' }),
-    h('span.sh-pet__words', null, h('b', null, 'Things for my pet'), h('span', null, 'Food, colours, hats, rooms and toys')),
+function petRow(app) {
+  return h('a.sh-row.sh-row--can', { href: '#/pet', id: 'sh-to-pet' },
+    ui.monster(app, { size: 'sm', class: 'sh-row__pet' }),
+    h('span.sh-row__main', null, h('span.sh-row__name', null, 'Things for my pet'), h('span.sh-row__sub', null, 'Food, colours, hats, rooms and toys')),
     ui.icon('chevron'));
 }
 
@@ -202,18 +205,11 @@ async function askHandBack(app, ticket) {
   app.toast(result.ok ? ui.coinsText(result.amount) + ' are back in your wallet.' : result.message);
 }
 
-function pocketSection(app, v, mem, canHandBack) {
-  const waiting = v.tickets.waiting;
-  const enjoyed = v.tickets.enjoyed;
-  const sec = ui.section('My ticket pocket');
-  sec.id = 'sh-pocket';
-  if (!waiting.length && !enjoyed.length) {
-    sec.append(ui.card({ flat: true, class: 'sh-pocket-empty' },
-      h('p', null, 'Tickets you get wait here. Show one to a grown-up to have your treat.')));
-    return sec;
-  }
+/** Tickets waiting to be used. Nothing at all when there are none. */
+function pocketSection(app, v, canHandBack) {
+  if (!v.tickets.waiting.length) return null;
   const list = h('div.sh-tickets');
-  for (const ticket of waiting) {
+  for (const ticket of v.tickets.waiting) {
     const face = ticketFace(ticket);
     face.append(h('div.sh-ticket__foot', null,
       ui.coins(ticket.price, { size: 'sm' }),
@@ -222,23 +218,21 @@ function pocketSection(app, v, mem, canHandBack) {
         : null));
     list.append(face);
   }
-  const shown = mem.allEnjoyed ? enjoyed : enjoyed.slice(0, ENJOYED_SHOWN);
-  for (const ticket of shown) {
-    const face = ticketFace(ticket);
-    face.append(h('span.sh-stamp', { 'aria-hidden': 'true' }, 'Enjoyed'));
-    list.append(face);
-  }
-  sec.append(list);
-  if (enjoyed.length > shown.length) {
-    sec.append(h('div', null, ui.button('Show all ' + enjoyed.length + ' enjoyed tickets', {
-      kind: 'link', id: 'sh-all-enjoyed',
-      onClick: () => {
-        mem.allEnjoyed = true;
-        app.rerender();
-      },
-    })));
-  }
+  const sec = ui.section('My tickets', list);
+  sec.id = 'sh-pocket';
   return sec;
+}
+
+/** Tickets he has used, folded away. */
+function enjoyedFold(v, mem) {
+  const enjoyed = v.tickets.enjoyed;
+  if (!enjoyed.length) return null;
+  return ui.fold({ id: 'sh-enjoyed', title: 'Treats I have had', count: enjoyed.length, open: mem.enjoyed, onToggle: (on) => { mem.enjoyed = on; } },
+    h('div.sh-tickets', null, enjoyed.map((ticket) => {
+      const face = ticketFace(ticket);
+      face.append(h('span.sh-stamp', { 'aria-hidden': 'true' }, 'Enjoyed'));
+      return face;
+    })));
 }
 
 // ---------------------------------------------------------------------------
@@ -310,22 +304,13 @@ function wishRow(w) {
 }
 
 function wishSection(app, v) {
-  const sec = ui.section('Wishes');
-  sec.id = 'sh-wishes';
   const open = v.wishes.filter((w) => w.state === 'open');
   const answered = v.wishes.filter((w) => w.state !== 'open').reverse().slice(0, ANSWERED_SHOWN);
-
-  const ask = h('div.sh-wishask', null,
-    h('p', null, v.canWish
-      ? 'Wish for a treat you would like to see here.'
-      : ui.plural(v.openWishes, 'wish', 'wishes') + ' are waiting. A grown-up will look at them.'),
-    ui.button('Make a wish', { icon: '🌠', id: 'sh-wish', disabled: !v.canWish, onClick: () => openWish(app) }));
-  sec.append(ui.card({ tint: true, class: 'sh-wishcard' }, ask));
-
-  if (open.length || answered.length) {
-    sec.append(h('ul.sh-wishlist', null, open.map(wishRow), answered.map(wishRow)));
-  }
-  return sec;
+  return h('section.section', { id: 'sh-wishes', 'aria-label': 'Wishes' },
+    open.length || answered.length ? h('ul.sh-wishlist', null, open.map(wishRow), answered.map(wishRow)) : null,
+    h('div.sh-wishask', null,
+      ui.button('Wish for something else', { kind: 'ghost', icon: '🌠', id: 'sh-wish', disabled: !v.canWish, onClick: () => openWish(app) }),
+      v.canWish ? null : h('p.sh-near', null, ui.plural(v.openWishes, 'wish', 'wishes') + ' are waiting. A grown-up will look at them.')));
 }
 
 // ---------------------------------------------------------------------------
@@ -340,32 +325,42 @@ function closedCard(v) {
 }
 
 export function render(app, root) {
-  const mem = app.mem.shop || (app.mem.shop = { allEnjoyed: false });
+  const mem = app.mem.shop || (app.mem.shop = { all: false, enjoyed: false });
   const v = look(app);
   const body = ui.page(app, root, { title: 'Shop', tab: 'shop', back: '#/today' });
+  const add = (node) => { if (node) body.append(node); };
 
   if (!v.open) {
-    body.append(closedCard(v));
-    if (v.tickets.waiting.length || v.tickets.enjoyed.length) body.append(pocketSection(app, v, mem, false));
+    add(closedCard(v));
+    add(pocketSection(app, v, false));
+    add(enjoyedFold(v, mem));
     return undefined;
   }
 
-  const goal = goalCard(v);
-  if (goal) body.append(goal);
-  body.append(petCard(app));
-  let shown = 0;
-  for (const shelf of v.shelves) {
-    const sec = shelfSection(app, shelf);
-    if (sec) {
-      body.append(sec);
-      shown += 1;
+  add(goalCard(app, v, mem));
+  add(pocketSection(app, v, true));
+  const shelves = v.shelves.filter((s) => s.items.length);
+  const total = shelves.reduce((n, s) => n + s.items.length, 0);
+  if (!total) {
+    add(petRow(app));
+    add(ui.empty({ icon: '🛍️', title: 'The shelves are empty', text: 'A grown-up can put rewards here.' }));
+  } else {
+    if (mem.all) {
+      add(petRow(app));
+      for (const s of shelves) add(ui.section(s.label, rows(app, s.items, s.id)));
+    } else {
+      add(nowSection(app, v));
     }
+    add(ui.button(mem.all ? 'Show less' : 'See all ' + total + ' rewards', {
+      kind: 'ghost', id: 'sh-all', block: true, icon: ui.icon(mem.all ? 'up' : 'down'),
+      onClick: () => {
+        mem.all = !mem.all;
+        app.rerender();
+        if (!mem.all) window.scrollTo(0, 0);
+      },
+    }));
   }
-  if (!shown) {
-    body.append(ui.empty({ icon: '🛍️', title: 'The shelves are empty', text: 'A grown-up can put rewards here.' }));
-  }
-  body.append(pocketSection(app, v, mem, true));
-  body.append(wishSection(app, v));
-
+  add(wishSection(app, v));
+  add(enjoyedFold(v, mem));
   return undefined;
 }

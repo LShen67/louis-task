@@ -291,8 +291,8 @@ const GREET = {
     'Hello again, {name}. Ready for {things}?',
   ],
   elsewhere: [
-    'Nothing left here, {name}. {Things} in the other tabs.',
-    'This part is done, {name}. {Things} in the other tabs.',
+    'All done for now, {name}. {Things} later today.',
+    'Nothing to do right now, {name}. {Things} later today.',
   ],
   nothing: [
     "That's everything, {name}. Go and play.",

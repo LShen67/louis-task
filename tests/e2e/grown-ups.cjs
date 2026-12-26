@@ -160,7 +160,7 @@ async function week(page, tag) {
   const cells = await page.$$eval('#wk-grid [data-status]', (els) => els.map((e) => e.dataset.status));
   const wanted = view.rows.flatMap((r) => r.cells.map((c) => c.status));
   check(tag + 'the week grid is the engine\'s, cell for cell', cells.length === wanted.length && cells.every((c, i) => c === wanted[i]), cells.length + ' / ' + wanted.length);
-  check(tag + 'the week shows coins earned and spent and the "not today" reasons', /coins earned/.test(await L.words(page)) && /coins spent/.test(await L.words(page)) && /Play violin \(Too tricky\)/.test(await L.text(page, '#wk-skips')));
+  check(tag + 'the week shows coins earned, one line on how it is going, and the "not today" reasons', /coins earned/.test(await L.words(page)) && /going well|Worth a look|too early/.test(await L.text(page, '#wk-line')) && /Play violin \(Too tricky\)/.test(await L.text(page, '#wk-skips')));
   await L.checkLayout(page, tag + 'grown-ups Week');
   await L.shot(page, tag + 'week', true);
 
@@ -177,8 +177,18 @@ async function week(page, tag) {
   check(tag + '"Print week chart" hands the browser one grid: his tasks by the seven days', !!printed && printed.rows === 10 && printed.cols === 8, JSON.stringify(printed));
   check(tag + 'the chart is tidied away after printing', (await page.locator('body > .print-area').count()) === 0);
 
+  // The numbers for one task, only when they are asked for.
+  check(tag + 'no percentages until a task is tapped', !/%/.test(await L.words(page)));
+  await page.click('#wk-task-piano');
+  await page.waitForSelector('#wk-numbers');
+  check(tag + 'tapping a task shows its numbers', /of the last/.test(await L.text(page, '#wk-numbers')) && /% done, 4 weeks/.test(await L.text(page, '#wk-numbers')) && /% by himself/.test(await L.text(page, '#wk-numbers')));
+  await L.checkLayout(page, tag + 'numbers for a task');
+  await page.locator('.sheet').getByRole('button', { name: 'OK' }).click();
+  await page.waitForFunction(() => !document.querySelector('.sheet'));
+
   // Day repair: add yesterday's missed tick. Full coins, shown to him as "Added by a grown-up".
   let before = await L.wallet(page);
+  await L.openFold(page, 'wk-fix');
   await page.click('#wk-add-reminded-violin');
   await page.waitForFunction(() => !!window.ltApp.state.days['2027-01-05'].ticks.violin);
   let s = await L.state(page);
@@ -210,7 +220,7 @@ async function week(page, tag) {
   s = await L.state(page);
   const corr = s.ledger[s.ledger.length - 1];
   check(tag + '"Undo this entry" takes back that task\'s coins only', corr.type === 'correction' && corr.amount === -10 && (await L.wallet(page)).balance === before.balance - 10 && !s.days[TUE].ticks['brush-am']);
-  check(tag + 'bonuses, suns and the Tower are untouched by a correction', s.ledger.filter((e) => e.type === 'bonus').length === bonusesBefore && s.days[TUE].sunny === true && (await L.wallet(page)).lifetime === lifetimeBefore);
+  check(tag + 'bonuses, suns and coins earned are untouched by a correction', s.ledger.filter((e) => e.type === 'bonus').length === bonusesBefore && s.days[TUE].sunny === true && (await L.wallet(page)).lifetime === lifetimeBefore);
   check(tag + 'the correction shows in his history with its reason', /Grown-up correction: Brush teeth \(morning\)\. Tapped by mistake/.test(JSON.stringify(await L.read(page, 'return rules.history(state, { limit: 3 });'))));
   await toastGone(page);
 
@@ -324,6 +334,9 @@ async function rewards(page, tag) {
 
 async function settings(page, tag) {
   await tab(page, 'settings', 'parent/settings');
+  check(tag + 'Settings starts with times, names and sync only', (await page.isVisible('#set-times')) && (await page.isVisible('#set-names')) && (await page.isVisible('#set-sync')) && !(await page.isVisible('#set-day')));
+  await L.shot(page, tag + 'settings-first', true);
+  await L.openFold(page, 'set-more');
   await L.checkLayout(page, tag + 'grown-ups Settings');
   await L.shot(page, tag + 'settings', true);
   await sw(page, 'set-holiday');
@@ -392,11 +405,11 @@ async function locks(page, tag) {
   await page.evaluate(() => window.ltApp.go('#/shop'));
   await page.waitForFunction(() => window.ltApp.route.name === 'shop');
   check(tag + 'his Shop shows the grown-up\'s answers to his wishes', /Not for breakfast/.test(await L.words(page)) && /It is on a shelf now/.test(await L.words(page)) && (await page.locator('#app img').count()) === 0);
-  await page.evaluate(() => window.ltApp.go('#/tower'));
-  await page.waitForFunction(() => window.ltApp.route.name === 'tower');
-  check(tag + 'the Tower shows the graduated task on "Things I just do"', /Things I just do/.test(await L.words(page)) && /Play with Alex/.test((await L.text(page, '.tw-grad')) || ''));
-  await L.checkLayout(page, tag + 'Tower with a graduated task');
-  await L.shot(page, tag + 'tower-graduated', true);
+  await page.evaluate(() => window.ltApp.go('#/coins'));
+  await page.waitForFunction(() => window.ltApp.route.name === 'coins');
+  check(tag + 'My coins shows the graduated task under "Things I just do"', /Things I just do/.test(await L.words(page)) && /Play with Alex/.test((await L.text(page, '.tw-grad')) || ''));
+  await L.checkLayout(page, tag + 'My coins with a graduated task');
+  await L.shot(page, tag + 'coins-graduated', true);
   await L.checkInvariants(page, tag + 'at the end');
 }
 

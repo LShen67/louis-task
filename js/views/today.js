@@ -11,7 +11,7 @@ import * as fx from '../fx.js';
 import { tummy } from '../pet.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
-const MAX_CARDS = 6;                 // cards shown per part of the day before the "More" fold
+const MAX_CARDS = 6;                 // cards shown at once before "More"
 const SAID_MS = 60000;               // how long the companion keeps saying what he just did
 const CARD_STATE = {
   todo: 'todo', pending: 'pending', solo: 'star', reminded: 'tick', done: 'tick', skipped: 'folded', nextDay: 'todo',
@@ -29,7 +29,7 @@ function heroNode(app, view, mem, now) {
   const c = view.companion || {};
   const recent = mem.said && now.getTime() - mem.said.at >= 0 && now.getTime() - mem.said.at < SAID_MS;
   const greeting = lines.greeting({
-    part: view.tab, name: view.childName, left: view.left.inTab, leftAll: view.left.count,
+    part: view.tab, name: view.childName, left: sort(view).now.filter((c) => c.status === 'todo').length, leftAll: view.left.count,
     cards: view.cards.length, nothingLeft: view.allDone.nothingLeft, seed: view.day,
   });
   const belly = view.companion ? tummy(app.state, now) : null;
@@ -50,18 +50,10 @@ function heroNode(app, view, mem, now) {
   try {
     lv = levelView(app.state, now);
   } catch (err) { /* the line below is only a nicety */ }
-  if (lv && view.companion) {
-    // Lifetime stars by himself, and how far the companion is from growing.
-    const n = lv.soloStars;
-    const who = view.companion.name || 'your monster';
-    const grow = lv.nextGrow;
-    let words;
-    if (!grow) words = `${ui.plural(n, 'star')} by myself`;
-    else if (n <= 0) words = `${ui.plural(grow.toGo, 'star')} by myself and ${who} grows`;
-    else words = `${ui.plural(n, 'star')} by myself. ${ui.fmt(grow.toGo)} more and ${who} grows`;
-    hero.append(ui.h('p.td-solo', { id: 'td-solo', dataset: { stars: String(n) } },
+  if (lv && view.companion && lv.nextGrow) {
+    hero.append(ui.h('p.td-solo', { id: 'td-solo', dataset: { togo: String(lv.nextGrow.toGo) } },
       artSpan('starSvg', 'td-solo__star'),
-      ui.h('span.td-solo__text', null, words)));
+      ui.h('span.td-solo__text', null, lv.nextGrow.text)));
   }
   if (belly && (hungry || belly.level === 'peckish')) {
     hero.append(ui.h('div.td-feed', null, ui.button(`Feed ${view.companion.name || 'my pet'}`, { href: '#/pet', kind: hungry ? 'gold' : 'ghost', small: true, icon: '🍎', id: 'td-feed' })));
@@ -171,90 +163,76 @@ function cardNode(app, card, mem) {
   return wrap;
 }
 
-/** Which cards of a tab show before the "More" fold: the ones still to do first, in their own order. */
-function pickVisible(cards) {
-  if (cards.length <= MAX_CARDS) return { shown: cards, hidden: [] };
-  const open = (c) => c.status === 'todo' || c.status === 'pending' || !!(c.undo && c.undo.offered);
-  const ranked = cards.map((c, i) => ({ c, i, rank: open(c) ? 0 : 1 }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i);
-  const keep = new Set(ranked.slice(0, MAX_CARDS).map((x) => x.i));
-  return { shown: cards.filter((c, i) => keep.has(i)), hidden: cards.filter((c, i) => !keep.has(i)) };
+const PARTS = ['morning', 'afternoon', 'evening'];
+
+/**
+ * His cards in three heaps. now: still to do in this part of the day or left over from an earlier one, and a card he has
+ * just ticked, for as long as it can be undone. later: for a later part of the day. finished: done, or not today.
+ */
+function sort(view) {
+  const here = PARTS.indexOf(view.tab);
+  const heaps = { now: [], later: [], finished: [] };
+  for (const card of view.cards) {
+    const block = card.block === 'any' ? 0 : PARTS.indexOf(card.block);
+    if (card.undo && card.undo.offered) heaps.now.push(card);
+    else if (card.status !== 'todo' && card.status !== 'nextDay') heaps.finished.push(card);
+    else if (block <= here || (card.timer && card.timer.running)) heaps.now.push(card);
+    else heaps.later.push(card);
+  }
+  return heaps;
 }
 
-function tabsNode(app, view, mem) {
-  const key = `${view.day}|${view.tab}`;
-  if (mem.tabKey !== key) {
-    mem.tabKey = key;
-    mem.tab = view.tab;
-  }
-  const tabId = view.tabs.some((t) => t.id === mem.tab) ? mem.tab : view.tab;
-  const tab = view.tabs.find((t) => t.id === tabId) || view.tabs[0];
-  const icons = { morning: '🌅', afternoon: view.schoolDay ? '🎒' : '☀️', evening: '🌙' };
-  const sec = ui.h('section.td-list', { 'aria-label': 'My cards' });
-  sec.append(ui.segmented({
-    label: 'Part of the day', value: tabId, class: 'td-tabs',
-    options: view.tabs.map((t) => ({ value: t.id, label: t.label, icon: icons[t.id] })),
-    onChange: (value) => {
-      mem.tab = value;
-      app.rerender();
-    },
-  }));
-  sec.dataset.tab = tabId;
+function gridOf(app, cards, mem) {
+  return ui.h('div.td-cards.grid-2', null, cards.map((card) => cardNode(app, card, mem)));
+}
 
-  if (!tab.cards.length) {
-    sec.append(ui.h('p.td-list__empty', null, 'No cards for this part of the day.'));
-    return sec;
+function foldsNode(app, heaps, mem) {
+  const one = (id, title, cards) => (cards.length
+    ? ui.fold({ id: `td-${id}`, title, count: cards.length, open: mem.open[id], onToggle: (on) => { mem.open[id] = on; } }, gridOf(app, cards, mem))
+    : null);
+  return [one('later', 'Later today', heaps.later), one('finished', 'Finished today', heaps.finished)];
+}
+
+/** What is left to do now. The rest of the day and what is finished are folded away underneath. */
+function listNode(app, view, mem) {
+  const heaps = sort(view);
+  const tab = view.tabs.find((t) => t.id === view.tab) || view.tabs[0];
+  const icons = { morning: '🌅', afternoon: view.schoolDay ? '🎒' : '☀️', evening: '🌙' };
+  const sec = ui.h('section.td-list', { 'aria-label': 'To do now', dataset: { tab: view.tab } },
+    ui.h('h2.td-sub', null, ui.emoji(icons[view.tab]), ` ${tab.label}`));
+  if (heaps.now.length) {
+    const more = heaps.now.length > MAX_CARDS && !mem.more;
+    sec.append(gridOf(app, more ? heaps.now.slice(0, MAX_CARDS) : heaps.now, mem));
+    if (heaps.now.length > MAX_CARDS) {
+      sec.append(ui.button(more ? `More (${heaps.now.length - MAX_CARDS})` : 'Show fewer', {
+        kind: 'ghost', id: 'td-more', class: 'td-more', icon: ui.icon(more ? 'down' : 'up'),
+        onClick: () => {
+          mem.more = more;
+          app.rerender();
+        },
+      }));
+    }
+  } else {
+    sec.append(ui.h('p.td-list__empty', null, 'All done for now.'));
   }
-  const { shown, hidden } = pickVisible(tab.cards);
-  const open = !!mem.more[tabId];
-  const grid = ui.h('div.td-cards.grid-2');
-  for (const card of shown) grid.append(cardNode(app, card, mem));
-  if (open) for (const card of hidden) grid.append(cardNode(app, card, mem));
-  sec.append(grid);
-  if (hidden.length) {
-    sec.append(ui.button(open ? 'Show fewer' : `More (${hidden.length})`, {
-      kind: 'ghost', id: 'td-more', class: 'td-more', icon: ui.icon(open ? 'up' : 'down'),
-      onClick: () => {
-        mem.more[tabId] = !open;
-        app.rerender();
-      },
-    }));
-  }
+  for (const fold of foldsNode(app, heaps, mem)) if (fold) sec.append(fold);
   return sec;
 }
 
 function allDoneNode(app, view, mem) {
   const c = view.companion || {};
+  const heaps = sort(view);
   const sec = ui.h('section.td-alldone', { 'aria-label': 'All done', dataset: { allDone: 'true' } });
   const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra });
-  const scene = ui.h('div.card.td-alldone__scene', null,
+  sec.append(ui.h('div.card.td-alldone__scene', null,
     markup ? ui.h('div.td-alldone__art', { 'aria-hidden': 'true', html: markup }) : ui.monster(app, { size: 'lg' }),
-    ui.h('h2.td-alldone__title', null, "That's everything. Go and play."));
-  sec.append(scene);
+    ui.h('h2.td-alldone__title', null, "That's everything. Go and play.")));
 
-  if (view.allDone.forMorning.length) {
-    const morning = ui.h('div.td-cards.grid-2');
-    for (const card of view.cards.filter((x) => x.status === 'nextDay')) morning.append(cardNode(app, card, mem));
-    sec.append(ui.h('p.td-alldone__note', null, ui.emoji('🌙'), ' Tick these in the morning'), morning);
-  }
-
-  const rest = view.cards.filter((x) => x.status !== 'nextDay');
-  const mustShow = rest.some((x) => x.undo && x.undo.offered);
-  const open = mustShow || !!mem.showCards;
-  if (open) {
-    const grid = ui.h('div.td-cards.grid-2');
-    for (const card of rest) grid.append(cardNode(app, card, mem));
-    sec.append(grid);
-  }
-  if (!mustShow && rest.length) {
-    sec.append(ui.button(open ? "Hide today's cards" : "See today's cards", {
-      kind: 'ghost', id: 'td-show-cards', class: 'td-more', icon: ui.icon(open ? 'up' : 'down'),
-      onClick: () => {
-        mem.showCards = !open;
-        app.rerender();
-      },
-    }));
-  }
+  const morning = view.cards.filter((x) => x.status === 'nextDay');
+  if (morning.length) sec.append(ui.h('p.td-alldone__note', null, ui.emoji('🌙'), ' Tick these in the morning'), gridOf(app, morning, mem));
+  const fresh = heaps.now.filter((x) => x.status !== 'nextDay');
+  if (fresh.length) sec.append(gridOf(app, fresh, mem));
+  for (const fold of foldsNode(app, { later: [], finished: heaps.finished }, mem)) if (fold) sec.append(fold);
   return sec;
 }
 
@@ -392,8 +370,11 @@ export function render(app, root) {
   const now = app.now();
   const view = rules.dayView(app.state, null, now);
   const strip = rules.lastNight(app.state, now);
-  const mem = app.mem.today || (app.mem.today = { more: {} });
-  if (!mem.more) mem.more = {};
+  const mem = app.mem.today || (app.mem.today = {});
+  if (!mem.open || mem.openDay !== view.day) {
+    mem.open = {};
+    mem.openDay = view.day;
+  }
   const timers = [];
   let alive = true;
   const later = (fn, ms) => {
@@ -496,7 +477,7 @@ export function render(app, root) {
   } else if (view.allDone.nothingLeft) {
     body.append(allDoneNode(app, view, mem));
   } else {
-    body.append(tabsNode(app, view, mem));
+    body.append(listNode(app, view, mem));
   }
 
   const fun = funNode(app, view);

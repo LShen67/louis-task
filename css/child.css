@@ -1267,34 +1267,34 @@
 .fx-card__coins {
   flex: none;
 }
-.fx-card__foot > .fx-tower {
+.fx-card__foot > .fx-egg {
   flex: 1 1 auto;
   min-width: 0;
 }
-.fx-tower {
+.fx-egg {
   display: flex;
   align-items: center;
   gap: var(--s-2);
 }
-.fx-tower__icon {
+.fx-egg__icon {
   flex: none;
   color: var(--ink-soft);
 }
-.fx-tower__icon > svg {
+.fx-egg__icon > svg {
   width: 24px;
   height: 24px;
 }
-.fx-tower__bar {
+.fx-egg__bar {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-.fx-tower__bar > .progress {
+.fx-egg__bar > .progress {
   height: 12px;
 }
-.fx-tower__text {
+.fx-egg__text {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-soft);
@@ -1342,10 +1342,6 @@
 }
 .fx-art--hammock {
   width: min(70vw, 280px);
-}
-.fx-art--tower {
-  width: auto;
-  height: min(30vh, 250px);
 }
 .fx-art--emoji {
   width: auto;

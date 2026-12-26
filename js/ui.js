@@ -75,7 +75,6 @@ const ICONS = {
   key: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.4 12.1L20 3.5M16 7.5l3 3M13.2 10.3l2.2 2.2"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   today: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8.2 12.4l2.8 2.8 5-6"/>',
-  tower: '<path d="M5 21h14M7.5 21V11.5h9V21M5.5 11.5V4.5h3v2.2h2V4.5h3v2.2h2V4.5h3v7z"/><path d="M12 21v-4"/>',
   shop: '<path d="M4 10l1.6-5.5h12.8L20 10M5.5 12.5V20h13v-7.5"/><path d="M4 10a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0A2.7 2.7 0 0020 10M10 20v-4.5h4V20"/>',
   paw: '<path d="M12 12.5c-3.2 0-5.6 2.6-5.6 5 0 1.700 1.300 2.700 2.900 2.700 1 0 1.800-.5 2.700-.5s1.700.5 2.700.5c1.600 0 2.900-1 2.900-2.700 0-2.400-2.400-5-5.600-5z"/><ellipse cx="5.300" cy="11" rx="1.700" ry="2.200"/><ellipse cx="9.400" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="14.600" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="18.700" cy="11" rx="1.700" ry="2.200"/>',
   week: '<rect x="4" y="5.5" width="16" height="15" rx="4"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01"/>',
@@ -96,7 +95,7 @@ const ICONS = {
   sound: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
 };
 
-/** Markup for one of our own line icons: back, close, key, lock, today, tower, shop, week, home, tasks, gift, settings, chevron, check, plus, minus, up, down, help, print, download, upload, sound. */
+/** Markup for one of our own line icons: back, close, key, lock, today, paw, shop, week, home, tasks, gift, settings, chevron, check, plus, minus, up, down, help, print, download, upload, sound. */
 export function iconMarkup(name) {
   const inner = ICONS[name] || '';
   return '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2.4" ' +
@@ -582,7 +581,7 @@ export function empty(opts) {
 /** A short note: note('Coins change tomorrow.', { icon: '💡', warn, line }). */
 export function note(text, opts) {
   const o = opts || {};
-  return h('div', { class: ['note', o.warn && 'note--warn', o.line && 'note--line', o.class], role: o.warn ? 'alert' : null },
+  return h('div', { id: o.id, class: ['note', o.warn && 'note--warn', o.line && 'note--line', o.class], role: o.warn ? 'alert' : null },
     o.icon ? h('span.note__icon', { 'aria-hidden': 'true' }, String(o.icon)) : null,
     h('div', null, text));
 }
@@ -702,6 +701,29 @@ export function select(opts) {
   }
   if (typeof o.onChange === 'function') el.addEventListener('change', () => o.onChange(el.value));
   return el;
+}
+
+/**
+ * Something folded away behind its title: fold({ id, title, count, open, onToggle(open), class }, ...children).
+ * The screens are drawn again after every change, so whether it is open comes from the caller's own memory.
+ */
+export function fold(opts, ...children) {
+  const o = opts || {};
+  const body = h('div.fold__body');
+  for (const c of children) addChild(body, c);
+  const el = h('details.fold', { id: o.id, class: o.class },
+    h('summary.fold__head', { id: o.id ? o.id + '-head' : null },
+      h('span.fold__title', null, o.title), o.count ? h('span.fold__count', null, String(o.count)) : null),
+    body);
+  el.open = !!o.open;
+  if (typeof o.onToggle === 'function') el.addEventListener('toggle', () => o.onToggle(el.open));
+  return el;
+}
+
+/** Where the focus can go for `el`: itself, or the title of the fold it has been folded into. */
+export function reachable(el) {
+  const folded = el && !el.closest('summary') ? el.closest('details:not([open])') : null;
+  return folded ? folded.querySelector('summary') : el;
 }
 
 /** An on/off switch with words: toggle({ label, hint, checked, onChange(checked), disabled, id }). */
@@ -1085,8 +1107,6 @@ const CHILD_TABS = [
   { id: 'today', label: 'Today', hash: '#/today', icon: 'today' },
   { id: 'pet', label: 'My Pet', hash: '#/pet', icon: 'paw' },
   { id: 'shop', label: 'Shop', hash: '#/shop', icon: 'shop' },
-  { id: 'tower', label: 'Tower', hash: '#/tower', icon: 'tower' },
-  { id: 'week', label: 'My Week', hash: '#/week', icon: 'week' },
 ];
 
 const PARENT_TABS = [
@@ -1147,7 +1167,7 @@ export function keyButton(app) {
     n ? h('span.key-btn__badge', { 'aria-hidden': 'true' }, String(n), h('span.key-btn__badge-word', null, 'waiting')) : null);
 }
 
-/** The bottom bar: Today, My Pet, Shop, Tower, My Week. active is one of their ids or null. */
+/** The bottom bar: Today, My Pet, Shop. active is one of their ids or null. */
 export function bottomBar(app, active) {
   const inner = h('div.bottombar__inner');
   for (const t of CHILD_TABS) {
@@ -1172,7 +1192,7 @@ export function parentNav(app, active) {
 
 /**
  * The page frame. Clears root, draws the bars and returns the element to put the screen in.
- *   const body = page(app, root, { title: 'Tower', tab: 'tower', back: '#/today' });
+ *   const body = page(app, root, { title: 'Shop', tab: 'shop', back: '#/today' });
  *   body.append(...);
  * Options:
  *   kind    'child' (default) | 'parent' | 'bare' (no bars unless asked) | 'night' (the dark Goodnight page)
@@ -1182,7 +1202,7 @@ export function parentNav(app, active) {
  *   actions a Node or array of Nodes shown at the right, before the wallet
  *   wallet  show the wallet chip (default: child pages only)
  *   key     show the grown-ups key (default: child and night pages)
- *   tab     which tab is lit. Child: 'today' | 'tower' | 'shop' | 'week'. Parent: 'home' | 'week' | 'tasks' | 'rewards' | 'settings'.
+ *   tab     which tab is lit. Child: 'today' | 'pet' | 'shop'. Parent: 'home' | 'week' | 'tasks' | 'rewards' | 'settings'.
  *   nav     show the bottom bar (child) or the grown-up tabs (parent). Default: child pages yes; parent pages when tab is given.
  *   done    parent pages: show the "Done" button that leaves and locks the grown-up area (default true when unlocked)
  *   wide    a wider body, for grids.   center: centre the body's content.   class: extra class on the page.

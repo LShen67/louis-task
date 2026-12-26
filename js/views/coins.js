@@ -4,6 +4,7 @@
 
 import * as ui from '../ui.js';
 import { history, earlierCoins, today, wallet } from '../rules.js';
+import { levelView } from '../levels.js';
 import { dayKey } from '../time.js';
 
 const h = ui.h;
@@ -35,10 +36,21 @@ function topCard(app, w) {
   }
   if (w.lifetime > 0) {
     card.append(h('div.co-top__life', null,
-      h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far. They build your Tower.'),
-      ui.button('See my Tower', { kind: 'link', href: '#/tower', id: 'co-tower' })));
+      h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far.')));
   }
   return card;
+}
+
+/** Tasks that have become a habit. They pay no coins now, and he can be proud of them. */
+function graduatedSection(app) {
+  const list = levelView(app.state, app.now()).graduated;
+  if (!list.length) return null;
+  return ui.section('Things I just do',
+    h('p.co-words', null, 'You do these without coins now.'),
+    ui.list(list.map((g) => ui.row({
+      icon: g.icon, title: g.name, sub: g.graduatedOn ? 'Since ' + ui.fmtDate(g.graduatedOn) : null,
+      end: ui.svg(ui.artMarkup('medalSvg', 'task'), 'tw-grad__medal'), class: 'tw-grad',
+    }))));
 }
 
 export function render(app, root) {
@@ -48,6 +60,8 @@ export function render(app, root) {
   const w = wallet(app.state);
 
   body.append(topCard(app, w));
+  const habits = graduatedSection(app);
+  if (habits) body.append(habits);
 
   // One line more than we show, to know whether older ones exist.
   const all = history(app.state, { limit: mem.limit + 1 });

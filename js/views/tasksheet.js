@@ -215,7 +215,7 @@ export function openTaskSheet(app, taskId) {
 
   /** The keyboard focus goes back to the card, once whatever lies over it has gone. */
   function backToCard() {
-    const el = document.getElementById(`td-card-${taskId}`) || document.getElementById(`td-fun-${taskId}`);
+    const el = ui.reachable(document.getElementById(`td-card-${taskId}`) || document.getElementById(`td-fun-${taskId}`));
     if (!el || ui.hasOpenLayer()) return;
     try {
       el.focus({ preventScroll: true });

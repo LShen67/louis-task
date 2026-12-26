@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY,
+  REWARD_SET, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -249,6 +249,9 @@ export function settleDays(state, days, now) {
   return finish(state, at, events, true);
 }
 
+/** Marks that are kept, but not shown to him. */
+const KEPT_QUIETLY = ['floor', 'medal', 'bestRun'];
+
 /** After any change: bring the levels up to date. Things that happened while he was away are kept for delivery. */
 function finish(state, at, events, away) {
   const all = (events || []).concat(refreshLevels(state, at));
@@ -256,6 +259,7 @@ function finish(state, at, events, away) {
     if (!Array.isArray(state.meta.awayEvents)) state.meta.awayEvents = [];
     for (const e of all) {
       if (e.type === 'earn' || e.type === 'bonus' || e.type === 'pending') continue; // these come from the ledger
+      if (KEPT_QUIETLY.includes(e.type)) continue;
       state.meta.awayEvents.push(e);
     }
     if (state.meta.awayEvents.length > 60) state.meta.awayEvents = state.meta.awayEvents.slice(-60);
@@ -2481,7 +2485,7 @@ export function sanitize(input, now) {
   }
   const floorReached = Math.min(FLOORS.length, intOr(mo.floorReached, 0, 0));
   if (floorReached !== mo.floorReached) {
-    if (mo.floorReached !== undefined) note('The Tower floor was not valid and was put right.');
+    if (mo.floorReached !== undefined) note('The way to the next egg was not valid and was put right.');
     mo.floorReached = floorReached;
   }
   mo.flagsReached = intOr(mo.flagsReached, 0, 0);
@@ -2519,8 +2523,10 @@ export function sanitize(input, now) {
     items,
     out: known(pet.out, 'toy').filter((id) => items.includes(id)),
     freePaint: pet.freePaint === true,
+    // Tricks used to be learned by bites alone: what it knew then, it still knows.
+    tricks: clampInt(pet.tricks, 0, TRICKS_BY_BITES.length, TRICKS_BY_BITES.filter((n) => (Number(pet.bites) || 0) >= n).length),
   };
-  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, items: pet.items, out: pet.out, freePaint: pet.freePaint })) {
+  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks })) {
     note('Something about the pet was not valid and was put right.');
   }
   s.pet = tidy;

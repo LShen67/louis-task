@@ -10,7 +10,7 @@ import {
   TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES,
   appDay, addEntry, fmtCoins, fail, done,
 } from './defaults.js';
-import { balanceOf, levelView } from './levels.js';
+import { balanceOf, levelView, refreshLevels } from './levels.js';
 
 const itemById = (id) => PET_ITEMS.find((x) => x.id === id) || null;
 
@@ -54,13 +54,15 @@ export function tummy(state, now) {
   return { n, of: TUMMY, level: LEVELS[n].id, words: LEVELS[n].words };
 }
 
-function tricksAt(bites) {
-  return TRICKS.filter((t) => bites >= t.at).map((t) => t.id);
+/** How many of the tricks it knows: one for each size, and never fewer than it had learned before. */
+function tricksKnown(state, stage) {
+  return Math.min(TRICKS.length, Math.max(stage + 1, Number(state.pet.tricks) || 0));
 }
 
 /**
  * Feeds the pet: the coins go and the tummy fills. Food that does not fit is refused, so nothing is wasted.
- * -> { ok, events: [], food, tummy, trick }   (trick: one it has just learned, or null)
+ * Food makes it grow, together with the stars he earns by himself.
+ * -> { ok, events, food, tummy, grew, trick }   (grew: it has just reached a new size; trick: the one that came with it, or null)
  */
 export function feed(state, { foodId, now } = {}) {
   const at = toDate(now);
@@ -76,12 +78,17 @@ export function feed(state, { foodId, now } = {}) {
   const entry = addEntry(state, {
     at: at.toISOString(), day: appDay(state, at), type: 'spend', amount: -food.price, by: 'child', name: food.name, foodId: food.id,
   });
-  const known = tricksAt(state.pet.bites);
+  const size = levelView(state, at).stage;
+  const known = tricksKnown(state, size);
   state.pet.food = before.n + food.bites;
   state.pet.at = at.toISOString();
   state.pet.bites += food.bites;
-  const learned = TRICKS.find((t) => state.pet.bites >= t.at && !known.includes(t.id)) || null;
-  return done([], { food, ledgerId: entry.id, tummy: tummy(state, at), trick: learned });
+  const events = refreshLevels(state, at);
+  const grown = levelView(state, at).stage;
+  return done(events, {
+    food, ledgerId: entry.id, tummy: tummy(state, at), grew: grown > size,
+    trick: tricksKnown(state, grown) > known ? TRICKS[tricksKnown(state, grown) - 1] : null,
+  });
 }
 
 function inUse(state, item) {
@@ -207,7 +214,8 @@ export function petView(state, now) {
   const first = { id: FIRST_ROOM, kind: 'room', name: 'Meadow', price: 0, free: false, owned: true, on: pet.room === FIRST_ROOM, canBuy: false, toGo: 0 };
   const of = (kind) => PET_ITEMS.filter((x) => x.kind === kind).map(show);
 
-  const tricks = TRICKS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, known: pet.bites >= t.at, toGo: Math.max(0, t.at - pet.bites) }));
+  const knows = tricksKnown(state, level.stage);
+  const tricks = TRICKS.map((t, i) => ({ id: t.id, name: t.name, icon: t.icon, known: i < knows }));
   const bought = lastBought(state, at);
   return {
     companion: level.companion, name: mine.name, stage: level.stage, nextGrow: level.nextGrow,
@@ -217,7 +225,7 @@ export function petView(state, now) {
       canBuy: full.n + f.bites <= TUMMY && balance >= f.price,
     })),
     bites: pet.bites,
-    tricks, nextTrick: tricks.find((t) => !t.known) || null,
+    tricks, nextTrick: level.nextGrow ? tricks[level.stage + 1] || null : null,       // the one that comes with the next size
     room: pet.room, out: [...pet.out],
     paints: [own, ...of('paint')], extras: of('extra'), rooms: [first, ...of('room')], toys: of('toy'),
     freePaint: pet.freePaint,

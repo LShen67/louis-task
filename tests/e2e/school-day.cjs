@@ -34,6 +34,7 @@ async function walletShown(page) {
 }
 
 async function openCard(page, taskId) {
+  await L.showCard(page, taskId);
   await page.click('#td-card-' + taskId);
   await page.waitForSelector('.sheet[data-sheet-task="' + taskId + '"]');
 }
@@ -48,7 +49,7 @@ async function runTimerFor(page, taskId, ms) {
 async function fullDay(page, tag) {
   // ---- Morning ----
   let view = await L.words(page);
-  check(tag + 'Today opens on the morning tab with one card and a greeting', /Morning, Sam\. Ready for 1 thing\?/.test(view) && (await page.getAttribute('.td-list', 'data-tab')) === 'morning');
+  check(tag + 'Today opens on the morning with one card and a greeting', /Morning, Sam\. Ready for 1 thing\?/.test(view) && (await page.getAttribute('.td-list', 'data-tab')) === 'morning');
   check(tag + 'three empty star slots, the week strip and the goal bar are there', (await page.locator('.td-slot').count()) === 3 && (await page.locator('.td-day').count()) === 7 && (await page.locator('#td-goal').count()) === 1);
   await L.checkLayout(page, tag + 'Today in the morning');
   await L.shot(page, tag + 'today-morning', true);
@@ -74,7 +75,7 @@ async function fullDay(page, tag) {
   // ---- After school ----
   await L.jumpTo(page, L.at(MON, '16:00'));
   await page.waitForFunction(() => document.querySelector('.td-list') && document.querySelector('.td-list').dataset.tab === 'afternoon');
-  check(tag + 'at 4 pm the After school tab is open', /After school/.test(await L.text(page, '.td-tabs [aria-pressed="true"]')));
+  check(tag + 'at 4 pm it is After school: what is finished and what comes later are folded away', /After school/.test(await L.text(page, '.td-list .td-sub')) && /Finished today\s*1/.test(await L.text(page, '#td-finished-head')) && /Later today/.test(await L.text(page, '#td-later-head')) && !(await page.locator('#td-card-brush-am').isVisible()));
   check(tag + '"Oops, undo" has gone after its 10 minutes', (await page.locator('#td-undo-brush-am').count()) === 0);
   await L.checkLayout(page, tag + 'Today after school');
   await L.shot(page, tag + 'today-afternoon', true);
@@ -154,14 +155,14 @@ async function fullDay(page, tag) {
   check(tag + 'a mini session pays 10, with a warm line for the honest answer', m.total === 10 && m.kind === 'small' && m.honest.length > 5, m.text);
   check(tag + 'the violin card says "Mini session" and cannot be done again today', /Mini session/.test(await L.text(page, '#td-card-violin')) && (await L.read(page, "return rules.dayView(state, null, now).cards.find((c) => c.taskId === 'violin').canTick;")) === false);
 
-  // The Fun shelf: one button, no star. This first fun tick takes the coins earned past 50: the first Tower floor.
+  // The Fun shelf: one button, no star. This first fun tick takes the coins earned past 50: the first egg.
   await page.click('#td-fun-chess');
   await page.waitForSelector('#td-done-fun');
   check(tag + 'a fun tile has one Done button and no "Not today"', (await page.locator('#td-done-solo').count()) === 0 && (await page.locator('.sheet #td-not-today').count()) === 0);
   const starsBefore = await page.getAttribute('.td-stars', 'data-filled');
   await page.click('#td-done-fun');
   m = await moment(page);
-  check(tag + 'passing 50 coins earned: "New Tower floor!" and an egg', m.title === 'New Tower floor!' && m.rows.includes('egg'), m.title + ' ' + m.rows);
+  check(tag + 'passing 50 coins earned: a new egg', m.title === 'A new egg!' && /waiting in My Pet/.test(m.text), m.title + ' ' + m.rows);
   check(tag + 'a fun tick fills no star slot', (await page.getAttribute('.td-stars', 'data-filled')) === starsBefore);
   await page.click('#td-fun-play');
   await page.waitForSelector('#td-done-fun');
@@ -244,10 +245,11 @@ L.run(async (browser) => {
     const cols = await ctx.page.evaluate(async () => {
       window.ltApp.go('#/today');
       await new Promise((r) => setTimeout(r, 300));
-      const btn = document.querySelector('#td-show-cards');
+      const btn = document.querySelector('#td-finished-head');
       if (btn) btn.click();
       await new Promise((r) => setTimeout(r, 300));
-      const cards = Array.from(document.querySelectorAll('.td-cards .td-cardwrap')).slice(0, 2).map((el) => el.getBoundingClientRect());
+      const grid = Array.from(document.querySelectorAll('.td-cards')).find((g) => g.offsetParent && g.children.length > 1);
+      const cards = Array.from(grid ? grid.children : []).slice(0, 2).map((el) => el.getBoundingClientRect());
       return cards.length === 2 ? Math.abs(cards[0].top - cards[1].top) < 4 && cards[1].left > cards[0].right - 4 : false;
     });
     check('tablet: task cards sit in two columns', cols);

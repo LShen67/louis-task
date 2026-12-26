@@ -1,13 +1,13 @@
 // Louis Task: grown-ups' Week.
-// The same grid as his My Week, for any week; coins earned and spent; per task the share done over 4 and 10 weeks
-// and the share done by himself; "not today" reasons; and "Fix a day": add a missed tick (last 7 days, shown to him
-// as "Added by a grown-up", full coins), the rest day switch (last 14 days), "Undo this entry" with a reason, and
-// star changed to tick or back. Also the printable A4 week chart.
+// One line on what is worth a look, and the grid for any week. Tap a task for its numbers: the share done over 4 and 10
+// weeks and the share done by himself. Folded away: "not today" reasons, what the marks mean, the printable A4 chart,
+// and "Fix a day": add a missed tick (last 7 days, shown to him as "Added by a grown-up", full coins), the rest day
+// switch (last 14 days), "Undo this entry" with a reason, and star changed to tick or back.
 
 import * as ui from '../ui.js';
 import { CORRECTION_REASONS, SKIP_REASONS, LIMITS, PARENT_DAYS, REST_DAYS_BACK } from '../defaults.js';
 import { today, dayView, completeTask, canTickAgain, correctableList, correctEntry, setHow, setRestDay } from '../rules.js';
-import { weekView } from '../insight.js';
+import { weekView, weekLine } from '../insight.js';
 import { addDays, diffDays } from '../time.js';
 import { formError, reasonPicker, item } from './pinpad.js';
 
@@ -81,10 +81,8 @@ function tiles(view) {
   const l = view.hasLast ? view.last : null;
   return h('div.pa-tiles', null,
     tile('coins earned', ui.fmt(s.earned), l ? ui.fmt(l.earned) : null, 'wk-earned'),
-    tile('coins spent', ui.fmt(s.spent), l ? ui.fmt(l.spent) : null, 'wk-spent'),
     tile(s.sunnyDays === 1 ? 'sunny day' : 'sunny days', String(s.sunnyDays), l ? String(l.sunnyDays) : null, 'wk-sunny'),
-    tile(s.soloStars === 1 ? 'star by himself' : 'stars by himself', String(s.soloStars), l ? String(l.soloStars) : null, 'wk-stars'),
-    tile(s.recorded === 1 ? 'day recorded' : 'days recorded', s.recorded + ' of 7', null, 'wk-recorded'));
+    tile(s.soloStars === 1 ? 'star by himself' : 'stars by himself', String(s.soloStars), l ? String(l.soloStars) : null, 'wk-stars'));
 }
 
 function grid(view) {
@@ -98,7 +96,9 @@ function grid(view) {
   const body = view.rows.map((r) => h('tr', { dataset: { task: r.taskId } },
     h('th.pa-grid__task', { scope: 'row' },
       h('span.emoji.pa-grid__icon', { 'aria-hidden': 'true' }, r.icon),
-      h('span.pa-grid__name', null, r.name)),
+      r.stats
+        ? h('button.pa-grid__name.pa-grid__ask', { type: 'button', id: 'wk-task-' + r.taskId, 'aria-label': r.name + '. See its numbers', onclick: () => openNumbers(r) }, r.name)
+        : h('span.pa-grid__name', null, r.name)),
     r.cells.map((c, i) => {
       const words = STATUS_WORDS[c.status] || '';
       const count = c.status === 'dot' && c.count > 1 ? c.count : 0;
@@ -137,32 +137,23 @@ function pct(n) {
   return n === null || n === undefined ? 'no days yet' : n + '%';
 }
 
-function numbers(view) {
-  const rows = view.rows.filter((r) => r.stats);
-  if (!rows.length) return null;
+/** The numbers for one task, when a grown-up asks for them by tapping its name. */
+function openNumbers(row) {
+  const s = row.stats;
   const labels = Object.fromEntries(SKIP_REASONS.map((r) => [r.id, r.label]));
-  return ui.section('How each task is going',
-    h('div.list', { id: 'wk-numbers' }, rows.map((r) => {
-      const s = r.stats;
-      const skips = Object.keys(s.skips || {}).filter((k) => s.skips[k] > 0).map((k) => (labels[k] || k) + ' ' + s.skips[k]);
-      const counted = s.of10 > 0;
-      const facts = [];
-      if (counted) {
-        facts.push(
-          h('span.pa-stat', null, h('strong', null, pct(s.pct4)), ' done, 4 weeks'),
-          h('span.pa-stat', null, h('strong', null, pct(s.pct10)), ' done, 10 weeks'));
-        if (r.kind === 'must' && s.soloShare !== null) facts.push(h('span.pa-stat', null, h('strong', null, s.soloShare + '%'), ' by himself'));
-      }
-      const lead = counted ? s.last7.text : 'No days to count yet. Today counts once it is ticked.';
-      return h('div.pa-item', { dataset: { stats: r.taskId } },
-        h('div.pa-item__head', null,
-          h('span.pa-item__icon', { 'aria-hidden': 'true' }, r.icon),
-          h('div.pa-item__main', null,
-            h('div.pa-item__title', null, r.name),
-            h('div.pa-item__sub', null, lead + (skips.length ? ' · Not today in 4 weeks: ' + skips.join(', ') : '')))),
-        facts.length ? h('div.pa-stats', null, facts) : null);
-    })),
-    h('p.muted.small', null, 'Days he was not scheduled, rest days and "Nothing set today" are left out. He is only ever compared with his own past weeks.'));
+  const skips = Object.keys(s.skips || {}).filter((k) => s.skips[k] > 0).map((k) => (labels[k] || k) + ' ' + s.skips[k]);
+  const counted = s.of10 > 0;
+  const fact = (n, words) => h('span.pa-stat', null, h('strong', null, n), words);
+  ui.sheet({
+    title: row.name, parent: true,
+    body: h('div.stack', { id: 'wk-numbers', dataset: { stats: row.taskId } },
+      h('p', null, counted ? s.last7.text + '.' : 'No days to count yet. Today counts once it is ticked.'),
+      counted ? h('div.pa-stats', null, fact(pct(s.pct4), ' done, 4 weeks'), fact(pct(s.pct10), ' done, 10 weeks'),
+        row.kind === 'must' && s.soloShare !== null ? fact(s.soloShare + '%', ' by himself') : null) : null,
+      skips.length ? h('p', null, 'Not today in 4 weeks: ' + skips.join(', ') + '.') : null,
+      h('p.muted.small', null, 'Days he was not scheduled, rest days and "Nothing set today" are left out. He is only ever compared with his own past weeks.')),
+    actions: [{ label: 'OK' }],
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -182,7 +173,7 @@ function openUndoEntry(app, entry) {
     body: [
       h('div.pa-wishline', null, h('span.emoji', { 'aria-hidden': 'true' }, entry.icon), h('span.bold', null, entry.name),
         ui.coins(entry.amount, { size: 'sm' })),
-      h('p', null, 'This takes back the coins for this one task, never more than his wallet holds. Bonuses, suns and his Tower are not touched. '
+      h('p', null, 'This takes back the coins for this one task, never more than his wallet holds. Bonuses, suns, eggs and his pet are not touched. '
         + (again ? 'The card goes back to to-do.' : 'He cannot tick that day again himself, but you can add the tick again here for 7 days.')),
       h('p.muted.small', null, 'He sees it in his coin history with your reason. A mistaken tap is not a fine.'),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Why? (needed)'), reason.el),
@@ -258,7 +249,7 @@ function fixDay(app, mem, t) {
   const back = diffDays(t, sel);
   const dv = dayView(state, sel, now);
 
-  const card = ui.card({ title: 'Fix a day', id: 'wk-fix' },
+  const card = h('div.stack', null,
     h('p.muted', null, 'Add a tick he missed, mark a rest day, or undo a mistaken entry. Nothing here is a fine.'),
     ui.field('Which day', ui.select({
       id: 'wk-fix-day', value: sel,
@@ -330,7 +321,7 @@ function fixDay(app, mem, t) {
 }
 
 export function render(app, root) {
-  const mem = app.mem.pweek || (app.mem.pweek = { monday: null, fixDay: null });
+  const mem = app.mem.pweek || (app.mem.pweek = { monday: null, fixDay: null, open: {} });
   const state = app.state;
   const now = app.now();
   const t = today(state, now);
@@ -338,21 +329,22 @@ export function render(app, root) {
   const body = ui.page(app, root, { kind: 'parent', title: 'Week', tab: 'week', wide: true });
 
   const skips = skipsOfWeek(view);
-  const left = h('div.stack.stack--loose', null,
+  const line = weekLine(state, now);
+  const fold = (id, title, count, ...children) => ui.fold({ id, title, count, open: mem.open[id], onToggle: (on) => { mem.open[id] = on; } }, children);
+  body.append(...[
+    view.isThisWeek ? ui.note(line.text, { icon: line.ok ? '👍' : '🔎', id: 'wk-line' }) : null,
     h('div.card.stack', { id: 'wk-week' },
       pager(app, mem, view),
       tiles(view),
       grid(view),
-      legend(),
-      skips.length
-        ? h('div.stack.stack--tight', { id: 'wk-skips' },
-          h('p.bold.small', null, '"Not today" this week'),
-          h('ul.pa-bullets.small', null, skips.map((line) => h('li', null, line))))
-        : null,
-      h('div.pa-toolbar', null,
-        ui.button('Print week chart', { kind: 'ghost', small: true, icon: ui.icon('print'), id: 'wk-print', onClick: () => printWeekChart(app, view.monday) }),
-        h('span.muted.small', null, 'One A4 page with empty boxes, for the fridge.'))),
-    numbers(view));
-  const right = h('div.stack.stack--loose', null, fixDay(app, mem, t));
-  body.append(h('div.split.pa-week', null, left, right));
+      h('p.muted.small', null, 'Tap a task for its numbers.')),
+    h('div.card', { id: 'wk-more' },
+      fold('wk-fix', 'Fix a day', 0, fixDay(app, mem, t)),
+      skips.length ? fold('wk-skips', '"Not today" this week', skips.length, h('ul.pa-bullets.small', null, skips.map((x) => h('li', null, x)))) : null,
+      fold('wk-legend', 'What the marks mean', 0, legend()),
+      fold('wk-chart', 'Print a chart for the fridge', 0,
+        h('div.pa-toolbar', null,
+          ui.button('Print week chart', { kind: 'ghost', small: true, icon: ui.icon('print'), id: 'wk-print', onClick: () => printWeekChart(app, view.monday) }),
+          h('span.muted.small', null, 'One A4 page with empty boxes.')))),
+  ].filter(Boolean));
 }

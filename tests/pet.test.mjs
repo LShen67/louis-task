@@ -7,7 +7,7 @@ import * as shop from '../js/shop.js';
 import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import * as petRules from '../js/pet.js';
-import { FOODS, PET_ITEMS, TRICKS, TUMMY } from '../js/defaults.js';
+import { FOODS, PET_ITEMS, TRICKS, TUMMY, SOLO_STEPS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
 import { MON, TUE, WED, at, plus, ok, bad, setup, checkInvariants } from './kit.test.mjs';
 
@@ -89,22 +89,36 @@ test('pet: with "gets hungry" switched off it never does', () => {
   assert.equal(t.level, 'fine');
 });
 
-test('pet: being fed teaches it tricks, one at a time, and each is told once', () => {
+test('pet: food makes it grow, and every new size brings a trick, told once', () => {
   const state = rich(3000);
+  assert.deepEqual(petRules.petView(state, at(MON, '07:00')).tricks.map((t) => t.known), [true, false, false, false, false, false], 'it can wave from the start');
   const learned = [];
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < 110; i += 1) {
     const now = at(addDays(MON, i), '18:00');
     ok(rules.tick(state, now));
     for (;;) {
       const r = petRules.feed(state, { foodId: 'apple', now });
       if (!r.ok) break;
+      assert.equal(r.grew, r.events.some((e) => e.type === 'grow'));
       if (r.trick) learned.push([r.trick.id, state.pet.bites]);
     }
   }
-  assert.deepEqual(learned, TRICKS.map((t) => [t.id, t.at]));
-  const v = petRules.petView(state, at(addDays(MON, 70), '12:00'));
+  assert.deepEqual(learned, TRICKS.slice(1).map((t, i) => [t.id, SOLO_STEPS[i]]));
+  const v = petRules.petView(state, at(addDays(MON, 110), '12:00'));
   assert.ok(v.tricks.every((t) => t.known));
   assert.equal(v.nextTrick, null);
+});
+
+test('pet: tricks it learned by the earlier rule are kept', () => {
+  const doc = JSON.parse(JSON.stringify(setup()));
+  doc.pet.bites = 21;
+  delete doc.pet.tricks;
+  doc.monsters.stage = 1;
+  const { state, notes } = rules.sanitize(doc, at(MON, '08:00'));
+  assert.deepEqual(notes, []);
+  assert.equal(state.pet.tricks, 3);
+  assert.deepEqual(petRules.petView(state, at(MON, '08:00')).tricks.filter((t) => t.known).map((t) => t.id), ['wave', 'jump', 'spin']);
+  checkInvariants(state, at(MON, '08:00'));
 });
 
 test('pet: the first colour is free, then things cost coins and are his for good', () => {

@@ -51,7 +51,7 @@ L.run(async (browser) => {
     check('nothing on it moves', still);
     await L.checkLayout(page, 'Goodnight');
     await L.shot(page, 'goodnight');
-    for (const hash of ['#/today', '#/tower', '#/shop', '#/week', '#/coins', '#/timer', '#/welcome']) {
+    for (const hash of ['#/today', '#/pet', '#/shop', '#/coins', '#/timer', '#/welcome']) {
       await page.evaluate((h) => window.ltApp.go(h), hash);
       await page.waitForTimeout(80);
       check('during Goodnight ' + hash + ' shows only the Goodnight screen', (await L.route(page)) === 'goodnight');
@@ -183,8 +183,8 @@ L.run(async (browser) => {
       kit.doTask(state, 'piano', '${FRI}', '15:30', 'reminded');
     ` });
     let snap = await snapshot(page);
-    check('four sunny days: 4 suns, Tower floor 3 and three eggs waiting', snap.sunny === 4 && snap.floor === 3 && snap.eggs === 3 && snap.run === 4, JSON.stringify(snap));
-    check('the first floor came on day one (50 coins earned)', (await L.read(page, "return state.ledger.filter((e) => e.day === '2027-01-04' && (e.type === 'earn' || e.type === 'bonus')).reduce((n, e) => n + e.amount, 0);")) >= 50);
+    check('four sunny days: 4 suns, and three eggs waiting', snap.sunny === 4 && snap.floor === 3 && snap.eggs === 3 && snap.run === 4, JSON.stringify(snap));
+    check('the first egg came on day one (50 coins earned)', (await L.read(page, "return state.ledger.filter((e) => e.day === '2027-01-04' && (e.type === 'earn' || e.type === 'bonus')).reduce((n, e) => n + e.amount, 0);")) >= 50);
 
     // The third star on Friday is the 5th sunny day: the Sun chest pays 30, once.
     await page.click('#td-card-maths');
@@ -219,7 +219,7 @@ L.run(async (browser) => {
     const gifts = Math.ceil(toGo / 30);
     const floorEvents = await L.engine(page, `let ev = []; for (let i = 0; i < ${gifts}; i += 1) ev = ev.concat(rules.grownupBonus(state, { amount: 30, reason: 'kept-going', now }).events); rules.markDelivered(state); return ev.filter((e) => e.type === 'floor' || e.type === 'egg');`);
     snap = await snapshot(page);
-    check('crossing 900 coins earned: floor 4 and one more egg', snap.floor === 4 && snap.eggs === 4 && floorEvents.some((e) => e.type === 'floor' && e.floor === 4) && floorEvents.some((e) => e.type === 'egg'), JSON.stringify(floorEvents));
+    check('crossing 900 coins earned: one more egg', snap.floor === 4 && snap.eggs === 4 && floorEvents.some((e) => e.type === 'floor' && e.floor === 4) && floorEvents.some((e) => e.type === 'egg'), JSON.stringify(floorEvents));
 
     // ---- A missed day: Saturday is not opened at all. ----
     await page.evaluate(() => window.ltApp.go('#/shop'));
@@ -242,13 +242,15 @@ L.run(async (browser) => {
     check('the week strip shows the missed day as a plain circle', (await page.getAttribute('.td-day[data-day="2027-01-09"]', 'data-sunny')) === 'false' && /5 sunny days this week/.test(words));
     s = await L.state(page);
     check('no entry of any kind was written for the missed day', !s.ledger.some((e) => e.day === '2027-01-09') && s.ledger.every((e) => e.amount >= 0 || e.type === 'undo' || e.type === 'spend'));
-    await page.click('.bottombar__btn[data-tab="week"]');
-    await page.waitForFunction(() => window.ltApp.route.name === 'week');
+    await L.unlock(page, '#/parent/week');
     words = await L.words(page);
-    const sat = await page.$$eval('.wk-cell[data-status]', (els) => els.filter((e, i) => i % 7 === 5).map((e) => e.dataset.status));
-    check('My Week shows the missed day as blanks: no crosses, no red, no zero', sat.every((x) => x === 'blank' || x === 'off') && !NEGATIVE.test(words) && !/[✗✘❌×]/.test(words), sat.join(' '));
-    await L.checkLayout(page, 'My Week after a missed day');
+    const sat = await page.$$eval('#wk-grid [data-status]', (els) => els.filter((e, i) => i % 7 === 5).map((e) => e.dataset.status));
+    check('the week grid shows the missed day as blanks: no crosses, no red, no zero', sat.every((x) => x === 'blank' || x === 'off') && !NEGATIVE.test(words) && !/[✗✘❌×]/.test(words), sat.join(' '));
+    await L.checkLayout(page, 'Week after a missed day');
     await L.shot(page, 'week-missed-day', true);
+
+    await page.click('.key-btn[data-key="done"]');
+    await page.waitForFunction(() => window.ltApp.route.name === 'today');
 
     // ---- A long gap: three weeks away. ----
     const gapBefore = await snapshot(page);
@@ -261,10 +263,10 @@ L.run(async (browser) => {
     check('a long gap removes nothing: coins, floor, eggs, suns, best run and monsters all stay', after.ledger === gapBefore.ledger && after.balance === gapBefore.balance && after.floor === gapBefore.floor && after.eggs === gapBefore.eggs
       && after.sunny === gapBefore.sunny && after.best === gapBefore.best && after.stage === gapBefore.stage && after.monsters === gapBefore.monsters);
     check('the run that ended is simply not shown: no zero anywhere', after.showRun === false);
-    await page.click('.bottombar__btn[data-tab="tower"]');
-    await page.waitForFunction(() => window.ltApp.route.name === 'tower');
+    await page.click('.bottombar__btn[data-tab="pet"]');
+    await page.waitForFunction(() => window.ltApp.route.name === 'pet');
     words = await L.words(page);
-    check('the Tower still shows what he built', /Floor 4/.test(words) && /Sunny days: 5/.test(words) && !NEGATIVE.test(words));
+    check('his pet and his eggs are still there', /Rooky/.test(words) && /4 eggs are ready/.test(words) && !NEGATIVE.test(words), words.slice(0, 300));
     await page.click('.bottombar__btn[data-tab="today"]');
     await page.waitForFunction(() => window.ltApp.route.name === 'today');
 
