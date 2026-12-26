@@ -5,7 +5,7 @@
 // taken back. Pure: no clock, no storage, no page.
 
 import { dayKey, toDate } from './time.js';
-import { REWARD_SET, SCHEMA, MAX_PER_SHELF, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
+import { REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf } from './levels.js';
 import { sanitize, settleDays } from './rules.js';
 
@@ -402,7 +402,7 @@ function mergeShared(b, m, t) {
   for (const shelf of ['today', 'week', 'big']) {
     const on = s.shop.rewards.filter((r) => r.active && r.shelf === shelf);
     for (const r of [...on].reverse()) {
-      if (on.filter((x) => x.active).length <= MAX_PER_SHELF) break;
+      if (on.filter((x) => x.active).length <= shelfRoom(shelf)) break;
       const theirs = there.get(r.id);
       if (!theirs || !theirs.active || theirs.shelf !== shelf) r.active = false;
     }

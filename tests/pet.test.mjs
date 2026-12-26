@@ -229,7 +229,7 @@ test('older data: the pet, the knife-and-fork card and the present rewards are b
   const by = Object.fromEntries(state.shop.rewards.map((r) => [r.id, r]));
   assert.deepEqual(state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id.replace(/^R\d+$/, 'theirs'), r.shelf, r.price]), [
     ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-outing', 'big', 1500], ['theirs', 'week', 100],
-    ['r-walk', 'week', 200], ['r-swim', 'big', 800],
+    ['r-walk', 'week', 200], ['r-swim', 'big', 800], ['r-food', 'big', 600], ['r-parkrun', 'big', 1250], ['r-museum', 'big', 1800], ['r-day', 'big', 5000], ['r-seaside', 'big', 7500],
   ]);
   assert.equal(by['r-run'].active, false, 'the shelf already holds four, one of them theirs: this one waits, switched off');
   for (const id of ['r-friend', 'r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
@@ -272,7 +272,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 3);
+  assert.equal(read.state.shop.set, 4);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -285,10 +285,12 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   }
 });
 
-test('older data: from the list before this one, only the friend goes and the walk, the run and the swim come', () => {
+const DREAMS = ['r-food', 'r-parkrun', 'r-museum', 'r-day', 'r-seaside'];
+
+test('older data: from the second list, only the friend goes and the newer ones come', () => {
   const second = (change) => {
     const state = setup({ fresh: true });
-    state.shop.rewards = state.shop.rewards.filter((r) => !['r-walk', 'r-run', 'r-swim'].includes(r.id));
+    state.shop.rewards = state.shop.rewards.filter((r) => !['r-walk', 'r-run', 'r-swim', ...DREAMS].includes(r.id));
     ok(shop.setRewardActive(state, { rewardId: 'r-friend', active: true }));
     if (change) change(state);
     const doc = JSON.parse(JSON.stringify(state));
@@ -298,7 +300,8 @@ test('older data: from the list before this one, only the friend goes and the wa
   const plain = second();
   assert.deepEqual(plain.notes, []);
   const on = plain.state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id, r.price]);
-  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1650], ['r-walk', 220], ['r-run', 220], ['r-swim', 880]]);
+  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1650], ['r-walk', 220], ['r-run', 220], ['r-swim', 880],
+    ['r-food', 660], ['r-parkrun', 1380], ['r-museum', 1980], ['r-day', 5500], ['r-seaside', 8250]]);
   checkInvariants(plain.state, at(MON, '08:00'));
   // What he is saving for stays, at its price. What a grown-up switched off or repriced stays as it is.
   const saving = second((s) => ok(shop.setGoal(s, { rewardId: 'r-friend' })));
@@ -313,4 +316,22 @@ test('older data: from the list before this one, only the friend goes and the wa
   // Once only: a grown-up can switch the friend back on.
   ok(shop.setRewardActive(plain.state, { rewardId: 'r-friend', active: true }));
   assert.equal(rules.sanitize(JSON.parse(JSON.stringify(plain.state)), at(TUE, '08:00')).state.shop.rewards.find((r) => r.id === 'r-friend').active, true);
+});
+
+test('older data: from the third list, the food, the parkrun, the museum, the day and the seaside come, and nothing else changes', () => {
+  const state = setup({ fresh: true });
+  state.shop.rewards = state.shop.rewards.filter((r) => !DREAMS.includes(r.id));
+  ok(shop.setRewardActive(state, { rewardId: 'r-friend', active: true }));          // a grown-up wanted this one back
+  ok(shop.setRewardActive(state, { rewardId: 'r-walk', active: false }));
+  ok(shop.setGoal(state, { rewardId: 'r-outing' }));
+  const before = JSON.parse(JSON.stringify(state));
+  before.shop.set = 3;
+  const { state: now, notes } = rules.sanitize(JSON.parse(JSON.stringify(before)), at(MON, '08:00'));
+  assert.deepEqual(notes, []);
+  assert.deepEqual(now.shop.rewards.slice(0, before.shop.rewards.length), before.shop.rewards, 'the others stay exactly as they were');
+  assert.deepEqual(now.shop.rewards.slice(before.shop.rewards.length).map((r) => [r.id, r.price, r.active]), [
+    ['r-food', 660, true], ['r-parkrun', 1380, true], ['r-museum', 1980, true], ['r-day', 5500, true], ['r-seaside', 8250, true],
+  ]);
+  assert.equal(now.shop.goalRewardId, 'r-outing');
+  assert.deepEqual(shop.economyWarnings(now, at(MON, '09:00')), [], 'a far-off dream is not called too dear');
 });

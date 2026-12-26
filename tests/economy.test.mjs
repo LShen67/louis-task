@@ -215,17 +215,17 @@ test('economy: the two warnings of the small economy check', () => {
   assert.deepEqual(shop.economyWarnings(state, now).map((x) => x.id), ['no-small-reward']);
   ok(shop.setRewardActive(state, { rewardId: 'r-music', active: true }));
 
-  // 2. A Big goal that would take more than 8 weeks when saving a third.
-  //    At 100 a day a third is 33.3 a day, so 8 weeks is 1,866 coins.
-  ok(shop.saveReward(state, { reward: { id: 'r-set', price: 1865 } }));
+  // 2. A Big goal that would take more than 40 weeks when saving a third.
+  //    At 100 a day a third is 33.3 a day, so 40 weeks is 9,333 coins.
+  ok(shop.saveReward(state, { reward: { id: 'r-set', price: 9330 } }));
   assert.deepEqual(shop.economyWarnings(state, now), []);
-  ok(shop.saveReward(state, { reward: { id: 'r-set', price: 1870 } }));
+  ok(shop.saveReward(state, { reward: { id: 'r-set', price: 9335 } }));
   w = shop.economyWarnings(state, now);
   assert.deepEqual(w.map((x) => [x.id, x.rewardId]), [['slow-goal', 'r-set']]);
   assert.match(w[0].text, /New chess set or building set/);
-  assert.match(w[0].text, /8 weeks/);
+  assert.match(w[0].text, /40 weeks/);
   // Only Big goals are checked for this, and only rewards that are on the shelf.
-  ok(shop.saveReward(state, { reward: { id: 'r-friend', price: 5000 } }));
+  ok(shop.saveReward(state, { reward: { id: 'r-friend', price: 20000 } }));
   assert.equal(shop.economyWarnings(state, now).length, 1);
   ok(shop.setRewardActive(state, { rewardId: 'r-set', active: false }));
   assert.deepEqual(shop.economyWarnings(state, now), []);

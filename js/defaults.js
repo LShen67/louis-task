@@ -41,6 +41,8 @@ export const PARENT_DAYS = 7;
 export const REST_DAYS_BACK = 14;
 export const MAX_OPEN_WISHES = 5;
 export const MAX_PER_SHELF = 4;
+/** The most rewards that can be on a shelf at once. The Big goal shelf holds more: near ones and far-off dreams. */
+export const shelfRoom = (shelf) => (shelf === 'big' ? 8 : MAX_PER_SHELF);
 
 /** Longest text kept for things people type (the screens escape it; the engine only trims and limits it). */
 export const LIMITS = {
@@ -432,7 +434,7 @@ export function blankTask() {
 // ---------------------------------------------------------------------------------------------------------------
 
 // Small coins go to his pet, which needs no grown-up. Real treats are few and mostly later: short screen time, then
-// time together, most of it on the move. Nothing here is a thing to buy.
+// time together, most of it on the move, a meal he picks and a day out. Nothing here is a toy or a thing to keep.
 //  [id, name, icon, shelf, price, the most he can get in a day, off: true for one that starts switched off]
 const REWARD_BASE = [
   ['r-screen', '10 minutes of screen time', '📺', 'today', 50, 2],
@@ -440,12 +442,17 @@ const REWARD_BASE = [
   ['r-run', 'Go for a run together', '🏃', 'week', 200],
   ['r-film', 'Choose the family film', '🎬', 'week', 400],
   ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 400],
+  ['r-food', 'Food you choose (KFC, hot chocolate or your own idea)', '🍗', 'big', 600],        // about a week of saving
   ['r-swim', 'Go swimming together', '🏊', 'big', 800],
+  ['r-parkrun', 'Junior parkrun together', '👟', 'big', 1250],                                    // about two weeks
   ['r-outing', 'Family outing you choose', '🎟️', 'big', 1500],
+  ['r-museum', 'Museum you choose (Natural History, Science, Transport)', '🦖', 'big', 1800],    // about three weeks
+  ['r-day', 'A whole day for just us two, planned by you', '🗺️', 'big', 5000],                   // about two months
+  ['r-seaside', 'A trip to the seaside', '🏖️', 'big', 7500],                                     // about three months
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 3;
+export const REWARD_SET = 4;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -458,6 +465,7 @@ const FIRST_LIST = {
  */
 export function newerShop(shop, setupDone) {
   const fresh = defaultRewards(100);
+  const from = Number(shop.set) || 1;
   const put = (id, front) => {
     // Joins its shelf at a price in step with the rest of the shop, or waits switched off when the shelf is full.
     if (shop.rewards.some((r) => r.id === id)) return;
@@ -465,12 +473,16 @@ export function newerShop(shop, setupDone) {
     const film = shop.rewards.find((r) => r.id === 'r-film');
     const scale = film ? film.price / fresh.find((x) => x.id === 'r-film').price : 1;
     if (scale >= 0.5 && scale <= 2) made.price = Math.max(MIN_COINS, Math.round((made.price * scale) / 10) * 10);
-    made.active = shop.rewards.filter((r) => r.active && r.shelf === made.shelf).length < MAX_PER_SHELF;
+    made.active = shop.rewards.filter((r) => r.active && r.shelf === made.shelf).length < shelfRoom(made.shelf);
     if (front) shop.rewards.unshift(made);
     else shop.rewards.push(made);
   };
-  if (!setupDone) shop.rewards = fresh;
-  else if (shop.set !== 2) {
+  if (!setupDone) {
+    shop.rewards = fresh;
+    shop.set = REWARD_SET;
+    return;
+  }
+  if (from < 2) {
     for (const r of shop.rewards) {
       const was = FIRST_LIST[r.id];
       if (was === undefined || r.custom) continue;
@@ -488,12 +500,13 @@ export function newerShop(shop, setupDone) {
     }
     put('r-screen', true);
   }
-  if (setupDone) {
+  if (from < 3) {
     // Being active together takes the place of a friend coming over, unless he is already saving for that.
     const friend = shop.rewards.find((r) => r.id === 'r-friend');
     if (friend && !friend.custom && shop.goalRewardId !== friend.id) friend.active = false;
     for (const id of ['r-walk', 'r-run', 'r-swim']) put(id, false);
   }
+  if (from < 4) for (const id of ['r-food', 'r-parkrun', 'r-museum', 'r-day', 'r-seaside']) put(id, false);
   shop.set = REWARD_SET;
 }
 

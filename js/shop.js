@@ -3,13 +3,14 @@
 
 import { toDate, addDays, shopIsOpen, parts, fmtHm, diffDays, dayKey, minutesOf } from './time.js';
 import {
-  MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, MAX_PER_SHELF, UNDO_MINUTES,
+  MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, shelfRoom, UNDO_MINUTES,
   appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn,
 } from './defaults.js';
 import { balanceOf } from './levels.js';
 
 const REAL_SHELVES = ['today', 'week', 'big'];
 const MAX_PRICE = 100000;
+const SLOW_WEEKS = 40;            // a far-off dream may take months, but not for ever
 
 /** A shop price: whole coins, at least 10, a multiple of 5. */
 export function fixPrice(value) {
@@ -33,6 +34,10 @@ function isReal(reward) {
 function fixPerDay(value) {
   const n = Math.round(Number(value));
   return n >= 1 ? Math.min(9, n) : null;
+}
+
+function shelfFull(shelf) {
+  return fail('shelf-full', `That shelf already has ${shelfRoom(shelf)} rewards. Switch one off first.`);
 }
 
 function activeOnShelf(state, shelf, exceptId) {
@@ -143,7 +148,7 @@ export function economyWarnings(state, now) {
   for (const r of real) {
     if (r.shelf !== 'big') continue;
     const weeks = (r.price * 3) / t / 7;
-    if (weeks > 8) {
+    if (weeks > SLOW_WEEKS) {
       out.push({
         id: 'slow-goal', rewardId: r.id,
         text: `"${r.name}" would take about ${Math.round(weeks)} weeks if he saves a third. Think about a lower price.`,
@@ -232,7 +237,7 @@ export function shopView(state, now, opts) {
 
   const shelves = SHELVES.map((s) => ({
     id: s.id, label: s.label,
-    items: state.shop.rewards.filter((r) => r.active && r.shelf === s.id).map(item),
+    items: state.shop.rewards.filter((r) => r.active && r.shelf === s.id).sort((a, b) => a.price - b.price).map(item),      // cheapest first
   }));
 
   const owned = new Set(state.monsters.hats || []);
@@ -423,7 +428,7 @@ export function priceWish(state, { wishId, shelf, price } = {}) {
   if (!wish) return fail('no-wish', 'That wish cannot be found.');
   if (wish.state !== 'open') return fail('wish-closed', 'That wish has already been answered.');
   if (!REAL_SHELVES.includes(shelf)) return fail('bad-shelf', 'Pick one of the three shelves.');
-  if (activeOnShelf(state, shelf, null) >= MAX_PER_SHELF) return fail('shelf-full', 'That shelf already has 4 rewards. Switch one off first.');
+  if (activeOnShelf(state, shelf, null) >= shelfRoom(shelf)) return shelfFull(shelf);
   const reward = {
     id: nextId(state, 'R', 4), name: cleanText(wish.text, LIMITS.rewardName), icon: wish.icon, shelf,
     price: fixPrice(price), active: true, hatId: null, custom: true, perDay: null,
@@ -479,8 +484,8 @@ export function saveReward(state, { reward } = {}) {
     return fail('goal-frozen', 'This is his goal, so its price is frozen until he buys it or picks another.');
   }
   const joining = active && (!existing || !existing.active || existing.shelf !== shelf);
-  if (joining && activeOnShelf(state, shelf, existing ? existing.id : null) >= MAX_PER_SHELF) {
-    return fail('shelf-full', 'That shelf already has 4 rewards. Switch one off first.');
+  if (joining && activeOnShelf(state, shelf, existing ? existing.id : null) >= shelfRoom(shelf)) {
+    return shelfFull(shelf);
   }
 
   if (existing) {
@@ -503,8 +508,8 @@ export function setRewardActive(state, { rewardId, active } = {}) {
   const reward = findReward(state, rewardId);
   if (!reward) return fail('no-reward', 'That reward cannot be found.');
   const on = !!active;
-  if (on && !reward.active && isReal(reward) && activeOnShelf(state, reward.shelf, reward.id) >= MAX_PER_SHELF) {
-    return fail('shelf-full', 'That shelf already has 4 rewards. Switch one off first.');
+  if (on && !reward.active && isReal(reward) && activeOnShelf(state, reward.shelf, reward.id) >= shelfRoom(reward.shelf)) {
+    return shelfFull(reward.shelf);
   }
   reward.active = on;
   if (!on && state.shop.goalRewardId === reward.id) state.shop.goalRewardId = null;

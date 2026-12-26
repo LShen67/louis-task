@@ -4,7 +4,7 @@
 // Also exports the sheets Home shares: openPriceWish, openDeclineWish, openHandBack, giveTicket.
 
 import * as ui from '../ui.js';
-import { SHELVES, LIMITS, EMOJI, MAX_PER_SHELF, FOODS, PET_ITEMS } from '../defaults.js';
+import { SHELVES, LIMITS, EMOJI, shelfRoom, FOODS, PET_ITEMS } from '../defaults.js';
 import {
   shopView, typicalDay, estimate, economyWarnings, saveReward, setRewardActive,
   priceWish, declineWish, handBack, markGiven,
@@ -16,7 +16,7 @@ import { formError, reasonPicker, priceControl, item, switchEl } from './pinpad.
 
 const { h } = ui;
 
-const REWARD_EMOJI = ['📺', '🎵', '📚', '🎲', '🎬', '♟️', '🛠️', '🏠', '📘', '🎟️', '🎁', '🍿', '🏕️', '🎳', '🧗', '🏊', '🎨', '🧁', '🚲', '🎈'];
+const REWARD_EMOJI = ['📺', '🎵', '📚', '🎲', '🎬', '♟️', '🛠️', '🏠', '📘', '🎟️', '🎁', '🍿', '🏕️', '🎳', '🧗', '🏊', '🎨', '🍗', '☕', '🦖', '🚌', '🧁', '🚲', '🎈'];
 
 function round10(n) {
   return Math.max(10, Math.round(n / 10) * 10);
@@ -26,7 +26,7 @@ function round10(n) {
 export function priceRange(shelf, typical) {
   const t = Math.max(10, Number(typical) || 100);
   if (shelf === 'week') return [round10(2 * t), round10(5 * t)];
-  if (shelf === 'big') return [round10(8 * t), round10(16 * t)];
+  if (shelf === 'big') return [round10(6 * t), round10(75 * t)];      // from a week of saving to about three months
   return [30, Math.max(30, round10((2 * t) / 3))];
 }
 
@@ -59,14 +59,14 @@ export function openPriceWish(app, wish) {
   const typical = typicalDay(app.state, app.now());
   const err = formError('wish-error');
   const onShelf = (id) => app.state.shop.rewards.filter((r) => r.active && r.shelf === id).length;
-  const isFull = (id) => onShelf(id) >= MAX_PER_SHELF;
+  const isFull = (id) => onShelf(id) >= shelfRoom(id);
   const room = SHELVES.find((s) => !isFull(s.id));
   let shelf = room ? room.id : 'today';
   let touched = false;
   const price = priceControl({ id: 'wish-price', value: priceRange(shelf, typical)[0], onChange: () => { touched = true; refresh(); } });
   const est = h('p.small', { id: 'wish-estimate' });
   const range = h('p.muted.small', { id: 'wish-range' });
-  const full = ui.note('That shelf already has ' + MAX_PER_SHELF + ' rewards, the most it holds. Pick another shelf, or switch one off in Rewards first.', { icon: '📚', line: true });
+  const full = ui.note('That shelf already has all the rewards it holds. Pick another shelf, or switch one off in Rewards first.', { icon: '📚', line: true });
   full.id = 'wish-full';
   function refresh() {
     est.textContent = estimate(price.get(), typical).text;
@@ -401,9 +401,9 @@ function rewardItem(app, reward, typical) {
 
 function shelfSection(app, shelf, typical) {
   const rewards = app.state.shop.rewards.filter((r) => r.shelf === shelf.id);
-  const on = rewards.filter((r) => r.active);
+  const on = rewards.filter((r) => r.active).sort((a, b) => a.price - b.price);
   const off = rewards.filter((r) => !r.active);
-  const full = on.length >= MAX_PER_SHELF;
+  const full = on.length >= shelfRoom(shelf.id);
   const list = h('div.list', null, [...on, ...off].map((r) => rewardItem(app, r, typical)));
   return ui.section(shelf.label,
     rewards.length ? list : h('p.muted', null, 'Nothing on this shelf yet.'),
@@ -413,8 +413,8 @@ function shelfSection(app, shelf, typical) {
         onClick: () => openRewardForm(app, null, shelf.id),
       }),
       h('span.muted.small', null, full
-        ? 'This shelf has ' + MAX_PER_SHELF + ' rewards, the most it holds. Switch one off to add another.'
-        : on.length + ' of ' + MAX_PER_SHELF + ' on the shelf.')));
+        ? 'This shelf has ' + shelfRoom(shelf.id) + ' rewards, the most it holds. Switch one off to add another.'
+        : on.length + ' of ' + shelfRoom(shelf.id) + ' on the shelf.')));
 }
 
 function petSection(app) {

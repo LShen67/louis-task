@@ -340,7 +340,7 @@ function stepFour(app, body, mem) {
           sub: 'His at once, from 10 coins. Small swaps that need no grown-up.', end: ui.coins(10, { size: 'sm' }),
         })))
       : null,
-    ui.note('Rewards here are time together and small choices. No sweets and no later bedtimes are suggested.', { icon: '🎟️' }),
+    ui.note('Rewards here are time together, small choices and now and then a meal he picks. No later bedtimes are suggested.', { icon: '🎟️' }),
     err.el,
     actions(
       ui.button('Back', { kind: 'ghost', id: 'su-back', onClick: () => goStep(app, mem, 3) }),
