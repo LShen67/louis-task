@@ -347,7 +347,7 @@ function screensCard(app) {
         id: 'home-preview', icon: ui.icon('lock'), block: true,
         onClick: () => { app.parent.startPreview({ short: true }); },
       }),
-      h('p.muted.small', null, 'His screens are closed until morning. This opens them, and the shop, for 5 minutes. Then they close again by themselves. Ticks made then are ordinary ticks.'));
+      h('p.muted.small', null, 'His screens are closed until morning. For 5 minutes everything works: tasks, timers, coins and the shop. Then they close again by themselves. A timer that is still running may finish.'));
   }
   return ui.card({ title: 'His screens', id: 'home-screens' },
     ui.button(name ? 'Open ' + name + "'s screens now" : 'Open his screens now', {

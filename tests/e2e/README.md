@@ -38,7 +38,7 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | `timers.cjs` | Brush, music and focus timers to the end and stopped early, across a reload, the 10-minute rule and the daily cap, "I have already done it", and what Goodnight does to a running timer |
 | `shop.cjs` | The goal bar, the swap sheet, "See all", a ticket and its refund, wishes, a new goal, hatching an egg, changing the pet, shop hours and "A grown-up is here" |
 | `grown-ups.cjs` | The PIN pad and recovery word, approve and "not yet", tickets, wishes, bonus coins, day repair and corrections, tasks (the 10-coin floor), rewards, settings, the locks and the delivery he sees afterwards |
-| `next-days.cjs` | Goodnight, the Last night strip, the morning delivery, automatic approval, the Sun chest on the 5th sunny day, floors and eggs, a missed day, a long gap, the clock put back |
+| `next-days.cjs` | Goodnight, opening the app for 5 minutes with everything in it, the Last night strip, the morning delivery, automatic approval, the Sun chest on the 5th sunny day, floors and eggs, a missed day, a long gap, the clock put back |
 | `offline.cjs` | The service worker's file list against the repository, the manifest and icon sizes, `index.html`, then every screen with the network cut |
 | `updates.cjs` | A new version reaching an open page and a closed app, a download cut short or spoiled, a host that hangs or fails (it runs its own host) |
 | `taps.cjs` | Double taps on the Last night strip, the morning delivery, the answer buttons, eggs and timers, at several sizes by mouse and touch; the big moment staying until it is tapped |

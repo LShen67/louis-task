@@ -199,6 +199,8 @@ const app = {
     endPreview() {
       if (!lockState.preview) return;
       setPreview(false);
+      // A timer that is still going may finish: it is the one thing left on the screen.
+      if (isNight() && engine.rules.startedAtNight(app.state) && shown && shown.area === 'child') replaceHash('#/timer');
       render();
     },
 
@@ -222,6 +224,7 @@ const app = {
   /** The coin moment. Views pass the events an engine call returned. */
   celebrate(events, opts) {
     if (!Array.isArray(events) || !events.length) return;
+    if (shown && shown.area === 'child' && isNight() && !lockState.preview) return;      // nothing moves at night
     const run = (mod) => {
       try {
         if (mod && typeof mod.celebrate === 'function') mod.celebrate(app, events, opts);
@@ -891,8 +894,8 @@ function resolve(depth) {
   // 3. Goodnight: one still picture, unless a grown-up is here.
   if (isNight() && !lockState.preview) {
     const timer = app.state.timer;
-    if (wanted.name === 'timer' && timer && timer.type === 'brush') {
-      // A brush timer that was already running is allowed to finish.
+    if (wanted.name === 'timer' && timer && (timer.type === 'brush' || engine.rules.startedAtNight(app.state))) {
+      // A brush timer that was already running is allowed to finish, and so is any timer he started while the app was open.
       return { name: 'timer', view: 'timer', area: 'child', params: wanted.params, wanted: 'timer' };
     }
     return { name: 'goodnight', view: 'goodnight', area: 'child', params: wanted.params, wanted: wanted.name };

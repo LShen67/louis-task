@@ -505,7 +505,7 @@ function drawResult(app, root, mem) {
   const r = mem.result;
   const s = r.session;
   const body = frame(app, root, 'Focus timer', { classes: ['tm-page--result'], page: { wallet: true } }, mem);
-  const day = rules.dayView(app.state, null, app.now());
+  const day = rules.dayView(app.state, null, app.now(), { open: app.parent.preview });
   const f = day.focus;
   const box = ui.h('div.tm-result', { dataset: { paid: s.paid ? 'true' : 'false', n: String(s.n) } },
     ui.h('div.tm-result__pic', { 'aria-hidden': 'true' }, ui.h('span.emoji', null, '👀')),
@@ -538,7 +538,7 @@ function drawResult(app, root, mem) {
 
 function drawIdle(app, root, params, mem) {
   const body = frame(app, root, 'Timer', null, mem);
-  const day = rules.dayView(app.state, null, app.now());
+  const day = rules.dayView(app.state, null, app.now(), { open: app.parent.preview });
   const wantedId = params.task || params.id || '';
   const card = wantedId ? day.cards.find((c) => c.taskId === wantedId && c.timer && c.status === 'todo') : null;
   const focus = day.focus && wantedId === day.focus.taskId && day.focus.canStart ? day.focus : null;

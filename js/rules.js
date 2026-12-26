@@ -563,16 +563,16 @@ function timerBusy(state, tm, at) {
 
 /**
  * Starts the timer for a task (brush, music or focus). `activity` ('homework' | 'reading' | 'screen') is for the
- * focus log only. Not available during Goodnight. If the same task's timer is already running it is kept as it is.
+ * focus log only. Not available during Goodnight, unless a grown-up has opened the app (`open`). If the same task's timer is already running it is kept as it is.
  * If another task's timer is still running: error 'timer-running' (pass replace: true to drop it and start this one).
  */
-export function startTimer(state, { taskId, activity, now, replace } = {}) {
+export function startTimer(state, { taskId, activity, now, replace, open } = {}) {
   const at = toDate(now);
   const task = findTask(state, taskId);
   if (!task) return no('no-task');
   const type = task.timer ? task.timer.type : 'none';
   if (type !== 'brush' && type !== 'music' && type !== 'focus') return no('no-timer');
-  if (isGoodnight(state.settings, at)) return no('goodnight');
+  if (!open && isGoodnight(state.settings, at)) return no('goodnight');
   const t = appDay(state, at);
   if (!isScheduled(state, task, t)) return no('not-scheduled');
   if (type !== 'focus') {
@@ -728,11 +728,11 @@ export function focusFinish(state, { now } = {}) {
  * "I have already done it" for an eye break without the timer. It pays like any other, up to the paid sessions of a day,
  * and no sooner after the last one than a session takes.
  */
-export function focusAlready(state, { taskId, now } = {}) {
+export function focusAlready(state, { taskId, now, open } = {}) {
   const at = toDate(now);
   const task = findTask(state, taskId);
   if (!task || task.kind !== 'focus') return no('no-task');
-  if (isGoodnight(state.settings, at)) return no('goodnight');
+  if (!open && isGoodnight(state.settings, at)) return no('goodnight');
   const day = appDay(state, at);
   if (!isScheduled(state, task, day)) return no('not-scheduled');
   const { minutes, paidPerDay } = focusSettings(state);
@@ -773,9 +773,17 @@ function logFocus(state, task, at, { late, activity, lookMode }) {
   });
 }
 
+const NIGHT_TIMER_MS = 60 * 60000;
+
+/** Is a timer running that was started during Goodnight? Only possible while a grown-up has the app open. */
+export function startedAtNight(state) {
+  return !!state.timer && isGoodnight(state.settings, new Date(state.timer.startedAt));
+}
+
 /**
  * Timers that Goodnight (or the end of the day, when Goodnight mode is off) has ended. A brush timer may finish.
  * Music and focus timers end quietly: a music session that had reached the mini length is credited without fanfare.
+ * A timer started during Goodnight, while a grown-up had the app open, may finish. It ends by itself after an hour.
  */
 function endTimers(state, at) {
   const tm = state.timer;
@@ -786,7 +794,10 @@ function endTimers(state, at) {
     return true;
   }
   let boundary;
-  if (state.settings.goodnight !== false) {
+  if (startedAtNight(state)) {
+    boundary = new Date(started.getTime() + NIGHT_TIMER_MS);
+    if (at.getTime() < boundary.getTime()) return false;
+  } else if (state.settings.goodnight !== false) {
     boundary = lastGoodnightStart(state.settings, at);
   } else {
     boundary = atTime(dayKey(at), 0);
@@ -1629,8 +1640,9 @@ function minutesOfDate(at) {
 /**
  * Everything the Today screen needs for one day. The screen never re-derives a rule.
  * Works for past days too (the grown-ups' day repair uses card.canAdd).
+ * { open: true }: a grown-up has opened the app, so timers can start during Goodnight too.
  */
-export function dayView(state, day, now) {
+export function dayView(state, day, now, { open } = {}) {
   const at = toDate(now);
   const t = appDay(state, at);
   const theDay = isDayKey(day) ? day : t;
@@ -1728,7 +1740,7 @@ export function dayView(state, day, now) {
       dots: Array.from({ length: fs.paidPerDay }, (_, i) => i < paid),
       coinsLeft: paid < fs.paidPerDay,
       running: !!tm && tm.type === 'focus',
-      canStart: isToday && scheduled && !goodnight,
+      canStart: isToday && scheduled && (!goodnight || !!open),
       minutes: fs.minutes, lookSeconds: fs.lookSeconds,
       doneMeans: focusTask.doneMeans || '', why: focusTask.why || '',
       sessions,

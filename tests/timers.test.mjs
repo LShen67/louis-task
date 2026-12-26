@@ -359,6 +359,32 @@ test('focus: "Stop" ends a session early with no coins and no log', () => {
   assert.equal(rules.dayView(state, MON, plus(start, 901)).stars.filled, 0);
 });
 
+test('Goodnight: while a grown-up has the app open, timers start, finish and pay', () => {
+  const night = at(MON, '20:10');
+  let state = setup();
+  assert.equal(rules.dayView(state, MON, night, { open: true }).focus.canStart, true);
+  ok(rules.startTimer(state, { taskId: 'violin', now: night, open: true }));
+  assert.equal(rules.startedAtNight(state), true);
+  ok(rules.tick(state, plus(night, 660)));
+  assert.equal(state.timer.taskId, 'violin', 'the once-a-minute tick leaves it running');
+  const r = ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', now: plus(night, 660) }));
+  assert.equal(r.events[0].amount, 15);
+  ok(rules.focusAlready(state, { taskId: 'focus', now: plus(night, 700), open: true }));
+  checkInvariants(state, plus(night, 700), []);
+
+  // Left alone, it ends after an hour, and what he played is saved.
+  state = setup();
+  ok(rules.startTimer(state, { taskId: 'violin', now: night, open: true }));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(state.timer, null);
+  assert.equal(state.days[MON].ticks.violin[0].variant, 'full');
+  state = setup();
+  ok(rules.startTimer(state, { taskId: 'focus', now: night, open: true }));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(state.timer, null);
+  assert.equal(rules.wallet(state).balance, 0);
+});
+
 test('Goodnight: no timer can be started, and the focus timer is not available', () => {
   const state = setup();
   for (const time of ['19:00', '21:30', '02:00', '06:29']) {

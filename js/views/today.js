@@ -368,7 +368,7 @@ function runningNode(app, t) {
 
 export function render(app, root) {
   const now = app.now();
-  const view = rules.dayView(app.state, null, now);
+  const view = rules.dayView(app.state, null, now, { open: app.parent.preview });
   const strip = rules.lastNight(app.state, now);
   const mem = app.mem.today || (app.mem.today = {});
   if (!mem.open || mem.openDay !== view.day) {

@@ -23,6 +23,96 @@ L.run(async (browser) => {
   const problems = [];
 
   // =====================================================================================================
+  // Part 0. "Open for 5 minutes" during Goodnight: tasks, timers, coins and the shop all work.
+  // =====================================================================================================
+  {
+    const ctx = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '20:00') }));
+    const page = ctx.page;
+    await L.seed(page, { start: L.at(MON, '06:45'), build: `
+      rules.addCoins(state, { amount: 200, now: new Date('${MON}T15:00:00') });
+      kit.playDay(state, '${MON}', { approve: false, skip: ['brush-pm', 'violin', 'piano', 'chess'] });
+    ` });
+    check('Part 0 starts at Goodnight', (await L.route(page)) === 'goodnight');
+    const openUp = async () => {
+      await L.unlock(page, '#/parent');
+      await page.click('#home-preview');
+      await page.waitForFunction(() => window.ltApp.route.name === 'today');
+      await L.clearMoment(page);
+    };
+    const balance = async () => (await L.wallet(page)).balance;
+    const startCard = async (id) => {
+      await L.showCard(page, id);
+      await page.click('#td-card-' + id);
+      await page.click('.sheet #td-start');
+      await page.waitForFunction(() => window.ltApp.route.name === 'timer');
+    };
+    await openUp();
+    const before = await balance();
+    await L.openFold(page, await page.$eval('#td-fun-chess', (el) => { const d = el.closest('details'); return d ? d.id : 'none'; }));
+    await page.click('#td-fun-chess');
+    await page.click('.sheet #td-done-fun');
+    await page.waitForTimeout(400);
+    const ticked = await balance();
+    check('open at night: a task without a timer pays at once', ticked > before, before + ' -> ' + ticked);
+    await L.clearMoment(page);
+
+    await startCard('brush-pm');
+    await L.forward(page, 121000);
+    await page.click('#tm-done-solo');
+    await page.waitForFunction(() => window.ltApp.route.name === 'today');
+    await page.waitForSelector('.fx-moment');
+    const brushed = await balance();
+    check('open at night: the brush timer runs to its end and pays', brushed > ticked, ticked + ' -> ' + brushed);
+    await L.clearMoment(page);
+
+    const bought = await L.read(page, "return shop.shopView(state, now, { preview: true }).shelves[0].items.find((x) => x.canBuy);");
+    await page.evaluate(() => window.ltApp.go('#/shop'));
+    await page.waitForFunction(() => window.ltApp.route.name === 'shop');
+    await page.click('.sh-row[data-reward="' + bought.id + '"]');
+    await page.click('#sh-yes');
+    await page.waitForFunction((n) => window.ltApp.wallet().balance === n, brushed - bought.price);
+    check('open at night: coins can be spent in the shop', true);
+    await L.clearMoment(page);
+    await L.closeSheets(page);
+
+    // A timer that outlasts the 5 minutes may finish; nothing else stays open.
+    await page.evaluate(() => window.ltApp.go('#/today'));
+    await page.waitForFunction(() => window.ltApp.route.name === 'today');
+    await startCard('violin');
+    await page.evaluate(() => window.ltApp.go('#/pet'));
+    await page.waitForFunction(() => window.ltApp.route.name === 'pet');
+    await L.forward(page, 5 * 60000, 800);
+    check('after 5 minutes only the running timer is left on the screen', (await L.route(page)) === 'timer' && (await page.locator('[data-banner]').count()) === 0);
+    await page.evaluate(() => window.ltApp.go('#/shop'));
+    await page.waitForTimeout(100);
+    check('everything else is closed', (await L.route(page)) === 'goodnight');
+    await page.evaluate(() => window.ltApp.go('#/timer'));
+    await page.waitForFunction(() => window.ltApp.route.name === 'timer');
+    const held = await balance();
+    await L.forward(page, 5 * 60000 + 2000, 800);
+    await page.click('#tm-full');
+    await page.click('#tm-done-solo');
+    await page.waitForFunction(() => window.ltApp.route.name === 'goodnight');
+    await page.waitForTimeout(300);
+    check('the timer pays in full, then Goodnight is back and still', (await balance()) >= held + 15 && (await page.locator('.fx-moment').count()) === 0);
+
+    // The eye break too.
+    await openUp();
+    await page.click('#td-focus');
+    await page.click('.sheet #td-start');
+    await page.waitForFunction(() => window.ltApp.route.name === 'timer');
+    check('open at night: the Focus timer starts', (await L.state(page)).timer.type === 'focus');
+    await L.forward(page, 20 * 60000 + 2000, 800);
+    const eyes = await balance();
+    await page.click('#tm-look');
+    await L.forward(page, 22000, 800);
+    check('and pays after the far-look, without fanfare once the app is closed', (await balance()) >= eyes + 10 && (await L.route(page)) === 'goodnight' && (await page.locator('.fx-moment').count()) === 0);
+    await L.checkInvariants(page, 'after opening the app at night');
+    problems.push(...ctx.problems);
+    await ctx.context.close();
+  }
+
+  // =====================================================================================================
   // Part 1 (phone). Monday: everything done except the bedtime brush; homework is still waiting.
   // =====================================================================================================
   {

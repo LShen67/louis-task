@@ -17,8 +17,13 @@ function todayMem(app) {
   return app.mem.today || (app.mem.today = { more: {} });
 }
 
+/** During Goodnight: has a grown-up opened the app, or is a timer from that time still going? */
+function isOpen(app) {
+  return app.parent.preview || rules.startedAtNight(app.state);
+}
+
 function findCard(app, taskId) {
-  const view = rules.dayView(app.state, null, app.now());
+  const view = rules.dayView(app.state, null, app.now(), { open: isOpen(app) });
   const card = view.cards.concat(view.fun).find((c) => c.taskId === taskId) || null;
   return { view, card };
 }
@@ -121,7 +126,7 @@ export function startTimerFor(app, taskId, opts) {
   const o = opts || {};
   audio.unlock();
   const result = app.commit((s) => rules.startTimer(s, {
-    taskId, activity: o.activity || undefined, now: app.now(), replace: !!o.replace,
+    taskId, activity: o.activity || undefined, now: app.now(), replace: !!o.replace, open: app.parent.preview,
   }), { silent: true });
   if (result.ok) {
     if (app.mem.timer) {
@@ -507,9 +512,9 @@ export function openFocusSheet(app, opts) {
   const sheet = ui.sheet({ title: 'Focus timer', class: 'td-sheet td-sheet--focus' });
 
   function already() {
-    const { focus } = rules.dayView(app.state, null, app.now());
+    const { focus } = rules.dayView(app.state, null, app.now(), { open: isOpen(app) });
     const onTimer = app.route.name === 'timer';
-    const result = app.commit((s) => rules.focusAlready(s, { taskId: focus && focus.taskId, now: app.now() }), { silent: onTimer });
+    const result = app.commit((s) => rules.focusAlready(s, { taskId: focus && focus.taskId, now: app.now(), open: isOpen(app) }), { silent: onTimer });
     if (!result.ok) {
       app.toast(result.message);
       return;
@@ -523,7 +528,7 @@ export function openFocusSheet(app, opts) {
 
   function draw() {
     if (!sheet.el.isConnected) return;
-    const view = rules.dayView(app.state, null, app.now());
+    const view = rules.dayView(app.state, null, app.now(), { open: isOpen(app) });
     const f = view.focus;
     if (!f) {
       sheet.close();
