@@ -356,11 +356,11 @@ export function taskLibrary() {
       past: 'played with {friend}',
       active: true,
     }),
-    task('cutlery', 'Use knife and fork', '🍴', 'must', 'evening', 15, {
-      doneMeans: 'Knife and fork for the whole meal. Hands only for things like bread.',
+    task('cutlery', 'Eat without using hands', '🍴', 'must', 'evening', 15, {
+      doneMeans: 'Knife, fork or spoon for the whole meal. Hands only for things like bread.',
       why: 'Eating neatly makes the table nicer for everyone.',
-      ask: 'Used your knife and fork at dinner?',
-      past: 'used your knife and fork at dinner',
+      ask: 'Ate dinner without using your hands?',
+      past: 'ate dinner without using your hands',
       active: true,
     }),
     task('brush-pm', 'Brush teeth (bedtime)', '🦷', 'must', 'evening', 10, {
@@ -418,6 +418,9 @@ export function taskLibrary() {
   return list;
 }
 
+/** What the card "Eat without using hands" said before. A saved one that still has this name gets the present words. */
+export const CUTLERY_BEFORE = 'Use knife and fork';
+
 /** The eleven cards that are on at first run, and the smaller "Gentle start" set. */
 export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm'];
 export const GENTLE_TASKS = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
@@ -455,7 +458,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 5;
+export const REWARD_SET = 6;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

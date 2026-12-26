@@ -106,7 +106,7 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     focus: ['20 minutes of work, then 20 seconds looking far away.', 'Your eyes need a rest from close-up work.'],
     chess: ['One whole game, win, lose or draw.', 'You chose a game. Every game teaches you something.'],
     play: ['About 20 minutes of a game you both chose.', 'Playing together is one of the best bits of the day.'],
-    cutlery: ['Knife and fork for the whole meal. Hands only for things like bread.', 'Eating neatly makes the table nicer for everyone.'],
+    cutlery: ['Knife, fork or spoon for the whole meal. Hands only for things like bread.', 'Eating neatly makes the table nicer for everyone.'],
     'brush-pm': ["2 minutes, last thing before bed. Spit, don't rinse.", 'Night-time brushing looks after your teeth while you sleep.'],
     ready: ['Dressed, shoes on, bag by the door.', 'When you get yourself ready, the morning is yours.'],
     outside: ['30 minutes outdoors.', 'Daylight and far-away views are good for growing eyes.'],

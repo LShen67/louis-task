@@ -229,7 +229,7 @@ function olderData(change) {
   return doc;
 }
 
-test('older data: the pet, the knife-and-fork card and the present rewards are brought in, once', () => {
+test('older data: the pet, the eating card and the present rewards are brought in, once', () => {
   let ticket;
   const doc = olderData((state) => {
     for (let i = 0; i < 4; i += 1) ok(rules.grownupBonus(state, { amount: 30, reason: 'started', now: at(MON, '08:00') }));
@@ -287,7 +287,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 5);
+  assert.equal(read.state.shop.set, 6);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -384,4 +384,19 @@ test('older data: from the fourth list, three prices change and the logo comes',
   assert.equal(own['r-parkrun'].price, 400);
   assert.equal(fourth((s) => ok(shop.setGoal(s, { rewardId: 'r-outing' })))['r-outing'].price, 1650);
   assert.equal(fourth((s) => ok(shop.setGoal(s, { rewardId: 'r-day' })))['r-day'].price, 4400);
+});
+
+test('older data: the knife-and-fork card becomes "Eat without using hands", unless a grown-up renamed it', () => {
+  const doc = (name) => {
+    const d = JSON.parse(JSON.stringify(setup({ fresh: true })));
+    d.shop.set = 5;
+    Object.assign(d.tasks.find((t) => t.id === 'cutlery'), { name, ask: 'Used your knife and fork at dinner?', coins: 20 });
+    const { state, notes } = rules.sanitize(d, at(MON, '08:00'));
+    assert.deepEqual(notes, []);
+    checkInvariants(state, at(MON, '08:00'));
+    return state.tasks.find((t) => t.id === 'cutlery');
+  };
+  const now = doc('Use knife and fork');
+  assert.deepEqual([now.name, now.ask, now.coins, now.active], ['Eat without using hands', 'Ate dinner without using your hands?', 20, true], 'the coins a grown-up set stay');
+  assert.equal(doc('Neat eating').name, 'Neat eating');
 });

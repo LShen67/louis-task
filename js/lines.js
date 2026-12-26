@@ -113,15 +113,15 @@ const TASKS = {
   },
   cutlery: {
     solo: [
-      'Knife and fork all by yourself. Smart eating.',
-      'You remembered your knife and fork on your own.',
+      'No hands, all by yourself. Smart eating.',
+      'You remembered not to use your hands, on your own.',
       'Nobody had to ask. You ate like a king.',
       'Tidy fingers, tidy plate. All your own work.',
     ],
     reminded: [
-      'Knife and fork used. Well done.',
-      'You kept going with your knife and fork.',
-      'A whole meal with a knife and fork.',
+      'No hands at dinner. Well done.',
+      'You kept going without using your hands.',
+      'A whole meal without using your hands.',
       'Neat eating today.',
     ],
   },

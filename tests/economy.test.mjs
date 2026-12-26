@@ -81,7 +81,7 @@ test('economy 3.9: the typical day is 100 for the named list and 60 for Gentle s
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((wd) => shop.dailyMax(gentle, wd)), [40, 80, 80, 80, 80, 80, 40]);
   // M = 480 / 7 = 68.6; T = 0.7 x 68.6 + 15 = 63, which rounds to 60.
   assert.equal(shop.typicalDay(gentle, at(MON, '09:00')), 60);
-  // What a new family starts with has one card more, the knife and fork: M = 130, T = 106.
+  // What a new family starts with has one card more, eating without hands: M = 130, T = 106.
   assert.equal(shop.typicalDay(createState(at(MON)), at(MON)), 110);
   assert.equal(shop.typicalDay(setup({ fresh: true }), at(MON, '09:00')), 110);
 });

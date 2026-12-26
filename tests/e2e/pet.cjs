@@ -186,7 +186,7 @@ async function olderDevice(browser) {
   await L.clearMoment(page);
   const s = await L.state(page);
   check('a device already in use keeps its coins, hat, ticket and monster', (await L.wallet(page)).balance === before.balance && s.monsters.hats.join() === 'crown' && s.shop.tickets[0].state === 'waiting' && s.monsters.owned[0].name === 'Rooky');
-  check('the knife-and-fork card is on, in the evening', s.tasks.find((t) => t.id === 'cutlery').active === true);
+  check('the card "Eat without using hands" is on, in the evening', s.tasks.find((t) => t.id === 'cutlery').active === true && s.tasks.find((t) => t.id === 'cutlery').name === 'Eat without using hands');
   await page.waitForSelector('#td-card-cutlery', { state: 'attached' });
   await L.showCard(page, 'cutlery');
   check('it pays 15 coins', /15/.test(await L.text(page, '#td-card-cutlery')));
