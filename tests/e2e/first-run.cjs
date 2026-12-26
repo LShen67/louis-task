@@ -116,7 +116,10 @@ async function welcome(page, o) {
   check(o.tag + 'the goal cannot be confirmed before one is picked', await page.locator('#we-next').isDisabled());
   await L.checkLayout(page, o.tag + 'welcome: goal');
   await L.shot(page, o.tag + 'welcome-goal');
-  await page.click('#we-goal-r-outing');
+  const goals = await page.$$eval('.we-goal', (els) => els.map((e) => e.dataset.reward));
+  const shop = await L.read(page, "return shop.shopView(state, now, { preview: true }).shelves.find((x) => x.id === 'big').items.map((x) => x.id);");
+  check(o.tag + 'the goals are the big rewards of the Shop, without the outing', goals.length >= 5 && goals.join() === shop.filter((id) => id !== 'r-outing').join(), goals.join(' '));
+  await page.click('#we-goal-r-seaside');
   await page.waitForFunction(() => !document.querySelector('#we-next').disabled);
   await page.waitForTimeout(450);
   await page.click('#we-next');
@@ -132,7 +135,7 @@ async function welcome(page, o) {
   const s = await L.state(page);
   check(o.tag + 'the welcome is finished and saved', s.meta.welcomeDone === true && s.monsters.companionId === 'blinkle' && s.monsters.owned[0].name === 'Winky'
     && s.monsters.owned[0].paint === 'berry' && s.pet.freePaint === false && s.ledger.length === 0
-    && s.settings.theme === o.theme && s.shop.goalRewardId === 'r-outing');
+    && s.settings.theme === o.theme && s.shop.goalRewardId === 'r-seaside');
   const today = await L.words(page);
   check(o.tag + 'Today opens with his monster, an empty wallet and his goal', /Winky/.test(today) && /0 of [\d,]+\. [\d,]+ to go\./.test(today) && (await L.text(page, '[data-wallet-n]')) === '0');
   await L.checkLayout(page, o.tag + 'the first Today');

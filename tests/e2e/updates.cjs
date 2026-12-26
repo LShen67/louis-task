@@ -129,7 +129,7 @@ async function openPage(browser, host) {
   const old = v.caches[0];
   await page.evaluate(() => caches.open('another-app-v1').then((c) => c.put('x', new Response('x'))));
 
-  await page.waitForTimeout(4300);                        // the app has been open for a while
+  await page.waitForTimeout(5300);                        // the app has been open for a while
   host.dir = numbered(2);
   await askForUpdate(page);
   check('a new version waits while he is looking at the app', await waiting(page) && (await look(page)).html === '1');
@@ -145,7 +145,7 @@ async function openPage(browser, host) {
   await visible(page, true);
   await page.evaluate(async () => { const rules = await import('./js/rules.js'); window.ltApp.commit((s) => rules.stopTimer(s, { now: window.ltApp.now() })); });
 
-  await page.waitForTimeout(4300);
+  await page.waitForTimeout(5300);
   const loaded = page.waitForEvent('load', { timeout: 15000 });
   await visible(page, false);
   await loaded;
@@ -236,11 +236,61 @@ async function firstTimeOffline(browser, host) {
   await context.close();
 }
 
+async function refreshed(browser, host) {
+  // Somebody refreshes the page to look for something new, instead of closing the app.
+  const { context, page } = await device(browser);
+  host.dir = numbered(9);
+  await firstVisit(page, host.base);
+  await page.waitForTimeout(5300);
+  host.dir = numbered(10);
+  await askForUpdate(page);
+  check('the new version is waiting', await waiting(page) && (await look(page)).html === '9');
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.html === '10' && document.documentElement.dataset.started === '1', null, { timeout: 15000 });
+  check('a refresh is enough to get it, with his coins', (await look(page)).coins === 30);
+  // Somebody who starts tapping straight away is not interrupted.
+  await page.waitForTimeout(5300);
+  host.dir = numbered(11);
+  await askForUpdate(page);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await L.ready(page);
+  await page.mouse.click(5, 300);
+  await page.waitForTimeout(3500);
+  check('but not under the finger of somebody who is already tapping', (await look(page)).html === '10' && await waiting(page));
+  await visible(page, false);
+  await page.waitForFunction(() => document.documentElement.dataset.html === '11', null, { timeout: 15000 });
+  check('it follows once the app is out of sight', true);
+  await context.close();
+}
+
+async function duringSetup(browser, host) {
+  // A device that is still on the first page of setup must not keep an old version for ever.
+  const { context, page } = await device(browser);
+  host.dir = numbered(7);
+  await page.goto(host.base);
+  await L.ready(page);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await page.waitForTimeout(5300);
+  host.dir = numbered(8);
+  await askForUpdate(page);
+  await page.fill('#su-child', 'Sam');
+  await visible(page, false);
+  await page.waitForTimeout(700);
+  await visible(page, true);
+  check('setup: what somebody has begun to type is not lost to a new version', (await look(page)).html === '7' && (await page.inputValue('#su-child')) === 'Sam');
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.html === '8', null, { timeout: 15000 });
+  await L.ready(page);
+  check('setup: opened again and not touched yet, the new version takes over', (await look(page)).css === '8' && (await page.locator('#su-child').count()) === 1);
+  await context.close();
+}
+
 L.run(async (browser) => {
   const hosts = [];
   try {
-    for (let i = 0; i < 3; i += 1) hosts.push(await startHost(ROOT));
-    await Promise.all([openPage(browser, hosts[0]), badDownloads(browser, hosts[1]), firstTimeOffline(browser, hosts[2])]);
+    for (let i = 0; i < 5; i += 1) hosts.push(await startHost(ROOT));
+    await Promise.all([openPage(browser, hosts[0]), badDownloads(browser, hosts[1]), firstTimeOffline(browser, hosts[2]), duringSetup(browser, hosts[3]), refreshed(browser, hosts[4])]);
   } finally {
     for (const h of hosts) h.stop();
     fs.rmSync(temp, { recursive: true, force: true });

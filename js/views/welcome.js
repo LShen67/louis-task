@@ -13,6 +13,7 @@ import { saveSettings, finishWelcome } from '../rules.js';
 import { shopView, setGoal } from '../shop.js';
 
 const h = ui.h;
+const NOT_HERE = ['r-outing'];      // too open to picture on day one: it can be picked in the Shop
 const STEPS = ['monster', 'name', 'theme', 'goal', 'how'];
 const BACK = { name: 'monster', goal: 'theme', how: 'goal' };
 
@@ -152,7 +153,9 @@ function stepTheme(app, mem, body, goTo) {
 function stepGoal(app, mem, body, goTo) {
   const v = shopView(app.state, app.now(), { preview: true });
   const shelf = v.shelves.find((s) => s.id === 'big');
-  const items = shelf ? shelf.items : [];
+  const all = shelf ? shelf.items : [];
+  const some = all.filter((x) => x.isGoal || !NOT_HERE.includes(x.id));
+  const items = some.length ? some : all;
   const later = () => {
     app.commit((state) => setGoal(state, { rewardId: null }), { silent: true });
     goTo('how');
@@ -165,7 +168,7 @@ function stepGoal(app, mem, body, goTo) {
       nextButton('Next', { onClick: () => goTo('how') }));
     return;
   }
-  body.append(h('p.we-lead', null, 'Save your coins for something big. You can change it in the Shop.'));
+  body.append(h('p.we-lead', null, 'Save your coins for one of these from the Shop. You can change it later.'));
   const list = h('div.we-goals', { role: 'group', 'aria-label': 'Pick a big goal' });
   for (const item of items) {
     list.append(h('button.we-goal', {

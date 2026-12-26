@@ -41,6 +41,7 @@ const html = document.documentElement;
 let engine = null;                 // { time, rules, store }
 let fxModule = null;               // js/fx.js once loaded
 let lastActivity = Date.now();
+let touched = false;                // has anybody tapped or typed since the page opened?
 let holdUntil = 0;                 // keep the grown-up area open across a file chooser or print dialog
 let cleanup = null;                // the current view's clean-up function
 let renderSeq = 0;
@@ -405,6 +406,7 @@ function touch() {
 
 /** A tap or a key on the page: the file chooser or print dialog (if there was one) is over, so its extra time ends. */
 function onActivity() {
+  touched = true;
   holdUntil = 0;
   touch();
 }
@@ -915,9 +917,12 @@ function showFatal(err) {
   }
 }
 
-/** May the page be loaded again now, for a new version, without spoiling anything? */
+/**
+ * May the page be loaded again now, for a new version, without spoiling anything? Setup keeps what is typed in memory
+ * only, so there, and while a grown-up is here, only a page that nobody has touched yet may go.
+ */
 function isQuiet() {
-  return isSetUp() && !app.state.timer && !lockState.unlocked && !lockState.preview && !app.storage.saveError
+  return (!touched || (isSetUp() && !lockState.preview)) && !app.state.timer && !lockState.unlocked && !app.storage.saveError
     && !ui.hasOpenLayer() && !someoneIsBusy();
 }
 

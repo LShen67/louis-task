@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'b58157e64746';
+const VERSION = '31b5de2d59f1';
 const FILES = {
   'css/base.css': 'e8dd11e32b66c06d35998180f67bb45f32616aad4729396973522bd2485579ea',
   'css/child.css': 'fd1e6fdd81a65d0862259615546b1b8909898541f53bb455e0e53902bedc6cb5',
@@ -33,7 +33,7 @@ const FILES = {
   'js/install.js': '2015fe31df5ed220f6d47e05a1001fbc7596515040ec87aaa931b0325e56a94a',
   'js/levels.js': 'a0ce0847f630c1c48538ff4670123c9ada80ce2766942b6cca4c5f3a1a51c41f',
   'js/lines.js': '75cea5235503235f0057a4fa35cc268e34ca61dd0d5ea315bd2f35742f4c5bdf',
-  'js/main.js': '9c395f5354b17b840e0def4b611b03357b35252335cc438307469b5d8aa2d57f',
+  'js/main.js': '47e9d1f17d64b35c402877407802e166603fcc4d88a54fbdb807d389d139f450',
   'js/merge.js': '1c49307cb53c65291dd34f8e3c5ee9af790f630a28d4b31921f47b99b9065052',
   'js/pet.js': 'e2fc24f9c43737ef810e235ebf8f43674fa9d9037f032fe9a0f918389a8301a3',
   'js/petart.js': '360819d596a9c23283d8f3ff5fd10f51bb5270367843329762e1db0bf51768b4',
@@ -44,7 +44,7 @@ const FILES = {
   'js/sync.js': 'b8da73961624f28170823918f4ed42aaad3c0ddbd26efb9d2fe2b17d825e1ca1',
   'js/time.js': '1efb4cafacd3e8798bcbb1120985030a6c9e61ea5e50de6f0f7a92d71e3224e0',
   'js/ui.js': '91da4a94a552aa17aa2d19a3928742a60d9fbde5cc6d460e8eeee24453a8891b',
-  'js/update.js': 'e58965116d300e8024c05c9fb450ba26b23cf707703aa782ee3932b74fc7d895',
+  'js/update.js': 'be143679ea2ea408b301bf543ee44f0693a27240ff2815e0f96a3e51c475110b',
   'js/views/coins.js': 'ed0083c984216455890b198b85c69cb5216b4b7000909dffa43cb741253d9743',
   'js/views/goodnight.js': '38549c97c35a779225d656233aacf043718174567ec79efa87fa7aa3987945c9',
   'js/views/parent-home.js': 'fdf0a302dfeea6bf4ac70fbe0f6de8a60d8d2e94284aea3e312ad3c91d2e8c88',
@@ -62,7 +62,7 @@ const FILES = {
   'js/views/today.js': '1d8fbb6d565572c32d175a7bd67c1ec27ac77a66d1de39be267212f44ed87e8b',
   'js/views/tower.js': '010d5e10db40d1667ffa82678edf02be06f1bd6721b147eafec217c1bf00d75a',
   'js/views/week.js': '53c0a111727c204acbed51cda2f7e85894b562fa7d3b971064664f0e158b9dc7',
-  'js/views/welcome.js': 'b709aa80064f96eb9a500412219b3e3a9d65198e26a87647bfa15a0a7af649a1',
+  'js/views/welcome.js': 'ef602e8835817ec40040679f438a62525c9ad833abbce51fcc9d720af8919c4e',
   'manifest.webmanifest': 'db1a570c62374c15c938c3a79d9892b020947f2a70d8f458f2ca9d2907afa5f3',
 };
 // ---- end of the written part ----

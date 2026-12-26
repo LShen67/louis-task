@@ -3,7 +3,8 @@
 // background and waits. It takes over when nobody is in the middle of anything: as the app opens, or while it is out
 // of sight. The page then loads again. Everything is saved at every tap, so nothing is lost.
 
-const OPENING_MS = 4000;                  // "as the app opens"
+const OPENING_MS = 3000;                  // "as the app opens"
+const SETTLE_MS = 1000;                   // Chrome loses the request to take over when it comes while a page is still loading
 const CHECK_EVERY_MS = 60 * 60000;
 const RELOAD_GAP_MS = 60000;              // never load again and again, whatever goes wrong
 const RELOAD_KEY = 'louis-task:reloaded';
@@ -18,11 +19,22 @@ export function initUpdates(isQuiet) {
   const workers = navigator.serviceWorker;
   let registration = null;
   let shownAt = Date.now();
+  let readyAt = Infinity;                 // when the page had loaded and settled
+  let tapped = false;                     // since the app came into view: then nothing changes under his finger
   let checkedAt = Date.now();
   let controlled = !!workers.controller;
   let stale = false;                      // a newer version is in charge, but this page still runs the old one
 
-  const goodMoment = () => (document.visibilityState === 'hidden' || Date.now() - shownAt < OPENING_MS) && isQuiet();
+  const opening = () => !tapped && Date.now() - Math.max(shownAt, readyAt) < OPENING_MS;
+  const goodMoment = () => Date.now() >= readyAt && (document.visibilityState === 'hidden' || opening()) && isQuiet();
+
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => { tapped = true; }, { capture: true, passive: true });
+  const settle = () => setTimeout(() => {
+    readyAt = Date.now();
+    moveOn();
+  }, SETTLE_MS);
+  if (document.readyState === 'complete') settle();
+  else window.addEventListener('load', settle, { once: true });
 
   function reload() {
     try {
@@ -53,6 +65,7 @@ export function initUpdates(isQuiet) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       shownAt = Date.now();
+      tapped = false;
       if (registration && Date.now() - checkedAt >= CHECK_EVERY_MS) {
         checkedAt = Date.now();
         registration.update().catch(() => { /* offline: another time */ });
