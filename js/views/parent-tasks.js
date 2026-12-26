@@ -140,11 +140,11 @@ function openTaskForm(app, taskId) {
   const lengthBox = h('div.pa-setting', { id: 'task-length-box' },
     h('div.pa-setting__text', null,
       h('span.bold', null, 'Full session, in minutes'),
-      h('span.muted.small', null, 'A mini of 5 minutes pays 10 coins. He picks mini or full, not both.')),
+      h('span.muted.small', null, 'A mini of ' + ((timer.type === 'music' && Number(timer.miniMinutes)) || 5) + ' minutes pays 10 coins. He picks mini or full, not both.')),
     ui.stepper({ value: Math.max(5, Math.min(20, d.fullMinutes)), min: 5, max: 20, label: 'Full session in minutes', onChange: (n) => { d.fullMinutes = n; touch('timer'); matchDoneMeans(n); } }));
   // The usual "Done means" line names the length: keep the two in step, unless the family wrote its own line.
   function matchDoneMeans(n) {
-    const usual = /^\d+( minutes of playing \(5 on a busy day\)\.)$/;
+    const usual = /^\d+( minutes of playing \(\d+ on a busy day\)\.)$/;
     if (!usual.test(d.doneMeans)) return;
     d.doneMeans = d.doneMeans.replace(usual, n + '$1');
     touch('doneMeans');

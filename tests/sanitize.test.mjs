@@ -199,7 +199,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   assert.equal(s.tasks.find((t) => t.id === 'brush-am').kind, 'must');
   assert.equal(s.tasks.find((t) => t.id === 'maths').block, 'afternoon');
   assert.deepEqual(s.tasks.find((t) => t.id === 'english').repeat, { type: 'weekdays', days: [1, 2, 3, 4, 5] });
-  assert.deepEqual(s.tasks.find((t) => t.id === 'piano').timer, { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 });
+  assert.deepEqual(s.tasks.find((t) => t.id === 'piano').timer, { type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 });
   assert.equal(s.tasks.find((t) => t.id === 'violin').mode, 'trust');
   assert.equal(s.tasks.find((t) => t.id === 'puzzles').steps, 0);
   assert.equal(s.tasks.find((t) => t.id === 'chess').active, false);

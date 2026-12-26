@@ -84,7 +84,7 @@ test('defaults: every library task is as it is meant to be', () => {
   assert.deepEqual([...by.puzzles.repeat.days].sort(), [0, 3, 6]); // Wed, Sat, Sun
   assert.equal(by.puzzles.steps, 3);
   assert.deepEqual(by['brush-am'].timer, { type: 'brush', seconds: 120 });
-  assert.deepEqual(by.piano.timer, { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 });
+  assert.deepEqual(by.piano.timer, { type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 });
   assert.equal(by.ready.schoolOnly, true);
   assert.deepEqual(by.ready.stepLabels, ['Dressed', 'Shoes on', 'Bag by the door']);
   assert.equal(by.ready.steps, 3);
@@ -100,8 +100,8 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     'brush-am': ["The 2-minute timer finished. Spit, don't rinse.", 'Clean teeth stay strong and feel smooth.'],
     maths: ['Every question set is finished and it is back in your bag.', "A little maths today makes tomorrow's lesson easier."],
     english: ['Everything set is finished and back in your bag.', 'Reading and writing help you say exactly what you mean.'],
-    piano: ['10 minutes of playing (5 on a busy day).', 'A little playing most days is how fingers remember.'],
-    violin: ['10 minutes of playing (5 on a busy day).', 'Short and often beats long and rare.'],
+    piano: ['15 minutes of playing (10 on a busy day).', 'A little playing most days is how fingers remember.'],
+    violin: ['15 minutes of playing (10 on a busy day).', 'Short and often beats long and rare.'],
     puzzles: ['3 puzzles solved and the answers checked.', 'Puzzles teach you to spot tricks before they happen in a game.'],
     focus: ['20 minutes of work, then 20 seconds looking far away.', 'Your eyes need a rest from close-up work.'],
     chess: ['One whole game, win, lose or draw.', 'You chose a game. Every game teaches you something.'],

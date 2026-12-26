@@ -162,6 +162,9 @@ async function grownUps(browser) {
   await page.locator('#task-more summary').click();
   for (let i = 0; i < 5; i += 1) await page.locator('#task-length-box button').last().click();
   check('a longer session changes the usual "Done means" line with it', (await page.inputValue('#task-done-means')) === '15 minutes of playing (5 on a busy day).', await page.inputValue('#task-done-means'));
+  await page.evaluate(() => { const box = document.querySelector('#task-done-means'); box.value = '15 minutes of playing (10 on a busy day).'; box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#task-length-box button').last().click();
+  check('and so does the line a new family starts with', (await page.inputValue('#task-done-means')) === '16 minutes of playing (10 on a busy day).', await page.inputValue('#task-done-means'));
   await page.fill('#task-done-means', 'Until the end of the page.');
   await page.locator('#task-length-box button').last().click();
   check('but never the family\'s own words', (await page.inputValue('#task-done-means')) === 'Until the end of the page.');

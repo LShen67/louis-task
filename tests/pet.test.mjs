@@ -287,7 +287,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 6);
+  assert.equal(read.state.shop.set, 7);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -399,4 +399,22 @@ test('older data: the knife-and-fork card becomes "Eat without using hands", unl
   const now = doc('Use knife and fork');
   assert.deepEqual([now.name, now.ask, now.coins, now.active], ['Eat without using hands', 'Ate dinner without using your hands?', 20, true], 'the coins a grown-up set stay');
   assert.equal(doc('Neat eating').name, 'Neat eating');
+});
+
+test('older data: piano and violin get 5 minutes more, unless a grown-up chose the times', () => {
+  const state = setup({ fresh: true });
+  const card = (s, id) => s.tasks.find((t) => t.id === id);
+  for (const id of ['piano', 'violin']) Object.assign(card(state, id), { timer: { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 }, doneMeans: '10 minutes of playing (5 on a busy day).' });
+  card(state, 'violin').timer.fullMinutes = 20;
+  const doc = JSON.parse(JSON.stringify(state));
+  doc.shop.set = 6;
+  const { state: now, notes } = rules.sanitize(doc, at(MON, '08:00'));
+  assert.deepEqual(notes, []);
+  assert.deepEqual([card(now, 'piano').timer, card(now, 'piano').doneMeans], [{ type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 }, '15 minutes of playing (10 on a busy day).']);
+  assert.deepEqual([card(now, 'violin').timer.fullMinutes, card(now, 'violin').timer.miniMinutes], [20, 5]);
+  assert.equal(card(now, 'piano').coins, 15);
+  // The clock follows: 14 minutes is not yet a full session, 15 is.
+  ok(rules.startTimer(now, { taskId: 'piano', now: at(MON, '16:00') }));
+  assert.equal(rules.completeTask(now, { taskId: 'piano', how: 'solo', variant: 'full', now: at(MON, '16:14') }).error, 'timer-short');
+  assert.equal(ok(rules.completeTask(now, { taskId: 'piano', how: 'solo', variant: 'full', now: at(MON, '16:15') })).tick.coins, 15);
 });

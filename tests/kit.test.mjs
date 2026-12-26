@@ -70,14 +70,17 @@ export function bad(result, code) {
 
 /**
  * A state with setup and the welcome finished, on `day` at `time`.
- * It plays with the TEN cards and the example rewards above. gentle: true for the six Gentle start cards; tasksOn: [ids]
+ * It plays with the TEN cards, music of 10 and 5 minutes, and the example rewards above. gentle: true for the six Gentle start cards; tasksOn: [ids]
  * for an exact list; all: true for the 16 older ones; fresh: true for exactly what the app gives a new family.
  */
 export function setup(opts = {}) {
   const now = at(opts.day || MON, opts.time || '06:45');
   const state = createState(now);
   const args = { childName: 'Sam', friendName: 'Alex', now };
-  if (!opts.fresh) state.shop.rewards = exampleRewards();
+  if (!opts.fresh) {
+    state.shop.rewards = exampleRewards();
+    for (const t of state.tasks) if (t.timer.type === 'music') Object.assign(t.timer, { fullMinutes: 10, miniMinutes: 5 });
+  }
   if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
   else if (opts.gentle || opts.fresh) args.gentle = !!opts.gentle;
@@ -120,7 +123,7 @@ export function doTask(state, taskId, day, time, how = 'solo', variant) {
   const start = at(day, time);
   const answer = task.kind === 'must' ? how : undefined;
   if (task.timer.type === 'brush') return brush(state, taskId, answer, start);
-  if (task.timer.type === 'music') return music(state, taskId, answer, start, variant === 'mini' ? 5 : task.timer.fullMinutes, variant);
+  if (task.timer.type === 'music') return music(state, taskId, answer, start, variant === 'mini' ? task.timer.miniMinutes : task.timer.fullMinutes, variant);
   return rules.completeTask(state, { taskId, how: answer, now: start });
 }
 

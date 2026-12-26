@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, CUTLERY_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, CUTLERY_BEFORE, MUSIC_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -2161,6 +2161,12 @@ export function sanitize(input, now) {
   const older = isObj(s.shop) && s.shop.set !== REWARD_SET;
   const eating = older ? tasks.find((x) => x.id === 'cutlery' && x.name === CUTLERY_BEFORE) : null;
   if (eating) for (const k of ['name', 'doneMeans', 'ask', 'past']) eating[k] = libById.get('cutlery')[k];
+  for (const x of older ? tasks.filter((y) => ['piano', 'violin'].includes(y.id)) : []) {
+    if (x.timer.type !== 'music' || x.timer.fullMinutes !== MUSIC_BEFORE.fullMinutes || x.timer.miniMinutes !== MUSIC_BEFORE.miniMinutes) continue;
+    const { fullMinutes, miniMinutes } = libById.get(x.id).timer;
+    Object.assign(x.timer, { fullMinutes, miniMinutes });
+    if (x.doneMeans === MUSIC_BEFORE.doneMeans) x.doneMeans = libById.get(x.id).doneMeans;
+  }
   for (const x of lib) {
     if (seenTasks.has(x.id)) continue;
     const joins = older && x.id === 'cutlery';

@@ -316,15 +316,15 @@ export function taskLibrary() {
       active: true,
     }),
     task('piano', 'Play piano', '🎹', 'must', 'afternoon', 15, {
-      timer: { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 },
-      doneMeans: '10 minutes of playing (5 on a busy day).',
+      timer: { type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 },
+      doneMeans: '15 minutes of playing (10 on a busy day).',
       why: 'A little playing most days is how fingers remember.',
       past: 'played the piano',
       active: true,
     }),
     task('violin', 'Play violin', '🎻', 'must', 'afternoon', 15, {
-      timer: { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 },
-      doneMeans: '10 minutes of playing (5 on a busy day).',
+      timer: { type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 },
+      doneMeans: '15 minutes of playing (10 on a busy day).',
       why: 'Short and often beats long and rare.',
       past: 'played the violin',
       active: true,
@@ -420,6 +420,8 @@ export function taskLibrary() {
 
 /** What the card "Eat without using hands" said before. A saved one that still has this name gets the present words. */
 export const CUTLERY_BEFORE = 'Use knife and fork';
+/** How long piano and violin were before. A saved card that still has these times gets the present ones. */
+export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
 /** The eleven cards that are on at first run, and the smaller "Gentle start" set. */
 export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm'];
@@ -458,7 +460,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 6;
+export const REWARD_SET = 7;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

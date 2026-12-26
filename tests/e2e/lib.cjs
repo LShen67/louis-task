@@ -178,7 +178,13 @@ async function seed(page, opts) {
     const now = a.start ? new Date(a.start) : new Date();
     const state = defaults.createState(now);
     const setup = { childName: 'Sam', friendName: 'Alex', now };
-    if (!a.fresh) state.shop.rewards = m.exampleRewards();
+    if (!a.fresh) {
+      state.shop.rewards = m.exampleRewards();
+      for (const t of state.tasks) if (t.timer.type === 'music') {
+        Object.assign(t.timer, { fullMinutes: 10, miniMinutes: 5 });
+        t.doneMeans = '10 minutes of playing (5 on a busy day).';
+      }
+    }
     if (a.tasksOn) setup.tasksOn = a.tasksOn;
     else if (a.gentle || a.fresh) setup.gentle = !!a.gentle;
     else setup.tasksOn = m.ten;
