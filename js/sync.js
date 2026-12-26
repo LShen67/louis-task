@@ -117,6 +117,7 @@ export function createSync(host) {
   let timer = null;
   let lastTry = 0;
   let fromHere = 0;                                 // counts changes made here, so none slips by while a round is on its way
+  let turn = 0;                                     // goes up when sync is stopped here: a round still on its way then ends
   let sent = -1;                                    // where that count stood when everything here had been shared
   let agreed = null;                                // { sha, doc }: the shared copy this device last agreed with
   let trying = false;                               // a key is being tried: no ordinary round meanwhile
@@ -214,8 +215,11 @@ export function createSync(host) {
   async function round() {
     st = load();                                    // another window of the app may have synced, or stopped the sync
     if (!isOn()) return false;
+    const mineTurn = turn;
+    const stopped = () => turn !== mineTurn || !load().on;       // here, or in another window
     const known = base();
     const there = await look(known ? st.sha : null);
+    if (stopped()) return false;
     if (known && there.sha && !there.doc && sent === fromHere) return false;      // nothing new on either side
     const live = host.state();
     const now = host.now();
@@ -242,11 +246,13 @@ export function createSync(host) {
     }
     let sha = there.sha;
     if (!theirs || !sha || textOf(doc) !== textOf(theirs)) sha = await send(doc, line, there.sha);
+    if (stopped()) return false;
     let changed = textOf(doc) !== textOf(mine);
-    if (seen !== fromHere) {
-      // Something was ticked while that was on its way: it goes on top, and is sent in the next round.
+    if (seen !== fromHere || textOf(sharedOf(host.state())) !== textOf(mine)) {
+      // Something was ticked, here or in another window, while that was on its way: it goes on top, and is sent in the next round.
       next = mergeInto(host.state(), mine, doc, host.now()).state;
       changed = true;
+      sent = -1;
       soon();
     } else {
       sent = fromHere;
@@ -283,6 +289,10 @@ export function createSync(host) {
           }
           if (!isOn()) return false;
         }
+        if (!isOn()) {
+          set('idle');
+          return false;
+        }
         st.last = toDate(host.now()).toISOString();
         keep();
         set('idle');
@@ -317,6 +327,7 @@ export function createSync(host) {
   }
 
   function forget() {
+    turn += 1;
     if (timer) timer();
     timer = null;
     agreed = null;

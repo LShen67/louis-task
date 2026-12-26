@@ -146,7 +146,7 @@ function digestCard(app, mem, day) {
   let sentence = dg.sentence;
   if (!isToday) {
     sentence = dg.did.length
-      ? sentence.replace(/\btoday\b/g, 'yesterday')
+      ? sentence.replace(/\bthis morning\b/g, 'yesterday morning').replace(/\btoday\b/g, 'yesterday')
       : 'Nothing was ticked yesterday. No need to mention it.';
   }
   const card = ui.card({ title: isToday ? "Today's digest" : "Yesterday's digest", id: 'home-digest' },

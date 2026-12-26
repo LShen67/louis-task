@@ -144,9 +144,11 @@ function openTaskForm(app, taskId) {
     ui.stepper({ value: Math.max(5, Math.min(20, d.fullMinutes)), min: 5, max: 20, label: 'Full session in minutes', onChange: (n) => { d.fullMinutes = n; touch('timer'); matchDoneMeans(n); } }));
   // The usual "Done means" line names the length: keep the two in step, unless the family wrote its own line.
   function matchDoneMeans(n) {
-    const usual = /^\d+( minutes of playing \(\d+ on a busy day\)\.)$/;
-    if (!usual.test(d.doneMeans)) return;
-    d.doneMeans = d.doneMeans.replace(usual, n + '$1');
+    const mini = (timer.type === 'music' && Number(timer.miniMinutes)) || 5;
+    const was = /^\d+ minutes of playing(?: \((\d+) on a busy day\))?\.$/.exec(d.doneMeans);
+    if (!was) return;
+    const short = Number(was[1]) || mini;
+    d.doneMeans = n + ' minutes of playing' + (short < n ? ' (' + short + ' on a busy day)' : '') + '.';
     touch('doneMeans');
     const box = document.getElementById('task-done-means');
     if (box) box.value = d.doneMeans;

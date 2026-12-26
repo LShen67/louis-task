@@ -628,6 +628,11 @@ export function nextId(state, prefix, width) {
   return prefix + String(state.meta.seq).padStart(width, '0') + (state.meta.tag || '');
 }
 
+/** Does this entry count when his earnings are added up? A correction does when it takes back a task, not coins that were a gift. */
+export function countsAsEarned(e) {
+  return e.type === 'earn' || e.type === 'bonus' || e.type === 'undo' || (e.type === 'correction' && !!e.taskId);
+}
+
 /** Is this an id of that kind? */
 export function isId(prefix, id) {
   return typeof id === 'string' && id.startsWith(prefix) && /^\d+(?:[a-z][a-z0-9]{2,5})?$/.test(id.slice(prefix.length));

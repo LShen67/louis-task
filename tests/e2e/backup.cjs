@@ -48,7 +48,8 @@ L.run(async (browser) => {
   {
     const ctx = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(WED, '10:00') }));
     const page = ctx.page;
-    await L.seed(page, { start: L.at('2027-01-04', '06:45'), build: BUILD });
+    // Straight to the grown-ups' pages: on Today he would be shown what arrived, and the backup must still hold it.
+    await L.seed(page, { start: L.at('2027-01-04', '06:45'), build: BUILD, hash: '#/parent/settings?more=1' });
     await L.clearMoment(page);
     await L.unlock(page, '#/parent/settings?more=1');
     check('before any export Settings says no backup has been saved', /No backup has been saved from this device yet/.test(await L.text(page, '#set-backup-last')));

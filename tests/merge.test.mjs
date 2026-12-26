@@ -234,3 +234,31 @@ test('coins a grown-up adds on one device reach the other once, and are taken ba
   settle(cloud, devices, now);
   assert.deepEqual(devices.map((d) => rules.wallet(d.state).balance), [0, 0]);
 });
+
+test('merge: one eye break ticked on two devices pays once, and the most for a day holds for both together', () => {
+  let { cloud, devices: [a, b] } = family(setup());
+  ok(rules.focusAlready(a.state, { taskId: 'focus', now: at(MON, '12:00') }));
+  ok(rules.focusAlready(b.state, { taskId: 'focus', now: at(MON, '12:02') }));
+  settle(cloud, [a, b], at(MON, '13:00'));
+  assert.equal(balance(a.state), 10);
+  ({ cloud, devices: [a, b] } = family(setup()));
+  for (const time of ['12:00', '13:00', '14:00']) {
+    ok(rules.focusAlready(a.state, { taskId: 'focus', now: at(MON, time) }));
+    ok(rules.focusAlready(b.state, { taskId: 'focus', now: at(MON, time.replace(':00', ':30')) }));
+  }
+  settle(cloud, [a, b], at(MON, '15:00'));
+  assert.equal(balance(b.state), 30);
+});
+
+test('merge: a card that came on with an update and was switched off stays off when another device updates later', () => {
+  const old = setup();
+  Object.assign(old.tasks.find((t) => t.id === 'bed'), { name: 'In bed on time', kind: 'must', active: false });
+  old.shop.set = 8;
+  const copy = () => JSON.parse(JSON.stringify(old));
+  const a = rules.sanitize(copy(), at(TUE, '08:00')).state;
+  assert.equal(a.tasks.find((t) => t.id === 'bed').active, true);
+  ok(rules.setTaskActive(a, { taskId: 'bed', active: false, now: at(TUE, '08:01') }));
+  const b = rules.sanitize(copy(), at(TUE, '18:00')).state;
+  const both = mergeInto(b, sharedOf(old), sharedOf(a), at(TUE, '18:00')).state;
+  assert.equal(both.tasks.find((t) => t.id === 'bed').active, false);
+});

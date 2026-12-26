@@ -463,3 +463,11 @@ test('older data: the bedtime card is switched on as "In bed by 8:30", once, unl
   assert.deepEqual([own.name, own.kind, own.active], ['Lights out', 'must', false]);
   assert.equal(bedOf(load(old({ coins: 25 }), at(MON, '20:00'))).coins, 25, 'the coins a grown-up set stay');
 });
+
+test('older data: an update brings each change in once, never over what a grown-up chose after it', () => {
+  const d = JSON.parse(JSON.stringify(setup()));
+  d.shop.set = 8;
+  for (const id of ['chess', 'play']) d.tasks.find((t) => t.id === id).coins = 10;
+  const { state } = rules.sanitize(d, at(MON, '08:00'));
+  assert.deepEqual(['chess', 'play'].map((id) => state.tasks.find((t) => t.id === id).coins), [10, 10]);
+});

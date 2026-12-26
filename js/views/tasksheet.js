@@ -9,7 +9,8 @@
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import * as rules from '../rules.js';
-import { SKIP_REASONS, FOCUS_ACTIVITIES } from '../defaults.js';
+import { SKIP_REASONS, FOCUS_ACTIVITIES, isScheduled } from '../defaults.js';
+import { addDays } from '../time.js';
 
 const FACES = ['tired', 'tricky', 'no-time'];
 
@@ -174,12 +175,17 @@ function fact(icon, label, text) {
     ui.h('div.td-fact__main', null, ui.h('span.td-fact__label', null, label), ui.h('span.td-fact__text', null, text)));
 }
 
-function statusLine(card) {
+/** Will this card be on tomorrow's list too? */
+function backTomorrow(app, card) {
+  return isScheduled(app.state, card.task, addDays(rules.today(app.state, app.now()), 1));
+}
+
+function statusLine(app, card) {
   if (card.status === 'solo') return ['starSvg', 'You did this by yourself today.'];
   if (card.status === 'reminded') return ['tickSvg', 'Done today, with a reminder.'];
   if (card.status === 'done') return ['tickSvg', 'Done today.'];
   if (card.status === 'pending') return ['coinSvg', 'On its way. A grown-up will take a look.'];
-  if (card.status === 'skipped') return ['leafSvg', `Not today: ${card.skip ? card.skip.label : 'folded away'}. It will be here tomorrow.`];
+  if (card.status === 'skipped') return ['leafSvg', `Not today: ${card.skip ? card.skip.label : 'folded away'}.${backTomorrow(app, card) ? ' It will be here tomorrow.' : ''}`];
   if (card.status === 'nextDay') return [null, 'You can collect this one tomorrow.'];
   return null;
 }
@@ -250,7 +256,7 @@ export function openTaskSheet(app, taskId, opts) {
       return;
     }
     sheet.close();
-    app.toast(reason === 'none-set' ? 'OK. Nothing set today.' : 'OK. It will be here tomorrow.');
+    app.toast(reason === 'none-set' ? 'OK. Nothing set today.' : backTomorrow(app, findCard(app, taskId).card) ? 'OK. It will be here tomorrow.' : 'OK. Not today.');
     if (result.events && result.events.length) app.celebrate(result.events, { onClose: backToCard });
     else backToCard();
   }
@@ -374,7 +380,7 @@ export function openTaskSheet(app, taskId, opts) {
     if (todo && card.timer && card.timer.type === 'music' && card.timer.miniCoins !== card.timer.fullCoins) {
       meta.append(ui.h('span.td-sheet__mini', null, `or ${ui.fmt(card.timer.miniCoins)} for a mini`));
     }
-    const status = statusLine(card);
+    const status = statusLine(app, card);
     if (status) {
       meta.append(ui.h('p.td-sheet__status', { dataset: { status: card.status } },
         status[0] ? stamp(status[0], 'td-sheet__stamp') : ui.h('span.emoji', { 'aria-hidden': 'true' }, '🌙'),
@@ -454,7 +460,9 @@ export function openTaskSheet(app, taskId, opts) {
       }));
       if (card.timer.type === 'music') {
         acts.append(ui.h('p.td-acts__hint', null,
-          `The full ${ui.fmt(card.timer.fullMinutes)} minutes, or a mini from ${ui.fmt(card.timer.miniMinutes)}.`));
+          card.timer.miniMinutes < card.timer.fullMinutes
+            ? `The full ${ui.fmt(card.timer.fullMinutes)} minutes, or a mini from ${ui.fmt(card.timer.miniMinutes)}.`
+            : `${ui.plural(card.timer.fullMinutes, 'minute', 'minutes')} in all.`));
       }
       if (canSay) {
         acts.append(alreadyButton(() => {
@@ -464,9 +472,10 @@ export function openTaskSheet(app, taskId, opts) {
       }
     } else if (todo && fun) {
       acts.append(ui.button(isPlayTask(card) ? 'We played' : 'Done', {
-        icon: '✅', big: true, block: true, id: 'td-done-fun', disabled: !card.canTick,
+        icon: '✅', big: true, block: true, id: 'td-done-fun', disabled: !card.canTick || !ready,
         onClick: () => tick(null),
       }));
+      if (card.canTick && !ready && hint) acts.append(ui.h('p.td-acts__hint', { id: 'td-hint' }, hint));
     } else if (todo) {
       acts.append(doneButtons({ disabled: !card.canTick || !ready, onPick: (how) => tick(how) }));
       if (card.canTick && !ready && hint) acts.append(ui.h('p.td-acts__hint', { id: 'td-hint' }, hint));

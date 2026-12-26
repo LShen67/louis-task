@@ -4,7 +4,7 @@
 import { toDate, addDays, shopIsOpen, parts, fmtHm, diffDays, dayKey, minutesOf } from './time.js';
 import {
   MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, shelfRoom, UNDO_MINUTES,
-  appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn,
+  appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn, countsAsEarned,
 } from './defaults.js';
 import { balanceOf } from './levels.js';
 
@@ -88,7 +88,7 @@ export function typicalDay(state, now) {
     const used = new Set();
     let sum = 0;
     for (const e of state.ledger) {
-      if (e.day >= from && e.day < today && (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo')) {
+      if (e.day >= from && e.day < today && countsAsEarned(e)) {
         sum += e.amount;
         used.add(e.day);
       }

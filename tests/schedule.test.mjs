@@ -436,3 +436,13 @@ test('schedule: yesterday\'s evening card, answered this morning, pays what it s
     assert.equal(task(state, 'help').coinsPrev, null, 'the old price is dropped after a week');
   }
 });
+
+test('schedule: switching the last open cards off makes the day count at once', () => {
+  const state = setup({ tasksOn: ['brush-am', 'piano', 'violin'] });
+  ok(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now: at(MON, '16:00') }));
+  assert.equal(state.days[MON].sunny, false);
+  ok(rules.setTaskActive(state, { taskId: 'piano', active: false, now: at(MON, '16:01') }));
+  ok(rules.saveTask(state, { task: { id: 'violin', active: false }, now: at(MON, '16:02') }));
+  assert.equal(state.days[MON].sunny, true);
+  assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone', 'captain']);
+});

@@ -1195,3 +1195,6 @@
 .pa-more {
   margin-top: var(--s-4);
 }
+#home-added {
+  overflow-wrap: anywhere;
+}

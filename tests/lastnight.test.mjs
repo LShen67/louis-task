@@ -231,3 +231,12 @@ test('last night: "In bed by 8:30" can be collected all the next day, and a late
   assert.equal(day(false), 10);
   assert.equal(day(true), 0);
 });
+
+test('last night: a card with a new name is asked about by that name', () => {
+  const state = setup({ tasksOn: ['brush-am', 'bed'] });
+  ok(rules.saveTask(state, { task: { id: 'bed', name: 'In bed by 8:30', note: 'x' }, now: at(MON, '08:00') }));
+  assert.equal(state.tasks.find((t) => t.id === 'bed').ask, 'In bed by 8:30 last night?', 'the same name changes nothing');
+  ok(rules.saveTask(state, { task: { id: 'bed', name: 'In bed by 9:00' }, now: at(MON, '08:00') }));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(rules.lastNight(state, at(TUE, '07:05')).cards.find((c) => c.taskId === 'bed').question, 'In bed by 9:00 last night?');
+});

@@ -538,3 +538,37 @@ test('timers: an eye break he has already had pays up to the daily cap, and not 
   bad(rules.focusAlready(state, { taskId: 'focus', now: at(MON, '19:30') }), 'goodnight');
   checkInvariants(state, now, []);
 });
+
+test('Goodnight: a timer started with the app opened just before it goes on, and one past midnight counts for its own day', () => {
+  let state = setup();
+  ok(rules.startTimer(state, { taskId: 'violin', now: at(MON, '18:58'), open: true }));
+  ok(rules.tick(state, at(MON, '19:05')));
+  assert.ok(state.timer);
+  ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', now: at(MON, '19:09') }));
+  state = setup();
+  ok(rules.startTimer(state, { taskId: 'violin', now: at(MON, '23:55'), open: true }));
+  ok(rules.tick(state, at(TUE, '00:01')));
+  ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', now: at(TUE, '00:06') }));
+  assert.ok(state.days[MON].ticks.violin);
+  ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', already: true, now: at(TUE, '16:00') }));
+});
+
+test('timers: a grown-up who ticks the task, or changes its timer, puts a running timer away', () => {
+  const state = setup();
+  const now = at(MON, '16:00');
+  ok(rules.startTimer(state, { taskId: 'violin', now }));
+  ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', by: 'parent', now: plus(now, 60) }));
+  assert.equal(state.timer, null);
+  ok(rules.startTimer(state, { taskId: 'piano', now }));
+  ok(rules.saveTask(state, { task: { id: 'piano', note: 'Scales' }, now: plus(now, 60) }));
+  assert.equal(state.timer.taskId, 'piano');
+  ok(rules.saveTask(state, { task: { id: 'piano', timer: { type: 'none' } }, now: plus(now, 70) }));
+  assert.equal(state.timer, null);
+});
+
+test('timers: a session no longer than its mini has one length and pays in full', () => {
+  const state = setup();
+  ok(rules.saveTask(state, { task: { id: 'piano', timer: { type: 'music', fullMinutes: 5, miniMinutes: 5, miniCoins: 10 } }, now: at(MON, '15:00') }));
+  const t = card(state, MON, 'piano', at(MON, '16:00')).timer;
+  assert.equal(t.miniCoins, t.fullCoins);
+});

@@ -215,11 +215,14 @@ function evaluateDay(state, day, at, ctx) {
     d.sunny = true;
     const total = sunnyTotal(state);
     events.push({ type: 'sunny', day, total });
-    if (total > 0 && total % SUN_CHEST_EVERY === 0) {
-      const key = `sunChest:${total}`;
-      if (!bonusActive(state, key)) {
+    // Also a chest that went back with an "Oops, undo", when another day has become sunny in the meantime.
+    const reached = Math.floor(total / SUN_CHEST_EVERY) * SUN_CHEST_EVERY;
+    if (reached > 0) {
+      const key = `sunChest:${reached}`;
+      const again = state.ledger.some((e) => e.type === 'bonus' && e.key === key);
+      if ((total === reached || again) && !bonusActive(state, key)) {
         events.push(payBonus(state, {
-          sub: 'sunChest', key, amount: SUN_CHEST_BONUS, day, at, cause, away, reason: `${total} sunny days`,
+          sub: 'sunChest', key, amount: SUN_CHEST_BONUS, day, at, cause, away, reason: `${reached} sunny days`,
         }));
       }
     }
@@ -250,6 +253,12 @@ export function settleDays(state, days, now) {
   const events = [];
   for (const day of [...days].sort()) events.push(...evaluateDay(state, day, at, { cause: null, away: true }));
   return finish(state, at, events, true);
+}
+
+/** A grown-up changed the list: with fewer cards on it, what he has ticked today may now be a sunny day or all of it. */
+function settleToday(state, at) {
+  const events = evaluateDay(state, appDay(state, at), at, { cause: null, away: true });
+  if (events.length) finish(state, at, events, true);
 }
 
 /** Marks that are kept, but not shown to him. */
@@ -319,8 +328,10 @@ function musicLengths(task) {
 export function completeTask(state, { taskId, day, how, variant, job, now, by, already } = {}) {
   const at = toDate(now);
   const t = appDay(state, at);
-  const theDay = day || t;
   const isParent = by === 'parent';
+  // A timer that ran past midnight belongs to the day it was started on.
+  const late = !day && !isParent && !!state.timer && state.timer.taskId === taskId && state.timer.day === addDays(t, -1);
+  const theDay = late ? state.timer.day : day || t;
   const task = findTask(state, taskId);
   if (!task) return no('no-task');
   if (task.kind === 'focus') return no('use-timer');
@@ -329,7 +340,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
     if (theDay > t) return no('future-day');
     if (diffDays(t, theDay) > PARENT_DAYS) return no('too-old');
   } else {
-    const gate = childGate(state, task, theDay, at);
+    const gate = late ? null : childGate(state, task, theDay, at);
     if (gate) return no(gate);
   }
   if (!isScheduled(state, task, theDay)) return no('not-scheduled');
@@ -347,7 +358,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
   let kindOfSession = null;
   if (timerType === 'music') kindOfSession = variant === 'mini' ? 'mini' : (variant === 'full' ? 'full' : null);
   let usedTimer = false;
-  if (!isParent && !already && theDay === t && (timerType === 'brush' || timerType === 'music')) {
+  if (!isParent && !already && (theDay === t || late) && (timerType === 'brush' || timerType === 'music')) {
     const tm = state.timer;
     if (!tm || tm.taskId !== taskId) return no('need-timer');
     const elapsed = (at.getTime() - new Date(tm.startedAt).getTime()) / 1000;
@@ -396,7 +407,9 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
       quiet: task.kind === 'fun', day: theDay, name,
     });
   }
-  if (usedTimer || (already && state.timer && state.timer.taskId === taskId)) state.timer = null;
+  // Ticked with it, without it or by a grown-up: its timer has nothing left to do.
+  const own = state.timer && state.timer.taskId === taskId;
+  if (own && (usedTimer || already || (state.timer.day || t) === theDay)) state.timer = null;
   events.push(...evaluateDay(state, theDay, at, { cause: tick.id, away: isParent }));
   return done(finish(state, at, events, isParent), { tickId: tick.id, tick, day: theDay });
 }
@@ -457,6 +470,9 @@ export function undoTick(state, { tickId, now } = {}) {
   }
   removeTick(state, found);
   const d = state.days[day];
+  // A bonus that stays now hangs on the last tick that is left, so undoing that one takes it back too.
+  const left = Object.values(d.ticks).flat().sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  for (const e of state.ledger) if (left && e.type === 'bonus' && e.cause === tick.id && !cost.bonuses.includes(e)) e.cause = left.id;
   if (d.sunny && !dayFacts(state, day).qualifies) d.sunny = false;
   return done(finish(state, at, [], false), { undone: { taskId, day, amount: cost.total } });
 }
@@ -599,6 +615,7 @@ export function startTimer(state, { taskId, activity, now, replace, open } = {})
     lookStartedAt: null, lookMode: null,
     activity: type === 'focus' ? act : null,
     day: t,
+    open: !!open,
     lookSeconds: type === 'focus' ? f.lookSeconds : null,
   };
   return done([], { timer: timerView(state, at), resumed: false });
@@ -620,7 +637,7 @@ export function timerView(state, now) {
   const started = new Date(tm.startedAt).getTime();
   const elapsed = Math.max(0, Math.floor((at.getTime() - started) / 1000));
   const base = {
-    type: tm.type, taskId: tm.taskId, name: nameOf(state, task), icon: task ? task.icon : '⏱️',
+    type: tm.type, taskId: tm.taskId, name: nameOf(state, task), icon: task ? task.icon : '⏱️', kind: task ? task.kind : 'must',
     startedAt: tm.startedAt, elapsed, day: tm.day || appDay(state, at),
   };
   if (tm.type === 'brush') {
@@ -636,7 +653,7 @@ export function timerView(state, now) {
     const day = base.day;
     return {
       ...base, miniAt: mini, fullAt: full, miniReached: elapsed >= mini, fullReached: elapsed >= full,
-      miniCoins: task ? miniCoinsOn(task, day) : MIN_COINS, fullCoins: task ? coinsOn(task, day) : MIN_COINS,
+      miniCoins: task ? (mini < full ? miniCoinsOn(task, day) : coinsOn(task, day)) : MIN_COINS, fullCoins: task ? coinsOn(task, day) : MIN_COINS,
       note: task ? task.note || '' : '', canFinish: elapsed >= mini,
     };
   }
@@ -775,9 +792,12 @@ function logFocus(state, task, at, { late, activity, lookMode }) {
 
 const NIGHT_TIMER_MS = 60 * 60000;
 
-/** Is a timer running that was started during Goodnight? Only possible while a grown-up has the app open. */
+/** Is a timer running that was started while a grown-up had the app open during Goodnight, or in the 10 minutes before it? */
 export function startedAtNight(state) {
-  return !!state.timer && isGoodnight(state.settings, new Date(state.timer.startedAt));
+  const tm = state.timer;
+  if (!tm) return false;
+  const started = new Date(tm.startedAt).getTime();
+  return isGoodnight(state.settings, new Date(started)) || (!!tm.open && isGoodnight(state.settings, new Date(started + 10 * 60000)));
 }
 
 /**
@@ -1279,7 +1299,14 @@ export function saveTask(state, { task: src, now } = {}) {
     draft.active = on;
   }
   settleTask(draft);
+  // His questions and praise say what the card was called: under a new name they are made from that name.
+  if (draft.name !== existing.name) {
+    if (src.ask === undefined) draft.ask = '';
+    if (src.past === undefined) draft.past = '';
+  }
+  if (state.timer && state.timer.taskId === existing.id && draft.timer.type !== state.timer.type) state.timer = null;
   Object.assign(existing, draft);
+  settleToday(state, at);
   return done([], { task: existing, notes, coinsFrom, created: false });
 }
 
@@ -1292,6 +1319,7 @@ export function setTaskActive(state, { taskId, active, now } = {}) {
   if (on && task.stage === 'graduated') return no('graduated');
   if (on && !task.active) task.activeFrom = appDay(state, at);
   task.active = on;
+  settleToday(state, at);
   return done([], { task });
 }
 
@@ -1412,6 +1440,7 @@ export function saveSettings(state, { patch, now } = {}) {
     state.meta.lastSeenDay = dayKey(at);
     state.meta.clockOdd = false;
   }
+  if (state.meta.setupDone) settleToday(state, at);
   return done([], { settings: state.settings });
 }
 
@@ -1685,7 +1714,7 @@ export function dayView(state, day, now, { open } = {}) {
       } else {
         const { full, mini } = musicLengths(task);
         timer = {
-          type: 'music', fullMinutes: full / 60, miniMinutes: mini / 60, miniCoins: miniCoinsOn(task, theDay), fullCoins: coins,
+          type: 'music', fullMinutes: full / 60, miniMinutes: mini / 60, miniCoins: mini < full ? miniCoinsOn(task, theDay) : coins, fullCoins: coins,
           running, elapsed, miniReached: running && elapsed >= mini, fullReached: running && elapsed >= full,
           finished: running && elapsed >= mini,
         };
@@ -2244,8 +2273,10 @@ export function sanitize(input, now) {
     tasks.push(t);
   });
   // Saved by an earlier version: the card "Eat without using hands", the bedtime card and the present rewards are brought in, once.
+  // Each change belongs to one version, so it is brought in once and never over what a grown-up chose since.
   const older = isObj(s.shop) && s.shop.set !== REWARD_SET;
-  const eating = older ? tasks.find((x) => x.id === 'cutlery' && x.name === CUTLERY_BEFORE) : null;
+  const from = older ? Number(s.shop.set) || 1 : REWARD_SET;
+  const eating = from < 6 ? tasks.find((x) => x.id === 'cutlery' && x.name === CUTLERY_BEFORE) : null;
   if (eating) for (const k of ['name', 'doneMeans', 'ask', 'past']) eating[k] = libById.get('cutlery')[k];
   const bed = older ? tasks.find((x) => x.id === 'bed' && x.name === BED_BEFORE && x.stage === 'earning') : null;
   if (bed) {
@@ -2255,10 +2286,10 @@ export function sanitize(input, now) {
     if (!bed.active) Object.assign(bed, { active: true, activeFrom: m.lastSeenDay });
     settleTask(bed);
   }
-  for (const x of older ? tasks : []) {
+  for (const x of from < 8 ? tasks : []) {
     if (x.coins === COINS_BEFORE[x.id] && !x.coinsNext) x.coins = libById.get(x.id).coins;
   }
-  for (const x of older ? tasks.filter((y) => ['piano', 'violin'].includes(y.id)) : []) {
+  for (const x of from < 7 ? tasks.filter((y) => ['piano', 'violin'].includes(y.id)) : []) {
     if (x.timer.type !== 'music' || x.timer.fullMinutes !== MUSIC_BEFORE.fullMinutes || x.timer.miniMinutes !== MUSIC_BEFORE.miniMinutes) continue;
     const { fullMinutes, miniMinutes } = libById.get(x.id).timer;
     Object.assign(x.timer, { fullMinutes, miniMinutes });

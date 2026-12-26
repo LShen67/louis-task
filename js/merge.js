@@ -135,8 +135,25 @@ function joinTick(b, m, t) {
   return out;
 }
 
+/**
+ * Eye breaks can be had several times a day, but one break ticked on two devices is one break, and no more are paid
+ * than the most for a day. What is new here gives way to what the shared copy has.
+ */
+function joinBreaks(ticks, before, there, focus, swapped) {
+  const at = (x) => new Date(x.at).getTime();
+  const paid = ticks.filter((x) => x.paid && (there.has(x.id) || before.has(x.id)));
+  return ticks.filter((x) => {
+    if (!x.paid || there.has(x.id) || before.has(x.id)) return true;
+    const twin = paid.find((y) => Math.abs(at(x) - at(y)) < focus.minutes * 60000 && there.has(y.id) && !before.has(y.id))
+      || (paid.length >= focus.paidPerDay ? paid[paid.length - 1] : null);
+    if (twin) swapped.set(x.id, twin.id);
+    else paid.push(x);
+    return !twin;
+  });
+}
+
 /** One day. `swapped` collects ticks from here that gave way to the same tick made elsewhere: id -> the id that stays. */
-function joinDay(b, m, t, focusIds, swapped) {
+function joinDay(b, m, t, focusIds, swapped, focus) {
   const old = b || {};
   const out = { ...fields(b, m, t), ticks: {}, skips: fields(old.skips, m.skips, t.skips), steps: {} };
   for (const id of new Set([...Object.keys(m.skips || {}), ...Object.keys(t.skips || {})])) {
@@ -156,7 +173,7 @@ function joinDay(b, m, t, focusIds, swapped) {
       const stays = ticks.find((x) => there.has(x.id)) || ticks[0];
       for (const x of ticks) if (x !== stays) swapped.set(x.id, stays.id);
       ticks = [stays];
-    }
+    } else if (focusIds.has(id)) ticks = joinBreaks(ticks, byId((old.ticks || {})[id]), byId((t.ticks || {})[id]), focus, swapped);
     if (ticks.length) {
       out.ticks[id] = ticks;
       delete out.skips[id];
@@ -165,10 +182,10 @@ function joinDay(b, m, t, focusIds, swapped) {
   return out;
 }
 
-function joinDays(b, m, t, focusIds, swapped, gone) {
+function joinDays(b, m, t, focusIds, swapped, gone, focus) {
   const out = {};
   for (const day of [...new Set([...Object.keys(t), ...Object.keys(m)])].sort()) {
-    if (m[day] && t[day]) out[day] = joinDay(b && b[day], m[day], t[day], focusIds, swapped);
+    if (m[day] && t[day]) out[day] = joinDay(b && b[day], m[day], t[day], focusIds, swapped, focus);
     else if (t[day]) out[day] = t[day];
     else if (!(b && b[day]) && !gone(day)) out[day] = m[day];     // otherwise it has been folded into the totals
   }
@@ -390,7 +407,7 @@ function mergeShared(b, m, t) {
   s.tasks = list(base.tasks, m.tasks, t.tasks, (x, y, z) => together(fields(x, y, z), x, y, z, ['coins', 'coinsNext', 'coinsNextFrom', 'coinsPrev', 'coinsPrevUntil']))
     .sort((x, y) => x.order - y.order).map((x, i) => ({ ...x, order: i + 1 }));
   const focusIds = new Set(s.tasks.filter((x) => x.kind === 'focus').map((x) => x.id));
-  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone);
+  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone, { minutes: 20, paidPerDay: 3, ...s.settings.focus });
   s.ledger = joinLedger(base.ledger, m.ledger, t.ledger, gone, mineNew);
   s.archive = t.archive;                    // only a device that is sharing folds old days away, just before it shares
   s.shop = {
@@ -445,6 +462,12 @@ function announce(s, local, theirs) {
  * that is not known (then nothing is removed). Nothing passed in is changed. -> { state, notes }
  */
 export function mergeInto(state, base, theirs, now) {
+  // A copy from before an update gets the update's own changes first, so they do not look like something a grown-up did.
+  const present = (d) => (!d || !d.shop || d.shop.set === REWARD_SET ? d : sharedOf(sanitize(withLocal(d, state), now).state));
+  return mergePresent(state, present(base), present(theirs), now);
+}
+
+function mergePresent(state, base, theirs, now) {
   const mine = sharedOf(state);
   let doc = theirs;
   let days = null;

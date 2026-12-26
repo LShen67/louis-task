@@ -86,8 +86,11 @@ L.run(async (browser) => {
     await page.evaluate(() => window.ltApp.go('#/shop'));
     await page.waitForTimeout(100);
     check('everything else is closed', (await L.route(page)) === 'goodnight');
-    await page.evaluate(() => window.ltApp.go('#/timer'));
+    await page.evaluate(() => window.ltApp.go('#/parent'));
+    await page.waitForFunction(() => window.ltApp.route.name === 'pin');
+    await page.evaluate(() => window.ltApp.go('#/today'));
     await page.waitForFunction(() => window.ltApp.route.name === 'timer');
+    check('back from the PIN pad the running timer is still there', true);
     const held = await balance();
     await L.forward(page, 5 * 60000 + 2000, 800);
     await page.click('#tm-full');

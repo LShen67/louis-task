@@ -163,6 +163,14 @@ function setCorners(face, quarter, finished) {
   });
 }
 
+/** How it went, for a must-do; one "Done" for something on the Fun shelf, which has no stars. */
+function answerNode(view, onPick) {
+  if (view.kind === 'fun') {
+    return ui.h('div.tm-answer', null, ui.button('Done', { icon: '✅', big: true, block: true, id: 'tm-done-fun', onClick: () => onPick(null) }));
+  }
+  return ui.h('div.tm-answer', null, askHeader('How did it go?', 'tm-help'), doneButtons({ idPrefix: 'tm-done', onPick }));
+}
+
 function stopLink(label, onClick) {
   return ui.button(label || 'Stop', { kind: 'link', id: 'tm-stop', class: 'tm-stop', onClick });
 }
@@ -291,9 +299,7 @@ function drawBrush(app, root, view, mem) {
     body.append(ring,
       ui.h('h2.tm-title', { id: 'tm-title' }, "Spit, don't rinse."),
       ui.h('p.tm-lead', null, 'The timer has finished.'),
-      ui.h('div.tm-answer', null,
-        askHeader('How did it go?', 'tm-help'),
-        doneButtons({ idPrefix: 'tm-done', onPick: (how) => finishTask(app, mem, view, how) })));
+      answerNode(view, (how) => finishTask(app, mem, view, how)));
     return null;
   }
 
@@ -335,7 +341,7 @@ function drawMusic(app, root, view, mem) {
     class: 'tm-ring--music',
   });
   const legend = ui.h('ul.tm-legend', null,
-    ui.h('li', { class: ['tm-legend__item', view.miniReached && 'is-on'], dataset: { mark: 'mini' } },
+    view.miniAt >= view.fullAt ? null : ui.h('li', { class: ['tm-legend__item', view.miniReached && 'is-on'], dataset: { mark: 'mini' } },
       ui.h('span.tm-legend__mark', { 'aria-hidden': 'true' }),
       ui.h('span', null, `Mini at ${ui.fmtClock(view.miniAt)}`), ui.coins(view.miniCoins, { size: 'sm' })),
     ui.h('li', { class: ['tm-legend__item', view.fullReached && 'is-on'], dataset: { mark: 'full' } },
@@ -347,9 +353,7 @@ function drawMusic(app, root, view, mem) {
     const variant = view.fullReached ? 'full' : mem.ask.variant;
     body.append(
       ui.h('h2.tm-title', { id: 'tm-title' }, variant === 'full' ? 'Full session done.' : 'A mini session.'),
-      ui.h('div.tm-answer', null,
-        askHeader('How did it go?', 'tm-help'),
-        doneButtons({ idPrefix: 'tm-done', onPick: (how) => finishTask(app, mem, view, how, view.fullReached ? 'full' : variant) })));
+      answerNode(view, (how) => finishTask(app, mem, view, how, view.fullReached ? 'full' : variant)));
     if (!view.fullReached) {
       body.append(ui.button('Keep playing', {
         kind: 'link', id: 'tm-keep',

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { weekSummary } from '../js/insight.js';
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
 import * as shop from '../js/shop.js';
@@ -453,4 +454,42 @@ test('undo: a bonus stays when the day has earned it without that tap, and nothi
   assert.ok(!again.events.some((e) => e.type === 'bonus'), 'no bonus is paid twice');
   assert.equal(rules.wallet(state).balance, before);
   checkInvariants(state, at(FRI, '16:45'), []);
+});
+
+test('undo: when every star is undone, in any order, the Captain bonus goes too', () => {
+  const state = setup();
+  const ids = ['brush-am', 'piano', 'violin', 'brush-pm'].map((taskId, i) => ok(rules.completeTask(state, { taskId, how: 'solo', already: true, now: at(MON, `16:0${i}`) })).tickId);
+  for (const i of [2, 3, 1, 0]) ok(rules.undoTick(state, { tickId: ids[i], now: at(MON, '16:05') }));
+  assert.equal(rules.wallet(state).balance, 0);
+});
+
+test('undo: a Sun chest taken back comes again, also when another day became sunny in the meantime', () => {
+  const state = setup();
+  const dayOf = (i) => `2027-01-0${4 + i}`;
+  const tick = (day, taskId, time) => ok(rules.completeTask(state, { taskId, how: 'solo', already: true, now: at(day, time) }));
+  for (let i = 0; i < 4; i += 1) for (const id of ['brush-am', 'piano', 'violin']) tick(dayOf(i), id, '16:00');
+  for (const id of ['brush-am', 'piano']) tick(dayOf(4), id, '16:00');
+  const today = dayOf(5);
+  ok(rules.tick(state, at(today, '08:00')));
+  for (const id of ['brush-am', 'piano']) tick(today, id, '08:01');
+  const chest = () => state.ledger.filter((e) => e.sub === 'sunChest').reduce((s, e) => s + e.amount, 0);
+  const third = tick(today, 'violin', '08:02');
+  assert.equal(chest(), 30);
+  ok(rules.completeTask(state, { taskId: 'brush-pm', day: dayOf(4), how: 'solo', now: at(today, '08:03') }));
+  ok(rules.undoTick(state, { tickId: third.tickId, now: at(today, '08:04') }));
+  assert.equal(chest(), 0);
+  tick(today, 'violin', '08:05');
+  assert.equal(chest(), 30);
+});
+
+test('correction: coins taken back for a task do not count as earned', () => {
+  const state = setup();
+  ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '16:00') }));
+  const entry = state.ledger.find((e) => e.taskId === 'chess');
+  ok(rules.addCoins(state, { amount: 50, now: at(MON, '16:01') }));
+  ok(rules.correctEntry(state, { ledgerId: entry.id, reason: 'tapped', now: at(MON, '16:05') }));
+  assert.equal(weekSummary(state, MON).earned, 0);
+  ok(rules.takeBackAdded(state, { ledgerId: state.ledger.find((e) => e.type === 'gift').id, now: at(MON, '16:06') }));
+  ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '16:10') }));
+  assert.equal(weekSummary(state, MON).earned, entry.amount);
 });

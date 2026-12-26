@@ -371,3 +371,37 @@ test('sync: random changes, lost connections and reopened apps end the same ever
     alike(hub, ...devices);
   }
 }));
+
+test('sync: something ticked in another window while a sync is on its way is kept', () => withStorage(async () => {
+  const hub = new Hub();
+  const a = new Device(hub, setup(), at(MON, '16:00'));
+  await a.in(() => a.sync.connect(KEY));
+  a.do((s) => ok(doTask(s, 'brush-am', MON, '07:10')));
+  // The other window saves, and this one reads it: nobody here called changed().
+  hub.before = async () => { a.state = JSON.parse(JSON.stringify(a.state)); ok(doTask(a.state, 'piano', MON, '16:30')); };
+  await a.go(at(MON, '17:00'));
+  assert.ok(a.state.days[MON].ticks.piano && a.state.days[MON].ticks['brush-am']);
+  await a.go(at(MON, '17:01'));
+  alike(hub, a);
+}));
+
+test('sync: switched off while a sync is on its way, as before an import, nothing more is sent', () => withStorage(async () => {
+  const hub = new Hub();
+  const a = new Device(hub, setup(), at(MON, '16:00'));
+  await a.in(() => a.sync.connect(KEY));
+  const was = hub.files.get('progress.json').text;
+  const ask = hub.fetch;
+  hub.fetch = async (url, o) => {
+    hub.fetch = ask;
+    const r = await ask(url, o);
+    a.in(() => a.sync.leave({ forgetKey: false }));
+    a.state = setup();                                       // the backup that was brought in
+    ok(doTask(a.state, 'brush-am', MON, '07:10'));
+    return r;
+  };
+  a.do((s) => ok(doTask(s, 'piano', MON, '16:30')));
+  await a.go(at(MON, '17:00'));
+  assert.equal(hub.files.get('progress.json').text, was);
+  assert.equal(a.state.meta.synced, undefined);
+  assert.equal(a.in(() => a.sync.isOn()), false);
+}));

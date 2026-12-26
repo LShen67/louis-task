@@ -3,7 +3,7 @@
 
 import { toDate, addDays, diffDays, mondayOf, weekdayOf, weekdayName, dayLabel, isDayKey, dayKey } from './time.js';
 import {
-  SKIP_REASONS, appDay, tasksInOrder, isScheduled, taskName, fillNames, fmtCoins,
+  SKIP_REASONS, appDay, countsAsEarned, tasksInOrder, isScheduled, taskName, fillNames, fmtCoins,
 } from './defaults.js';
 import { sunnyTotal, levelView } from './levels.js';
 import { economyWarnings } from './shop.js';
@@ -74,7 +74,7 @@ export function weekSummary(state, monday) {
   let spent = 0;
   for (const e of state.ledger) {
     if (e.day < monday || e.day > end) continue;
-    if (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo') earned += e.amount;
+    if (countsAsEarned(e)) earned += e.amount;
     else if (e.type === 'spend' || e.type === 'refund') spent -= e.amount;
   }
   return { sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
@@ -272,7 +272,7 @@ export function digest(state, theDay) {
   }
   let coins = 0;
   for (const e of state.ledger) {
-    if (e.day === day && (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo')) coins += e.amount;
+    if (e.day === day && countsAsEarned(e)) coins += e.amount;
   }
 
   const pastOf = (item) => {

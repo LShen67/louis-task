@@ -309,6 +309,52 @@ L.run(async (browser) => {
     await c4.context.close();
   }
 
+  // A Fun task with a timer and steps; a full session as short as the mini; a card that is not on tomorrow.
+  {
+    const FRI = '2027-01-08';
+    const c5 = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(FRI, '16:00') }));
+    const p5 = c5.page;
+    await L.seed(p5, { start: L.at(FRI, '06:45'), build: `
+      kit.must(rules.saveTask(state, { task: { name: 'Drums', kind: 'fun', coins: 20, timer: { type: 'music', fullMinutes: 10, miniMinutes: 5, miniCoins: 10 } }, now }));
+      kit.must(rules.saveTask(state, { task: { name: 'Puzzle', kind: 'fun', coins: 20, steps: 2 }, now }));
+      kit.must(rules.saveTask(state, { task: { id: 'piano', timer: { type: 'music', fullMinutes: 5, miniMinutes: 5, miniCoins: 10 } }, now }));
+      kit.must(rules.addCoins(state, { amount: 10, reason: 'x'.repeat(60), now }));
+    ` });
+    await L.clearMoment(p5);
+    const ids = await L.read(p5, "return Object.fromEntries(state.tasks.filter((t) => t.custom).map((t) => [t.name, t.id]));");
+    await p5.click('#td-fun-' + ids.Puzzle);
+    check('a Fun task waits for its steps', await p5.locator('#td-done-fun').isDisabled());
+    await p5.click('#td-step-1');
+    await p5.click('#td-step-2');
+    check('and can then be done', await p5.locator('#td-done-fun').isEnabled());
+    await L.closeSheets(p5);
+    await p5.click('#td-fun-' + ids.Drums);
+    await p5.click('.sheet #td-start');
+    await p5.waitForFunction(() => window.ltApp.route.name === 'timer');
+    await L.forward(p5, 10 * 60000 + 1000);
+    await p5.click('#tm-full');
+    check('a Fun task has one Done at the end of its timer', (await p5.locator('#tm-done-fun').count()) === 1 && (await p5.locator('#tm-done-solo').count()) === 0);
+    await p5.click('#tm-done-fun');
+    await p5.waitForFunction(() => window.ltApp.route.name === 'today');
+    await L.clearMoment(p5);
+    await L.showCard(p5, 'piano');
+    await p5.click('#td-card-piano');
+    check('a session as short as its mini says one length', /5 minutes in all/.test(await L.words(p5)) && !/mini/.test(await L.text(p5, '.sheet')));
+    await p5.click('#td-already');
+    check('and asks for no length', (await p5.locator('#td-length-full').count()) === 0);
+    await L.closeSheets(p5);
+    await L.showCard(p5, 'maths');
+    await p5.click('#td-card-maths');
+    await p5.click('#td-not-today');
+    await p5.click('#td-face-tired');
+    await p5.waitForTimeout(150);
+    check('on Friday homework is not promised for tomorrow', !/will be here tomorrow/.test(await p5.locator('body').innerText()));
+    await L.unlock(p5, '#/parent');
+    await L.checkLayout(p5, 'grown-ups Home with one very long word');
+    problems.push(...c5.problems);
+    await c5.context.close();
+  }
+
   // A brush timer already running at Goodnight may finish; a music session past 5:00 is saved as a mini.
   {
     const c2 = await L.open(browser, Object.assign({}, L.TABLET, { time: L.at(MON, '18:59') }));

@@ -148,6 +148,15 @@ async function oneDevice(browser) {
   await page.click('.who-card >> text=Sam');
   await page.waitForFunction(() => window.ltApp.route.name !== 'who');
 
+  await page.evaluate(() => window.ltApp.go('#/parent'));
+  await page.waitForFunction(() => window.ltApp.route.name === 'pin');
+  await away(11);
+  await page.evaluate(() => window.ltApp.go('#/today'));
+  await page.waitForTimeout(150);
+  check('it also asks when a grown-ups\' page was left open', (await L.route(page)) === 'who');
+  await page.click('.who-card >> text=Sam');
+  await page.waitForFunction(() => window.ltApp.route.name !== 'who');
+
   // ---- Goodnight ----
   await page.clock.setSystemTime(L.at(TUE, '19:30'));
   await loads(page, () => page.reload());
@@ -342,7 +351,9 @@ async function sameTwice(browser) {
     await d.page.click('#su-later');
   }));
   await connect(a.page);
-  check('both of the first device\'s children are shared', Object.keys(hub.files).filter((f) => /^progress/.test(f)).length === 2);
+  const shared = () => Object.keys(hub.files).filter((f) => /^progress/.test(f)).length;
+  for (let i = 0; i < 40 && shared() < 2; i += 1) await new Promise((done) => { setTimeout(done, 200); });     // the second one follows
+  check('both of the first device\'s children are shared', shared() === 2);
   await connect(b.page, async () => {
     for (const name of ['Sam', 'Alex']) {                    // the child on the screen first; the names match, so nobody asks who is who
       await b.page.waitForFunction((n) => [...document.querySelectorAll('.sheet__title')].some((x) => x.textContent.includes('should ' + n + ' keep')), name);

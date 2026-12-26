@@ -612,11 +612,7 @@ function scheduleMinute() {
 
 function onVisible() {
   if (!app.state) return;
-  if (hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS && !asking && shown && shown.area === 'child' && !app.state.timer
-    && engine.kids.asks() && app.kids.several()) {
-    asking = true;
-    pendingRender = true;
-  }
+  const longAway = !!hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS;
   hiddenAt = 0;
   if (holdUntil) {
     // Back from a file chooser or the print dialog: that counts as activity, but only inside the time
@@ -629,6 +625,12 @@ function onVisible() {
   const replaced = syncFromStorage();
   const changed = runTick();
   checkDeadlines();
+  // After the tick, which ends a timer that was forgotten. On a grown-ups' page (locked by now) it comes when they leave it.
+  if (longAway && !asking && isSetUp() && app.state.meta.welcomeDone && !lockState.unlocked && !app.state.timer
+    && engine.kids.asks() && app.kids.several()) {
+    asking = true;
+    pendingRender = true;
+  }
   if (replaced) applySettings();
   const sig = timeSignature();
   const onChildPage = !!(shown && shown.area === 'child');
@@ -894,7 +896,12 @@ function resolve(depth) {
   // 3. Goodnight: one still picture, unless a grown-up is here.
   if (isNight() && !lockState.preview) {
     const timer = app.state.timer;
-    if (wanted.name === 'timer' && timer && (timer.type === 'brush' || engine.rules.startedAtNight(app.state))) {
+    const allowed = engine.rules.startedAtNight(app.state);
+    if (allowed && wanted.name === 'today') {
+      replaceHash('#/timer');                        // back from the grown-ups' pages, or the app was opened again
+      return again();
+    }
+    if (wanted.name === 'timer' && timer && (timer.type === 'brush' || allowed)) {
       // A brush timer that was already running is allowed to finish, and so is any timer he started while the app was open.
       return { name: 'timer', view: 'timer', area: 'child', params: wanted.params, wanted: 'timer' };
     }
