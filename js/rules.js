@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -33,7 +33,7 @@ export const MESSAGES = {
   'wrong-day': 'That day cannot be ticked now.',
   'future-day': 'That day has not come yet.',
   'too-old': 'That is more than 7 days ago.',
-  'next-day-only': 'Tick this one in the morning.',
+  'next-day-only': 'You can collect this one tomorrow.',
   'too-late': 'It is too late for that now.',
   'not-scheduled': 'That task is not on the list for that day.',
   'already-done': 'That one is already ticked.',
@@ -1824,7 +1824,7 @@ export function dayView(state, day, now, { open } = {}) {
 }
 
 /**
- * The "Last night" strip: yesterday's evening cards (and "In bed on time") that have no answer yet.
+ * The "Last night" strip: yesterday's evening cards (and "In bed by 8:30") that have no answer yet.
  * It is open until tonight's Goodnight starts. Answer with completeTask({ taskId, day: view.day, how })
  * or skipTask({ taskId, day: view.day, reason: 'not-last-night' }).
  * `answered` lists what he answered here in the last 10 minutes, newest first, so a wrong tap can be put right:
@@ -2243,10 +2243,18 @@ export function sanitize(input, now) {
     settleTask(t);
     tasks.push(t);
   });
-  // Saved by an earlier version: the card "Eat without using hands" and the present rewards are brought in, once.
+  // Saved by an earlier version: the card "Eat without using hands", the bedtime card and the present rewards are brought in, once.
   const older = isObj(s.shop) && s.shop.set !== REWARD_SET;
   const eating = older ? tasks.find((x) => x.id === 'cutlery' && x.name === CUTLERY_BEFORE) : null;
   if (eating) for (const k of ['name', 'doneMeans', 'ask', 'past']) eating[k] = libById.get('cutlery')[k];
+  const bed = older ? tasks.find((x) => x.id === 'bed' && x.name === BED_BEFORE && x.stage === 'earning') : null;
+  if (bed) {
+    const now = libById.get('bed');
+    for (const k of ['name', 'kind', 'doneMeans', 'ask']) bed[k] = now[k];
+    if (JSON.stringify(bed.repeat) === JSON.stringify({ type: 'weekdays', days: [0, 1, 2, 3, 4] })) bed.repeat = JSON.parse(JSON.stringify(now.repeat));
+    if (!bed.active) Object.assign(bed, { active: true, activeFrom: m.lastSeenDay });
+    settleTask(bed);
+  }
   for (const x of older ? tasks : []) {
     if (x.coins === COINS_BEFORE[x.id] && !x.coinsNext) x.coins = libById.get(x.id).coins;
   }
@@ -2258,8 +2266,8 @@ export function sanitize(input, now) {
   }
   for (const x of lib) {
     if (seenTasks.has(x.id)) continue;
-    const joins = older && x.id === 'cutlery';
-    const bedtime = joins ? tasks.find((y) => y.id === 'brush-pm') : null;
+    const joins = older && ['cutlery', 'bed'].includes(x.id);
+    const bedtime = joins && x.id === 'cutlery' ? tasks.find((y) => y.id === 'brush-pm') : null;
     x.active = joins;
     x.activeFrom = joins ? m.lastSeenDay : null;
     x.createdOn = startDayKey;

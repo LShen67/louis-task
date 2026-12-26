@@ -268,7 +268,7 @@ function stepThree(app, body, mem) {
       heading('The task list'),
       h('p.muted', null, 'Pick a starting list. You can switch tasks on and off, and add your own, at any time.'),
       h('div.su-choices', { role: 'group', 'aria-label': 'Starting list' },
-        choice(false, 'My list', 'The ten cards. About ' + ui.fmt(named.typical) + ' coins on a typical day.', 'su-list-mine'),
+        choice(false, 'My list', NAMED_TASKS.length + ' cards. About ' + ui.fmt(named.typical) + ' coins on a typical day.', 'su-list-mine'),
         choice(true, 'Gentle start', 'Six cards to begin with. About ' + ui.fmt(gentle.typical) + ' coins on a typical day. Add one a week.', 'su-list-gentle')),
       ui.note('A sunny day needs only 3 tasks, so a long list is never pass or fail. Every task pays at least 10 coins.', { icon: '☀️' })),
     ui.section('On from day one (' + on.length + ')', ui.list({ class: 'su-tasks' }, on.map((t) => taskRow(app, t, false)))),

@@ -16,7 +16,7 @@ const cardIds = (state, day, time = '10:00') => {
 };
 const onDays = (state, id) => WEEK.filter((d) => isScheduled(state, task(state, id), d));
 
-test('schedule: setup switches on the eleven named cards, or the six Gentle start cards', () => {
+test('schedule: setup switches on the twelve named cards, or the six Gentle start cards', () => {
   const named = setup({ fresh: true });
   assert.deepEqual(named.tasks.filter((t) => t.active).map((t) => t.id), NAMED_TASKS);
   const gentle = setup({ gentle: true });
@@ -64,10 +64,10 @@ test('schedule: every-day, weekday and school-only tasks land on the right days'
   assert.deepEqual(onDays(state, 'english'), [MON, TUE, WED, THU, FRI]);
   assert.deepEqual(onDays(state, 'puzzles'), [WED, SAT, SUN]);
   assert.deepEqual(onDays(state, 'ready'), [MON, TUE, WED, THU, FRI]);
-  assert.deepEqual(onDays(state, 'bed'), [MON, TUE, WED, THU, SUN], 'Sunday to Thursday');
+  assert.deepEqual(onDays(state, 'bed'), WEEK, 'every night');
   assert.deepEqual(onDays(state, 'bag'), [MON, TUE, WED, THU, SUN], 'the evenings before school');
-  assert.deepEqual(cardIds(state, SAT), ['brush-am', 'piano', 'violin', 'puzzles', 'brush-pm', 'outside', 'help', 'chess', 'play', 'read', 'focus']);
-  assert.deepEqual(cardIds(state, MON), ['brush-am', 'maths', 'english', 'piano', 'violin', 'brush-pm', 'ready', 'outside', 'help', 'bag', 'bed', 'chess', 'play', 'read', 'focus']);
+  assert.deepEqual(cardIds(state, SAT), ['brush-am', 'piano', 'violin', 'puzzles', 'brush-pm', 'outside', 'help', 'chess', 'play', 'read', 'bed', 'focus']);
+  assert.deepEqual(cardIds(state, MON), ['brush-am', 'maths', 'english', 'piano', 'violin', 'brush-pm', 'ready', 'outside', 'help', 'bag', 'chess', 'play', 'read', 'bed', 'focus']);
 });
 
 test('schedule: school-only tasks follow the school days the grown-up picks', () => {
@@ -75,7 +75,7 @@ test('schedule: school-only tasks follow the school days the grown-up picks', ()
   assert.deepEqual(onDays(state, 'maths'), [MON, TUE, WED, THU]);
   assert.deepEqual(onDays(state, 'ready'), [MON, TUE, WED, THU]);
   assert.deepEqual(onDays(state, 'bag'), [MON, TUE, WED, SUN], 'no bag to pack on Thursday night');
-  assert.deepEqual(onDays(state, 'bed'), [MON, TUE, WED, THU, SUN], 'bedtime is not a school-only card');
+  assert.deepEqual(onDays(state, 'bed'), WEEK, 'bedtime is not a school-only card');
   bad(rules.completeTask(state, { taskId: 'maths', how: 'solo', day: FRI, by: 'parent', now: at(SAT, '10:00') }), 'not-scheduled');
 });
 
@@ -87,14 +87,14 @@ test('schedule: the school holiday switch hides school-only tasks until it is sw
   assert.deepEqual(onDays(state, 'ready'), []);
   assert.deepEqual(onDays(state, 'bag'), []);
   assert.deepEqual(onDays(state, 'piano'), WEEK, 'other tasks carry on');
-  assert.deepEqual(onDays(state, 'bed'), [MON, TUE, WED, THU, SUN]);
+  assert.deepEqual(onDays(state, 'bed'), WEEK);
   const v = rules.dayView(state, MON, at(MON, '16:00'));
   assert.ok(!v.cards.some((c) => c.taskId === 'maths'));
   assert.equal(v.schoolDay, false);
   assert.equal(v.tabs[1].label, 'Daytime');
   bad(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:00') }), 'not-scheduled');
-  // What is left on a holiday Monday: two brushes, piano, violin, outside, help, bedtime, and the focus timer.
-  assert.equal(v.stars.possible, 8);
+  // What is left on a holiday Monday: two brushes, piano, violin, outside, help, and the focus timer.
+  assert.equal(v.stars.possible, 7);
   ok(rules.saveSettings(state, { patch: { schoolHoliday: false }, now: at(MON, '16:05') }));
   assert.deepEqual(onDays(state, 'maths'), [MON, TUE, WED, THU, FRI]);
   assert.equal(rules.dayView(state, MON, at(MON, '16:06')).tabs[1].label, 'After school');
@@ -365,10 +365,10 @@ test('schedule: cards are grouped by part of the day, and "any time" must-dos sh
   assert.equal(v.part, 'afternoon');
   assert.deepEqual(v.tabs[0].cards.map((c) => c.taskId), ['brush-am', 'ready', any.task.id]);
   assert.deepEqual(v.tabs[1].cards.map((c) => c.taskId), ['maths', 'english', 'piano', 'violin', 'outside', any.task.id]);
-  assert.deepEqual(v.tabs[2].cards.map((c) => c.taskId), ['brush-pm', 'help', 'bag', 'bed', any.task.id]);
-  assert.deepEqual(v.fun.map((c) => c.taskId), ['chess', 'play', 'read']);
+  assert.deepEqual(v.tabs[2].cards.map((c) => c.taskId), ['brush-pm', 'help', 'bag', any.task.id]);
+  assert.deepEqual(v.fun.map((c) => c.taskId), ['chess', 'play', 'read', 'bed']);
   assert.equal(v.focus.taskId, 'focus');
-  assert.equal(v.cards.length, 12, 'each must-do once in the flat list');
+  assert.equal(v.cards.length, 11, 'each must-do once in the flat list');
   assert.equal(v.fun.find((c) => c.taskId === 'play').name, 'Play with Alex');
   assert.equal(rules.dayView(state, SAT, at(SAT, '09:00')).tabs[1].label, 'Daytime');
   assert.equal(rules.dayView(state, MON, at(MON, '08:00')).tab, 'morning');
@@ -381,10 +381,9 @@ test('schedule: cards are grouped by part of the day, and "any time" must-dos sh
 test('schedule: what is left counts the must-dos that can still be ticked today', () => {
   const state = setup({ all: true });
   let v = rules.dayView(state, MON, at(MON, '07:00'));
-  assert.equal(v.left.count, 10, 'eleven must-dos, less "In bed on time", which belongs to tomorrow morning');
+  assert.equal(v.left.count, 10, 'ten must-dos');
   assert.equal(v.left.inTab, 2);
-  assert.deepEqual(v.allDone.forMorning.map((c) => c.taskId), ['bed']);
-  assert.equal(v.cards.find((c) => c.taskId === 'bed').status, 'nextDay');
+  assert.equal(v.fun.find((c) => c.taskId === 'bed').status, 'nextDay');
   ok(rules.skipTask(state, { taskId: 'ready', reason: 'no-time', now: at(MON, '07:05') }));
   v = rules.dayView(state, MON, at(MON, '07:06'));
   assert.equal(v.left.count, 9);

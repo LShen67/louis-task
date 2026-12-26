@@ -75,7 +75,7 @@ test('defaults: every library task is as it is meant to be', () => {
   assert.deepEqual(row('help'), ['🧹', 10, 'evening', 'must', 'trust', 'daily', 'none']);
   assert.deepEqual(row('bag'), ['🎒', 10, 'evening', 'must', 'trust', 'weekdays', 'none']);
   assert.deepEqual(row('read'), ['📖', 10, 'evening', 'fun', 'trust', 'daily', 'none']);
-  assert.deepEqual(row('bed'), ['🌙', 10, 'evening', 'must', 'trust', 'weekdays', 'none']);
+  assert.deepEqual(row('bed'), ['🌙', 10, 'evening', 'fun', 'trust', 'daily', 'none']);
 
   assert.deepEqual(by.maths.repeat.days, [1, 2, 3, 4, 5]);
   assert.equal(by.maths.schoolOnly, true);
@@ -90,7 +90,6 @@ test('defaults: every library task is as it is meant to be', () => {
   assert.equal(by.ready.steps, 3);
   assert.ok(by.help.jobs.length >= 3 && by.help.jobs.length <= 5);
   assert.deepEqual(by.bag.repeat.days, [0, 1, 2, 3, 4]); // Sun to Thu
-  assert.deepEqual(by.bed.repeat.days, [0, 1, 2, 3, 4]);
   assert.equal(by.bed.nextDayOnly, true);
   assert.equal(by.bed.schoolOnly, false);
 });
@@ -113,7 +112,7 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     help: ['One job you picked, finished.', 'A home works because everyone does a bit.'],
     bag: ['Books, homework, kit and water bottle in the bag.', 'Packing tonight makes tomorrow morning easy.'],
     read: ['Any reading you picked: chess books, comics, magazines.', 'Things you pick yourself are the best things to read.'],
-    bed: ['In bed when the grown-ups said.', "Sleep is when you grow and today's learning sticks."],
+    bed: ['In bed by 8:30 in the evening. Collect the coins the next day.', "Sleep is when you grow and today's learning sticks."],
   };
   for (const t of taskLibrary()) {
     assert.deepEqual([t.doneMeans, t.why], lines[t.id], t.id);
@@ -302,6 +301,6 @@ test('defaults: isScheduled in a brand-new state', () => {
   assert.equal(isScheduled(s, by.puzzles, MON), false);
   assert.equal(isScheduled(s, by.puzzles, WED), true);
   assert.equal(isScheduled(s, by.puzzles, SUN), true);
-  assert.equal(isScheduled(s, by.outside, MON), false, 'the six extras are off');
+  assert.equal(isScheduled(s, by.outside, MON), false, 'the five extras are off');
   assert.equal(isScheduled(s, null, MON), false);
 });

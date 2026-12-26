@@ -51,7 +51,7 @@ async function setupSteps(page, o) {
     await page.waitForFunction(() => document.querySelector('#su-list-gentle').getAttribute('aria-pressed') === 'true');
     check(o.tag + 'Gentle start: six cards on, typical day about 90', /On from day one \(6\)/.test(await L.words(page)) && /about 90 coins/.test((await L.text(page, '#su-typical')) || ''));
   } else {
-    check(o.tag + 'My list: eleven cards on, six extras off', /On from day one \(11\)/.test(three) && /Extras, off for now \(6\)/.test(three));
+    check(o.tag + 'My list: twelve cards on, five extras off', /On from day one \(12\)/.test(three) && /Extras, off for now \(5\)/.test(three));
   }
   await L.checkLayout(page, o.tag + 'setup step 3');
   await L.shot(page, o.tag + 'setup-3', true);
@@ -70,7 +70,7 @@ async function setupSteps(page, o) {
   const s = await L.state(page);
   const on = s.tasks.filter((t) => t.active).map((t) => t.id);
   check(o.tag + 'setup is finished and saved', s.meta.setupDone === true && s.meta.welcomeDone === false && s.settings.childName === o.child && s.settings.friendName === 'Alex');
-  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 11), on.join(' '));
+  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 12), on.join(' '));
   check(o.tag + 'every task pays 10 coins or more', s.tasks.every((t) => t.coins >= 10 && t.coins % 5 === 0));
   check(o.tag + 'screen time comes in 10 minutes, at most twice a day, and nothing is a thing to buy', s.shop.rewards.some((r) => r.id === 'r-screen' && r.active && r.perDay === 2 && /^10 minutes/.test(r.name)) && !s.shop.rewards.some((r) => /new |book|\bset$/i.test(r.name)));
   const done = await L.words(page);
@@ -164,7 +164,7 @@ L.run(async (browser) => {
     await L.ready(page);
     check(o.tag + 'after a reload the app opens on Today', (await L.route(page)) === 'today');
     await page.evaluate(() => window.ltApp.go('#/setup'));
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.ltApp.route.name !== 'today', null, { timeout: 5000 }).catch(() => {});
     check(o.tag + 'setup now sits behind the PIN', (await L.route(page)) === 'pin');
     await L.checkInvariants(page, o.tag + 'after the first run');
     problems.push(...ctx.problems);

@@ -252,7 +252,7 @@ export function taskName(task, settings) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The task library: 17 tasks. The eleven named cards are on at first run; six extras are off.
+// The task library: 17 tasks. The twelve named cards are on at first run; five extras are off.
 // ---------------------------------------------------------------------------------------------------------------
 
 const WEEKDAYS_SCHOOL = [1, 2, 3, 4, 5];
@@ -407,13 +407,14 @@ export function taskLibrary() {
       ask: 'Read something you chose last night?',
       past: 'read something you chose',
     }),
-    task('bed', 'In bed on time', '🌙', 'must', 'evening', 10, {
-      repeat: { type: 'weekdays', days: [...SUN_TO_THU] },
+    // On the Fun shelf, so a late night costs no star and no "All done": there are only coins to collect the next day.
+    task('bed', 'In bed by 8:30', '🌙', 'fun', 'evening', 10, {
       nextDayOnly: true,
-      doneMeans: 'In bed when the grown-ups said.',
+      doneMeans: 'In bed by 8:30 in the evening. Collect the coins the next day.',
       why: "Sleep is when you grow and today's learning sticks.",
-      ask: 'In bed on time last night?',
+      ask: 'In bed by 8:30 last night?',
       past: 'were in bed on time',
+      active: true,
     }),
   ];
   list.forEach((t, i) => { t.order = i + 1; });
@@ -424,16 +425,18 @@ export function taskLibrary() {
 export const CUTLERY_BEFORE = 'Use knife and fork';
 /** What these paid before. A saved card that still pays this gets the present coins. */
 export const COINS_BEFORE = { chess: 10, play: 10 };
+/** What the bedtime card was called before, when it was off at first. One with this name gets the present card, switched on. */
+export const BED_BEFORE = 'In bed on time';
 /** How long piano and violin were before. A saved card that still has these times gets the present ones. */
 export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
-/** The eleven cards that are on at first run, and the smaller "Gentle start" set. */
-export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm'];
+/** The twelve cards that are on at first run, and the smaller "Gentle start" set. */
+export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'bed'];
 export const GENTLE_TASKS = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
 /** After a Gentle start, add one a week in this order. */
-export const GENTLE_NEXT = ['cutlery', 'piano', 'violin', 'focus', 'puzzles'];
-/** Suggested order for the six extras, one a week. */
-export const EXTRAS_ORDER = ['outside', 'read', 'ready', 'help', 'bag', 'bed'];
+export const GENTLE_NEXT = ['cutlery', 'piano', 'violin', 'focus', 'puzzles', 'bed'];
+/** Suggested order for the five extras, one a week. */
+export const EXTRAS_ORDER = ['outside', 'read', 'ready', 'help', 'bag'];
 
 /** A blank task with every field, for the add-task form. */
 export function blankTask() {
@@ -464,7 +467,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 8;
+export const REWARD_SET = 9;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -578,7 +581,7 @@ export function newPet(now) {
   return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, items: [], out: [], freePaint: true, tricks: 0 };
 }
 
-/** A brand-new state document: setup not done, the eleven named cards on, the default shop, no coins. */
+/** A brand-new state document: setup not done, the twelve named cards on, the default shop, no coins. */
 export function createState(now) {
   const d = toDate(now);
   const day = dayKey(d);

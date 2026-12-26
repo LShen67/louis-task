@@ -196,16 +196,10 @@ const TASKS = {
     ],
   },
   bed: {
-    solo: [
-      'You were in bed on time, all by yourself.',
-      'In bed on time. You watched the clock yourself.',
-      'You got yourself to bed when it was time.',
-      'Bed on time, and nobody had to say.',
-    ],
-    reminded: [
-      'You were in bed on time.',
+    fun: [
+      'You were in bed on time last night.',
       "In bed on time. Sleep is when the day's learning sticks.",
-      'You got to bed when the grown-ups said.',
+      'You got to bed in good time.',
       'Bed on time. That is a good night.',
     ],
   },

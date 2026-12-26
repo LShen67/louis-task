@@ -287,7 +287,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 8);
+  assert.equal(read.state.shop.set, 9);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -433,4 +433,33 @@ test('older data: chess pays 50 and playing together 15, unless a grown-up chose
   assert.deepEqual(after(), [50, 15, 20]);
   assert.deepEqual(after((s) => { s.tasks.find((t) => t.id === 'chess').coins = 30; }), [30, 15, 20]);
   assert.deepEqual(after((s) => ok(rules.saveTask(s, { task: { id: 'chess', coins: 20 }, now: at(MON, '08:00') }))), [20, 15, 20], 'a change that starts tomorrow stands');
+});
+
+test('older data: the bedtime card is switched on as "In bed by 8:30", once, unless a grown-up renamed it', () => {
+  const old = (more) => {
+    const d = JSON.parse(JSON.stringify(setup()));
+    d.shop.set = 8;
+    Object.assign(d.tasks.find((t) => t.id === 'bed'), {
+      name: 'In bed on time', kind: 'must', repeat: { type: 'weekdays', days: [0, 1, 2, 3, 4] }, ask: 'In bed on time last night?', active: false, activeFrom: null,
+    }, more);
+    return d;
+  };
+  const load = (d, now) => {
+    const { state, notes } = rules.sanitize(d, now);
+    assert.deepEqual(notes, []);
+    checkInvariants(state, now);
+    return state;
+  };
+  const bedOf = (s) => s.tasks.find((t) => t.id === 'bed');
+  const state = load(old(), at(MON, '20:00'));
+  const b = bedOf(state);
+  assert.deepEqual([b.name, b.kind, b.coins, b.active, b.repeat.type, b.ask], ['In bed by 8:30', 'fun', 10, true, 'daily', 'In bed by 8:30 last night?']);
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(ok(rules.completeTask(state, { taskId: 'bed', day: MON, now: at(TUE, '07:05') })).events[0].amount, 10);
+  // Switched off by a grown-up afterwards, it stays off.
+  b.active = false;
+  assert.equal(bedOf(load(JSON.parse(JSON.stringify(state)), at(TUE, '08:00'))).active, false);
+  const own = bedOf(load(old({ name: 'Lights out', coins: 25 }), at(MON, '20:00')));
+  assert.deepEqual([own.name, own.kind, own.active], ['Lights out', 'must', false]);
+  assert.equal(bedOf(load(old({ coins: 25 }), at(MON, '20:00'))).coins, 25, 'the coins a grown-up set stay');
 });

@@ -247,17 +247,23 @@ L.run(async (browser) => {
     await page.waitForFunction(() => window.ltApp.route.name === 'today');
     check('with automatic approval switched off, homework waits for a grown-up', (await L.wallet(page)).pending === 40 && (await page.locator('.fx-moment').count()) === 0);
     const cards = await page.$$eval('[data-last-night]', (els) => els.map((e) => e.dataset.lastNight));
-    check('the strip holds each evening card not answered yesterday, and "In bed on time"', cards.join(',') === 'brush-pm,read,bed', cards.join(','));
+    check('the strip holds each evening card not answered yesterday, and "In bed by 8:30"', cards.join(',') === 'brush-pm,read,bed', cards.join(','));
     await L.checkLayout(page, 'the Last night strip with three cards');
     await L.shot(page, 'last-night-three', true);
     const before = (await L.wallet(page)).balance;
     await page.click('#td-ln-read-yes');
     await page.waitForFunction(() => !document.querySelector('[data-last-night="read"]'));
     await L.clearMoment(page);
-    await page.click('#td-ln-bed-solo');
+    await page.click('#td-ln-bed-yes');
     await page.waitForFunction(() => !document.querySelector('[data-last-night="bed"]'));
     await L.clearMoment(page);
-    check('a fun card and "In bed on time" each pay their full 10 coins', (await L.wallet(page)).balance === before + 20);
+    check('a fun card and "In bed by 8:30" each pay their full 10 coins', (await L.wallet(page)).balance === before + 20);
+    const tile = await L.text(page, '#td-fun-bed');
+    check('tonight\'s bedtime card says its coins come tomorrow', /In bed by 8:30/.test(tile) && /Tomorrow/.test(tile) && !/Done/.test(tile), tile);
+    await L.shot(page, 'bed-tile', true);
+    await page.click('#td-fun-bed');
+    check('and cannot be collected today', /You can collect this one tomorrow/.test(await L.words(page)) && (await page.locator('#td-done-fun').count()) === 0);
+    await L.closeSheets(page);
     const ledgerBefore = (await L.state(page)).ledger.length;
     await page.click('#td-ln-brush-pm-no');
     await page.waitForFunction(() => !document.querySelector('[data-last-night]'));
@@ -270,7 +276,7 @@ L.run(async (browser) => {
     await L.jumpTo(page, L.at(TUE, '19:05'));
     check('at tonight\'s Goodnight the strip closes', (await L.read(page, 'return rules.lastNight(state, now).open;')) === false
       && (await L.engine(page, `return rules.completeTask(state, { taskId: 'brush-pm', day: '${MON}', how: 'solo', now });`)).error === 'too-late');
-    check('"In bed on time" cannot be ticked at night', (await L.engine(page, "return rules.completeTask(state, { taskId: 'bed', how: 'solo', now });")).error === 'next-day-only');
+    check('"In bed by 8:30" cannot be ticked at night', (await L.engine(page, "return rules.completeTask(state, { taskId: 'bed', how: 'solo', now });")).error === 'next-day-only');
     s = await L.state(page);
     check('nothing was taken away for the card left unanswered', s.ledger.every((e) => e.amount >= 0));
     await L.checkInvariants(page, 'Tuesday night');

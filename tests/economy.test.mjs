@@ -51,8 +51,8 @@ test('economy 3.7: Gentle start pays at most 80 on a school day and 40 at the we
   checkInvariants(state, at(SUN, '19:00'), []);
 });
 
-test('economy 3.7: all 16 tasks on pay at most 1,340 a week from tasks', () => {
-  // A perfect week with everything on. "In bed on time" for a night is answered the next morning.
+test('economy 3.7: all 16 tasks on pay at most 1,360 a week from tasks', () => {
+  // A perfect week with everything on. "In bed by 8:30" for a night is answered the next morning.
   const state = setup({ all: true });
   for (let i = 0; i < 8; i += 1) {
     const day = addDays(MON, i);
@@ -66,9 +66,9 @@ test('economy 3.7: all 16 tasks on pay at most 1,340 a week from tasks', () => {
   }
   const perDay = WEEK.map((day) => taskCoins(state, day));
   // Mon, Tue, Thu: the named 140 + ready 10 + outside 15 + help 10 + bag 10 + read 10 + bed 10 = 205.
-  // Wed: 155 + 65. Fri: no bag and no bedtime card (no school tomorrow). Sat: 115 + 35. Sun: 115 + 55.
-  assert.deepEqual(perDay, [205, 205, 220, 205, 185, 150, 170]);
-  assert.equal(perDay.reduce((s, n) => s + n, 0), 1340);
+  // Wed: 155 + 65. Fri: no bag (no school tomorrow). Sat: 115 + 45. Sun: 115 + 55.
+  assert.deepEqual(perDay, [205, 205, 220, 205, 195, 160, 170]);
+  assert.equal(perDay.reduce((s, n) => s + n, 0), 1360);
   checkInvariants(state, at(addDays(SUN, 1), '07:00'), []);
 });
 
@@ -270,7 +270,7 @@ test('economy: the setup wizard can preview the starter shop for either list wit
   assert.equal(JSON.stringify(state), before, 'a preview changes nothing');
   assert.equal(named.typical, 140);
   assert.equal(gentle.typical, 90);
-  assert.equal(named.tasksOn.length, 11);
+  assert.equal(named.tasksOn.length, 12);
   assert.deepEqual([...gentle.tasksOn].sort(), ['brush-am', 'brush-pm', 'chess', 'english', 'maths', 'play']);
   const price = (p, id) => p.rewards.find((r) => r.id === id).price;
   assert.deepEqual(['r-screen', 'r-outing', 'hat-crown'].map((id) => price(named, id)), [70, 2520, 30]);

@@ -304,12 +304,13 @@ function funNode(app, view) {
   if (!view.fun.length) return null;
   const row = ui.h('div.td-fun__row');
   for (const card of view.fun) {
-    const done = card.status !== 'todo' && card.status !== 'skipped';
+    const later = card.status === 'nextDay';
+    const done = card.status !== 'todo' && card.status !== 'skipped' && !later;
     const folded = card.status === 'skipped';
     const tile = ui.h('button.td-fun__tile', {
       type: 'button', id: `td-fun-${card.taskId}`, dataset: { task: card.taskId, status: card.status },
       class: [done && 'is-done', folded && 'is-folded'],
-      'aria-label': `${card.name}. ${done ? 'Done' : folded ? 'Not today' : ui.coinsText(card.coins)}`,
+      'aria-label': `${card.name}. ${done ? 'Done' : folded ? 'Not today' : ui.coinsText(card.coins) + (later ? ' tomorrow' : '')}`,
     },
     ui.h('span.td-fun__disc', { 'aria-hidden': 'true' },
       ui.h('span.emoji', null, card.icon),
@@ -317,7 +318,8 @@ function funNode(app, view) {
     ui.h('span.td-fun__name', { 'aria-hidden': 'true' }, card.name),
     done
       ? ui.h('span.td-fun__done', { 'aria-hidden': 'true' }, 'Done')
-      : ui.coins(card.coins, { quiet: true, size: 'sm' }));
+      : ui.coins(card.coins, { quiet: true, size: 'sm' }),
+    later ? ui.h('span.td-fun__done', { 'aria-hidden': 'true' }, 'Tomorrow') : null);
     tile.addEventListener('click', () => openTaskSheet(app, card.taskId));
     const wrap = ui.h('div.td-fun__item', null, tile);
     if (card.undo && card.undo.offered) wrap.append(undoButton(app, card));

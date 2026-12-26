@@ -180,7 +180,7 @@ function statusLine(card) {
   if (card.status === 'done') return ['tickSvg', 'Done today.'];
   if (card.status === 'pending') return ['coinSvg', 'On its way. A grown-up will take a look.'];
   if (card.status === 'skipped') return ['leafSvg', `Not today: ${card.skip ? card.skip.label : 'folded away'}. It will be here tomorrow.`];
-  if (card.status === 'nextDay') return [null, 'Tick this one in the morning.'];
+  if (card.status === 'nextDay') return [null, 'You can collect this one tomorrow.'];
   return null;
 }
 

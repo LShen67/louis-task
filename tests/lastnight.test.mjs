@@ -104,10 +104,10 @@ test('last night: a card already ticked in the evening, with its timer, is not a
   bad(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', now: at(TUE, '07:05') }), 'already-done');
 });
 
-test('last night: "In bed on time" is answered only the next morning, never at night', () => {
+test('last night: "In bed by 8:30" is answered only the next morning, never at night', () => {
   const state = setup({ all: true });
   const evening = at(MON, '18:45');
-  const c = rules.dayView(state, MON, evening).cards.find((x) => x.taskId === 'bed');
+  const c = rules.dayView(state, MON, evening).fun.find((x) => x.taskId === 'bed');
   assert.equal(c.status, 'nextDay');
   assert.equal(c.nextDay, true);
   assert.equal(c.canTick, false);
@@ -122,29 +122,29 @@ test('last night: "In bed on time" is answered only the next morning, never at n
   const now = at(TUE, '07:05');
   const strip = rules.lastNight(state, now);
   assert.deepEqual(strip.cards.map((x) => x.taskId), ['brush-pm', 'help', 'bag', 'read', 'bed']);
-  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed on time last night?');
+  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed by 8:30 last night?');
   assert.deepEqual(strip.cards.find((x) => x.taskId === 'read').answers.map((a) => a.how), [null], 'a fun card has one yes');
-  const r = ok(rules.completeTask(state, { taskId: 'bed', day: MON, how: 'solo', now }));
+  const r = ok(rules.completeTask(state, { taskId: 'bed', day: MON, now }));
   assert.equal(r.events[0].amount, 10);
   assert.equal(state.ledger[0].day, MON);
   ok(rules.completeTask(state, { taskId: 'read', day: MON, now }));
   ok(rules.skipTask(state, { taskId: 'bag', day: MON, reason: 'not-last-night', now }));
   assert.deepEqual(rules.lastNight(state, now).cards.map((x) => x.taskId), ['brush-pm', 'help']);
-  assert.equal(rules.dayView(state, TUE, now).cards.find((x) => x.taskId === 'bed').status, 'nextDay', "tonight's is for tomorrow");
+  assert.equal(rules.dayView(state, TUE, now).fun.find((x) => x.taskId === 'bed').status, 'nextDay', "tonight's is for tomorrow");
   checkInvariants(state, now, []);
 });
 
-test('last night: "In bed on time" follows its weekdays (Sunday to Thursday)', () => {
+test('last night: "Pack my bag" is asked after Sunday to Thursday, "In bed by 8:30" after every night', () => {
   const state = setup({ all: true });
   ok(rules.tick(state, at(SAT, '07:00')));
-  // Friday night is not a school night: nothing to ask on Saturday morning.
-  assert.ok(!rules.lastNight(state, at(SAT, '07:05')).cards.some((c) => c.taskId === 'bed'));
+  // Friday night is not a school night: no bag to ask about on Saturday morning.
+  assert.ok(rules.lastNight(state, at(SAT, '07:05')).cards.some((c) => c.taskId === 'bed'));
   assert.ok(!rules.lastNight(state, at(SAT, '07:05')).cards.some((c) => c.taskId === 'bag'));
-  bad(rules.completeTask(state, { taskId: 'bed', day: FRI, how: 'solo', now: at(SAT, '07:05') }), 'not-scheduled');
+  bad(rules.completeTask(state, { taskId: 'bag', day: FRI, how: 'solo', now: at(SAT, '07:05') }), 'not-scheduled');
   // Thursday night is: asked on Friday morning.
   const other = setup({ all: true });
   ok(rules.tick(other, at(FRI, '07:00')));
-  assert.ok(rules.lastNight(other, at(FRI, '07:05')).cards.some((c) => c.taskId === 'bed'));
+  assert.ok(rules.lastNight(other, at(FRI, '07:05')).cards.some((c) => c.taskId === 'bag'));
   assert.equal(THU, addDays(FRI, -1));
 });
 
@@ -214,4 +214,20 @@ test('"not yet": whether he can tick the card again himself', () => {
   assert.equal(can('no-such-task', MON, at(MON, '17:00')), false);
   state.settings.goodnight = false;
   assert.equal(can('maths', MON, at(MON, '21:00')), true, 'with Goodnight off he has until midnight');
+});
+
+test('last night: "In bed by 8:30" can be collected all the next day, and a late night costs nothing', () => {
+  const day = (late) => {
+    const state = setup({ tasksOn: ['brush-am', 'bed'] });
+    const r = ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
+    assert.ok(r.events.some((e) => e.sub === 'allDone'), 'the bedtime card does not hold up "All done"');
+    ok(rules.tick(state, at(TUE, '07:00')));
+    const before = rules.wallet(state).balance;
+    if (late) ok(rules.skipTask(state, { taskId: 'bed', day: MON, reason: 'not-last-night', now: at(TUE, '18:55') }));
+    else ok(rules.completeTask(state, { taskId: 'bed', day: MON, now: at(TUE, '18:55') }));
+    checkInvariants(state, at(TUE, '18:56'), []);
+    return rules.wallet(state).balance - before;
+  };
+  assert.equal(day(false), 10);
+  assert.equal(day(true), 0);
 });
