@@ -60,14 +60,35 @@ L.run(async (browser) => {
     await L.ready(page);
     check('a reload during Goodnight still shows it', (await L.route(page)) === 'goodnight');
 
-    // ---- A grown-up can open his screens for 10 minutes, and approves the maths in passing. ----
+    // ---- A grown-up can open the app for 5 minutes, and approves the maths in passing. ----
     await L.unlock(page, '#/parent');
     const maths = (await L.read(page, 'return rules.waitingList(state);')).find((x) => x.taskId === 'maths');
     await page.click('#home-approve-' + maths.tickId);
     await page.waitForFunction(() => window.ltApp.wallet().pending === 20);
     await page.click('#home-preview');
     await page.waitForFunction(() => window.ltApp.route.name === 'today');
-    check('"A grown-up is here": Today shows during Goodnight, with the banner', (await page.locator('[data-banner="preview"]').count()) === 1 && (await page.locator('#td-card-brush-pm').count()) === 1);
+    check('"Open for 5 minutes": Today shows during Goodnight, with the banner', (await page.locator('[data-banner="preview"]').count()) === 1 && (await page.locator('#td-card-brush-pm').count()) === 1);
+    check('the banner says until when', /^Open until \d/.test(await L.text(page, '[data-banner="preview"] .banner__text')));
+    await L.checkLayout(page, 'Today opened during Goodnight');
+    await L.shot(page, 'goodnight-open');
+    await page.reload();
+    await L.ready(page);
+    check('a reload keeps the app open for the rest of the 5 minutes', (await L.route(page)) === 'today');
+    await L.forward(page, 4 * 60000, 600);
+    check('after 4 minutes it is still open', (await L.route(page)) === 'today');
+    await page.click('#td-card-brush-pm');
+    await page.waitForSelector('.sheet');
+    await L.forward(page, 70000, 600);
+    check('after 5 minutes it closes by itself, with any open sheet', (await L.route(page)) === 'goodnight' && (await page.locator('.sheet').count()) === 0 && (await page.locator('[data-banner]').count()) === 0);
+    await page.reload();
+    await L.ready(page);
+    check('and it stays closed', (await L.route(page)) === 'goodnight');
+    await L.unlock(page, '#/parent');
+    check('during Goodnight the button to open the app is at the top of the grown-ups page', (await page.locator('.pa-home .card').first().getAttribute('id')) === 'home-screens');
+    await L.checkLayout(page, 'grown-ups Home during Goodnight');
+    await L.shot(page, 'goodnight-parent');
+    await page.click('#home-preview');
+    await page.waitForFunction(() => window.ltApp.route.name === 'today');
     await page.click('#preview-finish');
     await page.waitForFunction(() => window.ltApp.route.name === 'goodnight');
     check('"Finish" brings the Goodnight screen back', true);

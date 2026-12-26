@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'ea1bcf5d1a8f';
+const VERSION = '471e6d84b8e7';
 const FILES = {
   'css/base.css': 'ca6eadc67afdf07d673bef42f7c798601266ddea73642b7cbb7d5ffd9eae85cd',
   'css/child.css': '9affd3f57b48bc17880f4fe723bfe9c2cb16e11e14d4dd10a964cbd36f17aeb3',
@@ -34,7 +34,7 @@ const FILES = {
   'js/kids.js': '4c530413118a5466432002f076e67f00b0638da884c903165705da9f75eeb9fe',
   'js/levels.js': '374525b6238c121e37b3c8acd25d663adc0e2ed51aad3191b85084e7a81c697f',
   'js/lines.js': '77ebd20e415133572ecdb4702c8e23edfe58c4edba130796d45f55ddc0ac8d9b',
-  'js/main.js': 'abf016012854bbdd6eb9522f5a300d572adca6e38ffb33a936f2ded1232ad95d',
+  'js/main.js': '374f539feae11c2dfed8cc8f6e944acf0d64fb6e0e56a65a8b73bff7c2862235',
   'js/merge.js': '7fa28c07849622821a0599fa7b3d6864994e85624eeb2ade9244d33ca21f8689',
   'js/pet.js': 'a04e9d29cbcd99dd6fa0cadcab84b2f732442dfac68ef063d8d92d11cbbd22e4',
   'js/petart.js': '360819d596a9c23283d8f3ff5fd10f51bb5270367843329762e1db0bf51768b4',
@@ -49,7 +49,7 @@ const FILES = {
   'js/views/coins.js': '3e178a3558bd47135a9286560f5afd968986b076dbba1322737e9a5098494fdb',
   'js/views/goodnight.js': '38549c97c35a779225d656233aacf043718174567ec79efa87fa7aa3987945c9',
   'js/views/monsters.js': '728d913eaa93563466809f0f7f94f7dd18fb5035f43e0b6a8743dd22cfbf2915',
-  'js/views/parent-home.js': '672e51cfbd520d5d38599c931030e886242a355721f617e57487bc1e599b7b09',
+  'js/views/parent-home.js': '4665273b31b9cd6f58f128b11eb1825d112f19e28596e1df07dc8449588cb2c4',
   'js/views/parent-kids.js': 'fbb5e7b563382387a8649cb7402a01c61c147c3460dd3bc6b58ab3d101ad0f95',
   'js/views/parent-rewards.js': 'f15067527f85734f4c66860c1be384a62e2f7aa079af690be22a65cea17a861c',
   'js/views/parent-settings.js': 'f2a9d1c4087b43ab77bf75cc3ead66c5e8517237281e1143059410e2ebf395af',

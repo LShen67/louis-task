@@ -341,14 +341,20 @@ function flagsCard(app) {
 function screensCard(app) {
   const state = app.state;
   const name = (state.settings.childName || '').trim();
-  const night = isGoodnight(state.settings, app.now());
+  if (isGoodnight(state.settings, app.now())) {
+    return ui.card({ title: 'Goodnight time', id: 'home-screens' },
+      ui.button('Open for 5 minutes', {
+        id: 'home-preview', icon: ui.icon('lock'), block: true,
+        onClick: () => { app.parent.startPreview({ short: true }); },
+      }),
+      h('p.muted.small', null, 'His screens are closed until morning. This opens them, and the shop, for 5 minutes. Then they close again by themselves. Ticks made then are ordinary ticks.'));
+  }
   return ui.card({ title: 'His screens', id: 'home-screens' },
     ui.button(name ? 'Open ' + name + "'s screens now" : 'Open his screens now', {
       id: 'home-preview', icon: '👀', block: true,
       onClick: () => { app.parent.startPreview(); },
     }),
-    h('p.muted.small', null, (night ? 'It is Goodnight time now. ' : '')
-      + 'For 10 minutes, also during Goodnight and when the shop is shut. A banner says a grown-up is here. Ticks made then are ordinary ticks.'));
+    h('p.muted.small', null, 'For 10 minutes, also when the shop is shut. A banner says a grown-up is here. Ticks made then are ordinary ticks.'));
 }
 
 function linksCard() {
@@ -366,7 +372,9 @@ export function render(app, root) {
   const view = shopView(app.state, now, { preview: true });
   const body = ui.page(app, root, { kind: 'parent', title: 'Grown-ups', tab: 'home' });
 
+  const night = isGoodnight(app.state.settings, now);       // then opening the app comes first
   const main = h('div.stack.stack--loose', null,
+    night ? screensCard(app) : null,
     waitingCard(app, day),
     ticketsCard(app, view),
     wishesCard(app, view),
@@ -374,7 +382,7 @@ export function render(app, root) {
   const side = h('div.stack.stack--loose', null,
     flagsCard(app),
     coinsCard(app),
-    screensCard(app),
+    night ? null : screensCard(app),
     linksCard(),
     h('div', null, ui.button('Lock', {
       kind: 'ghost', icon: ui.icon('lock'), id: 'home-lock', block: true,

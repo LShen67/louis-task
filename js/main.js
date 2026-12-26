@@ -12,6 +12,7 @@ import { initUpdates } from './update.js';
 const THEMES = ['lagoon', 'mint', 'deepsea'];
 const IDLE_LOCK_MS = 2 * 60 * 1000;      // the grown-up area locks after 2 minutes idle
 const PREVIEW_MS = 10 * 60 * 1000;       // "Grown-up is here" lasts 10 minutes
+const NIGHT_OPEN_MS = 5 * 60 * 1000;     // during Goodnight a grown-up opens the app for 5 minutes
 const PREVIEW_KEY = 'louis-task:preview';
 const PASS_KEY = 'louis-task:pass';      // the grown-up area stays open while a grown-up goes from one child to another
 const PASS_MS = 20 * 1000;
@@ -180,11 +181,14 @@ const app = {
       if (shown && shown.area === 'grownup') render();
     },
 
-    /** "Grown-up is here": child screens for 10 minutes, even during Goodnight and outside shop hours. Needs the area unlocked. */
-    startPreview() {
+    /**
+     * "Grown-up is here": child screens for 10 minutes, even during Goodnight and outside shop hours. Needs the area unlocked.
+     * startPreview({ short: true }) is "Open for 5 minutes", offered during Goodnight.
+     */
+    startPreview(opts) {
       if (!lockState.unlocked) return false;
       lockState.unlocked = false;
-      setPreview(true);
+      setPreview(true, opts && opts.short ? NIGHT_OPEN_MS : PREVIEW_MS);
       ui.closeAll();
       if (location.hash === '#/today') render();
       else app.go('#/today');
@@ -533,9 +537,9 @@ function checkDeadlines() {
   if (lockState.preview && t >= lockState.previewEndsAt) app.parent.endPreview();
 }
 
-function setPreview(on) {
+function setPreview(on, ms) {
   lockState.preview = !!on;
-  lockState.previewEndsAt = on ? Date.now() + PREVIEW_MS : 0;
+  lockState.previewEndsAt = on ? Date.now() + ms : 0;
   try {
     if (on) sessionStorage.setItem(PREVIEW_KEY, String(lockState.previewEndsAt));
     else sessionStorage.removeItem(PREVIEW_KEY);
@@ -1087,10 +1091,11 @@ function updateBanners() {
   const night = !!(shown && shown.name === 'goodnight');
   const meta = (app.state && app.state.meta) || {};
   const items = [];
+  const openUntil = lockState.preview && isNight() ? ui.fmtTime(app.parent.previewEndsAt) : '';
   if (lockState.preview && area === 'child') items.push('preview');
   if (meta.clockOdd && area === 'child' && !night && meta.setupDone) items.push('clock');
   if (app.storage.saveError && !night) items.push('save');
-  const key = items.join(',');
+  const key = items.join(',') + openUntil;
   if (key !== bannerKey) {
     bannerKey = key;
     bannerRegion.replaceChildren();
@@ -1099,7 +1104,7 @@ function updateBanners() {
         const finish = ui.h('button.banner__btn', { type: 'button', id: 'preview-finish' }, 'Finish');
         finish.addEventListener('click', () => app.parent.endPreview());
         bannerRegion.append(ui.h('div.banner', { role: 'status', dataset: { banner: 'preview' } },
-          ui.h('span.banner__text', null, 'A grown-up is here'), finish));
+          ui.h('span.banner__text', null, openUntil ? 'Open until ' + openUntil : 'A grown-up is here'), finish));
       } else if (item === 'clock') {
         bannerRegion.append(ui.h('div.banner.banner--note', { role: 'status', dataset: { banner: 'clock' } },
           ui.h('span.banner__text', null, 'The clock looks odd. Ask a grown-up.')));
