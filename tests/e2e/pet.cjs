@@ -198,7 +198,11 @@ async function shopping(browser, size, tag) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await L.shot(page, tag + 'pet-playground');
   await L.checkLayout(page, tag + 'the playground');
+  await go(page, 'shop');
+  check(tag + 'the Shop says where it is', /is at the playground until/.test(await L.text(page, '#pt-out')));
   await L.forward(page, 61 * 60000, 400);
+  check(tag + 'the Shop offers the trips again after an hour', (await page.locator('#pt-trips').count()) === 1);
+  await go(page, 'pet');
   check(tag + 'home again after an hour, by itself', (await page.getAttribute('#pt-scene', 'data-room')) === 'meadow');
   check(tag + 'the nursery says which trick comes next', /Nursery/.test(await L.text(page, '#pt-trip-school')) && /Learn: Take a bow/.test(await L.text(page, '#pt-trip-school')) && !/school/i.test(await L.text(page, '#pt-trips')));
   await page.click('#pt-trip-school');

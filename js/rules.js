@@ -1361,6 +1361,7 @@ export function graduateTask(state, { taskId, now } = {}) {
       reason: `${name} is now something you just do`,
     }));
   }
+  settleToday(state, at);
   return done(finish(state, at, events, true), { task });
 }
 
@@ -2666,7 +2667,8 @@ export function sanitize(input, now) {
     tricks: clampInt(pet.tricks, 0, TRICKS_BY_BITES.length, TRICKS_BY_BITES.filter((n) => (Number(pet.bites) || 0) >= n).length),
     // Visits from before they taught a trick count too.
     lessons: clampInt(pet.lessons, 0, 1e6, (Array.isArray(s.ledger) ? s.ledger : []).filter((e) => isObj(e) && tripOf(e) === 'school').length),
-    trip: isObj(pet.trip) && TRIPS.some((x) => x.id === pet.trip.id) && isIso(pet.trip.at) ? { id: pet.trip.id, at: pet.trip.at } : null,
+    trip: isObj(pet.trip) && TRIPS.some((x) => x.id === pet.trip.id) && isIso(pet.trip.at) 
+      ? { id: pet.trip.id, at: pet.trip.at, ...(mo.owned.some((o) => o.id === pet.trip.who) ? { who: pet.trip.who } : {}) } : null,
   };
   if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, wear: pet.wear || [], items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks, lessons: pet.lessons === undefined ? tidy.lessons : pet.lessons, trip: pet.trip || null })) {
     note('Something about the pet was not valid and was put right.');

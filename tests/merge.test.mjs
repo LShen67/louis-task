@@ -270,3 +270,30 @@ test('merge: a visit to the nursery on each of two devices teaches two tricks', 
   settle(cloud, [a, b], at(MON, '12:00'));
   assert.deepEqual([a.state.pet.lessons, balance(a.state)], [2, 30]);
 });
+
+test('merge: a visit to the nursery from before it taught tricks is one lesson, though two devices update apart', () => {
+  const old = coins(setup(), 60);
+  ok(pet.goTrip(old, { tripId: 'school', now: at(MON, '08:00') }));
+  delete old.pet.lessons;
+  const base = sharedOf(old);
+  const load = () => rules.sanitize(JSON.parse(JSON.stringify(old)), at(MON, '09:00')).state;
+  const [a, b] = [load(), load()];
+  assert.equal(mergeInto(b, base, sharedOf(a), at(MON, '10:00')).state.pet.lessons, 1);
+  assert.equal(mergeInto(a, base, base, at(MON, '10:00')).state.pet.lessons, 1);
+});
+
+test('merge: a trip and clothes swapped on both devices, with coins for one: what stays is there', () => {
+  let { cloud, devices: [a, b] } = family(coins(setup(), 30));
+  ok(pet.goTrip(a.state, { tripId: 'playground', now: at(MON, '10:00') }));
+  ok(pet.goTrip(b.state, { tripId: 'playground', now: at(MON, '10:05') }));
+  settle(cloud, [a, b], at(MON, '10:10'));
+  for (const d of [a, b]) {
+    assert.equal(balance(d.state), 10);
+    assert.equal(pet.tripNow(d.state, at(MON, '10:30')).at, at(MON, '10:00').toISOString());
+  }
+  ({ cloud, devices: [a, b] } = family(coins(setup(), 60)));
+  ok(pet.buyItem(a.state, { itemId: 'stripes', now: at(MON, '10:00') }));
+  ok(pet.buyItem(b.state, { itemId: 'raincoat', now: at(MON, '10:05') }));
+  settle(cloud, [a, b], at(MON, '10:10'));
+  assert.deepEqual([b.state.pet.items, b.state.pet.wear, balance(b.state)], [['stripes'], ['stripes'], 20]);
+});

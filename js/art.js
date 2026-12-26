@@ -502,7 +502,8 @@ function topOf(def, id, t) {
   if (t.stars) {
     s += P(starPath(mid, low, Math.max(3.4, Math.min(6.5, (hem - deep) / 2)), Math.max(1.5, Math.min(2.9, (hem - deep) / 4.4))), t.k[1], 0);
     for (const y of [ys + 9, ys + 19]) {
-      const [l, r] = y < hem - 3 ? at(y) : [0, 0];
+      if (y >= hem - 3) continue;
+      const [l, r] = at(y);
       if (a - l > 9 && !side) s += P(starPath(l + 6, y, 3.4, 1.5) + starPath(r - 6, y, 3.4, 1.5), t.k[1], 0);
     }
   }

@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 5];
+export const FORMAT = [SCHEMA, REWARD_SET, 6];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -442,7 +442,11 @@ function mergeShared(b, m, t) {
   };
   const doc = clone(s);
   countOnce(doc, mineNew, swapped);
+  const { trip, wear } = doc.pet;
   spendOnce(doc, mineNew);
+  // A swap made here was taken back: the trip or the clothes from the other device are there again.
+  if (trip && !doc.pet.trip) doc.pet.trip = clone(t.pet.trip) || null;
+  if (doc.pet.wear.length < wear.length) doc.pet.wear = oneEach([...(t.pet.wear || []).filter((x) => doc.pet.items.includes(x)), ...doc.pet.wear]);
   const days = Object.keys(doc.days).filter((d) => m.days[d] && t.days[d]
     && !same(m.days[d], base.days && base.days[d]) && !same(t.days[d], base.days && base.days[d]));
   return { doc, days };
@@ -470,7 +474,7 @@ function announce(s, local, theirs) {
  */
 export function mergeInto(state, base, theirs, now) {
   // A copy from before an update gets the update's own changes first, so they do not look like something a grown-up did.
-  const present = (d) => (!d || !d.shop || d.shop.set === REWARD_SET ? d : sharedOf(sanitize(withLocal(d, state), now).state));
+  const present = (d) => (!d || !d.shop || (d.shop.set === REWARD_SET && d.pet && d.pet.lessons !== undefined) ? d : sharedOf(sanitize(withLocal(d, state), now).state));
   return mergePresent(state, present(base), present(theirs), now);
 }
 

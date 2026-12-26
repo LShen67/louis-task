@@ -4,7 +4,7 @@
 import { toDate, addDays, shopIsOpen, parts, fmtHm, diffDays, dayKey, minutesOf } from './time.js';
 import {
   MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, shelfRoom, UNDO_MINUTES,
-  appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn, countsAsEarned,
+  appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn, countsAsEarned, oneScarf,
 } from './defaults.js';
 import { balanceOf } from './levels.js';
 
@@ -324,6 +324,7 @@ export function buy(state, { rewardId, now, preview } = {}) {
     });
     state.monsters.hats.push(reward.hatId);
     state.monsters.wearing = reward.hatId;
+    if (reward.hatId === 'scarf') oneScarf(state, 'hat');
     return done([], {
       hatId: reward.hatId, ledgerId: entry.id, price,
       undoUntil: new Date(at.getTime() + UNDO_MINUTES * 60000).toISOString(),

@@ -609,6 +609,12 @@ export function newPet(now) {
   return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, wear: [], items: [], out: [], freePaint: true, tricks: 0, lessons: 0, trip: null };
 }
 
+/** There is one neck: the teal scarf (a hat) comes off for another scarf, and the other way round. */
+export function oneScarf(state, on) {
+  if (on === 'hat') state.pet.wear = (state.pet.wear || []).filter((id) => !PET_ITEMS.some((x) => x.id === id && x.slot === 'neck'));
+  else if (state.monsters.wearing === 'scarf') state.monsters.wearing = null;
+}
+
 /** Clothes that go together: one for each slot, and the one put on last stays. */
 export function oneEach(ids) {
   const slots = new Map();

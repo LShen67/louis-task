@@ -8,7 +8,7 @@
 import { toDate, addDays, dayKey, diffDays, atTime, parts } from './time.js';
 import {
   TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES, TRIPS, TRIP_MINUTES, LESSONS,
-  oneEach, appDay, addEntry, fmtCoins, fail, done,
+  oneEach, oneScarf, appDay, addEntry, fmtCoins, fail, done,
 } from './defaults.js';
 import { balanceOf, levelView, refreshLevels } from './levels.js';
 
@@ -105,7 +105,10 @@ function putOn(state, item) {
     const mine = companionOf(state);
     if (mine) mine.paint = item.id;
   } else if (item.kind === 'extra') state.pet.extra = item.id;
-  else if (item.kind === 'wear') state.pet.wear = oneEach([...state.pet.wear, item.id]);
+  else if (item.kind === 'wear') {
+    state.pet.wear = oneEach([...state.pet.wear, item.id]);
+    if (item.slot === 'neck') oneScarf(state, 'wear');
+  }
   else if (item.kind === 'room') state.pet.room = item.id;
   else if (!state.pet.out.includes(item.id)) state.pet.out.push(item.id);
 }
@@ -160,11 +163,11 @@ export function useItem(state, { itemId } = {}) {
   return done([], { item });
 }
 
-/** Where the pet is out: { id, name, icon, at, until }, or null when it is at home. */
+/** Where the pet is out: { id, name, icon, at, until }, or null when it is at home. Only the monster that was sent is out. */
 export function tripNow(state, now) {
   const out = state.pet.trip;
   const trip = out && TRIPS.find((x) => x.id === out.id);
-  if (!trip) return null;
+  if (!trip || (out.who && out.who !== state.monsters.companionId)) return null;
   const from = new Date(out.at).getTime();
   const until = from + TRIP_MINUTES * 60000;
   const t = toDate(now).getTime();
@@ -184,7 +187,7 @@ export function goTrip(state, { tripId, now } = {}) {
   const entry = addEntry(state, {
     at: at.toISOString(), day: appDay(state, at), type: 'spend', amount: -trip.price, by: 'child', name: trip.name, tripId: trip.id,
   });
-  state.pet.trip = { id: trip.id, at: at.toISOString() };
+  state.pet.trip = { id: trip.id, at: at.toISOString(), who: mine.id };
   const trick = trip.id === 'school' ? LESSONS[state.pet.lessons] || null : null;
   if (trip.id === 'school') state.pet.lessons += 1;
   return done([], { trip, trick, ledgerId: entry.id });

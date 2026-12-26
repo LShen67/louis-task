@@ -377,5 +377,9 @@ export function render(app, root) {
   add(monsterSection(app, mem));
   add(wishSection(app, v));
   add(enjoyedFold(v, mem));
-  return undefined;
+  // When the pet comes home the trips are there again.
+  const out = (petView(app.state, app.now()) || {}).trip;
+  if (!out) return undefined;
+  const timer = setTimeout(() => app.rerender(), Math.max(1000, new Date(out.until).getTime() - app.now().getTime() + 500));
+  return () => clearTimeout(timer);
 }

@@ -5,7 +5,7 @@
 import { addDays, mondayOf, dayKey } from './time.js';
 import {
   HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, OWN_PAINT, LIMITS,
-  appDay, seqOf, cleanText, fail, done, taskName, tasksInOrder,
+  appDay, oneScarf, seqOf, cleanText, fail, done, taskName, tasksInOrder,
 } from './defaults.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -436,5 +436,6 @@ export function wearHat(state, { hatId } = {}) {
   }
   if (!(m.hats || []).includes(hatId)) return fail('no-hat', 'That hat is not yours yet.');
   m.wearing = hatId;
+  if (hatId === 'scarf') oneScarf(state, 'hat');
   return done([]);
 }

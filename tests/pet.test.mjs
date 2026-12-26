@@ -557,3 +557,34 @@ test('nursery: every visit teaches the next trick, on top of the ones that come 
   assert.match(JSON.stringify(lines), /A trip for my pet: Nursery/);
   assert.doesNotMatch(JSON.stringify(lines), /: School/);
 });
+
+test('clothes: one scarf at a time', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 100, now: at(MON, '09:00') }));
+  const now = at(MON, '10:00');
+  ok(petRules.buyItem(state, { itemId: 'redscarf', now }));
+  ok(shop.buy(state, { rewardId: 'hat-scarf', now }));
+  assert.deepEqual([state.monsters.wearing, state.pet.wear], ['scarf', []]);
+  ok(petRules.useItem(state, { itemId: 'redscarf' }));
+  assert.deepEqual([state.monsters.wearing, state.pet.wear], [null, ['redscarf']]);
+});
+
+test('trips: only the monster that was sent is out', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 100, now: at(MON, '09:00') }));
+  state.monsters.owned.push({ ...state.monsters.owned[0], id: 'rookle', name: 'Bricky' });
+  ok(petRules.goTrip(state, { tripId: 'playground', now: at(MON, '10:00') }));
+  state.monsters.companionId = 'rookle';
+  assert.equal(petRules.tripNow(state, at(MON, '10:10')), null);
+  state.monsters.companionId = 'pawnkin';
+  assert.deepEqual(rules.sanitize(JSON.parse(JSON.stringify(state)), at(MON, '10:15')).notes, []);
+  assert.equal(petRules.tripNow(state, at(MON, '10:20')).id, 'playground');
+});
+
+test('clothes: the stars stay on the T-shirt', () => {
+  for (const id of MONSTER_IDS) {
+    const bare = monsterSvg(id, { stage: 0 });
+    const stars = monsterSvg(id, { stage: 0, wear: ['startee'] }).replace(bare, '').match(/<path d="M-?[\d.]+ [^"]*" fill="#FFCF5C"\/>/g) || [];
+    for (const s of stars) for (const m of s.matchAll(/M(-?[\d.]+) /g)) assert.ok(Number(m[1]) > 14 && Number(m[1]) < 106, `${id}: a star at ${m[1]}`);
+  }
+});
