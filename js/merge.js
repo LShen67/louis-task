@@ -5,7 +5,7 @@
 // taken back. Pure: no clock, no storage, no page.
 
 import { dayKey, toDate } from './time.js';
-import { REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
+import { oneEach, REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf } from './levels.js';
 import { sanitize, settleDays } from './rules.js';
 
@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 3];
+export const FORMAT = [SCHEMA, REWARD_SET, 4];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -247,6 +247,7 @@ function joinPet(b, m, t) {
   }
   out.items = words(b && b.items, m.items, t.items);
   out.out = words(b && b.out, m.out, t.out).filter((x) => out.items.includes(x));
+  out.wear = oneEach(words(b && b.wear, m.wear, t.wear).filter((x) => out.items.includes(x)));
   if (out.extra && !out.items.includes(out.extra)) out.extra = null;
   if (out.room !== FIRST_ROOM && !out.items.includes(out.room)) out.room = FIRST_ROOM;
   out.freePaint = m.freePaint && t.freePaint;
@@ -340,9 +341,12 @@ function takeBack(s, entry) {
   } else if (entry.itemId) {
     pet.items = pet.items.filter((x) => x !== entry.itemId);
     pet.out = pet.out.filter((x) => x !== entry.itemId);
+    pet.wear = (pet.wear || []).filter((x) => x !== entry.itemId);
     if (pet.extra === entry.itemId) pet.extra = null;
     if (pet.room === entry.itemId) pet.room = FIRST_ROOM;
     for (const o of s.monsters.owned) if (o.paint === entry.itemId) o.paint = OWN_PAINT;
+  } else if (entry.tripId) {
+    if (pet.trip && pet.trip.at === entry.at) pet.trip = null;
   } else if (entry.foodId) {
     const food = FOODS.find((f) => f.id === entry.foodId);
     const bites = food ? food.bites : 0;

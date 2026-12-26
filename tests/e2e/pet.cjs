@@ -91,6 +91,8 @@ async function looks(browser, size, tag) {
   await page.waitForTimeout(200);
   check(tag + '"Oops, undo" gives the coins back', (await L.state(page)).monsters.wearing === null && (await L.wallet(page)).balance === 600);
   await tab('extra');
+  await L.checkLayout(page, tag + 'the clothes');
+  await L.shot(page, tag + 'pet-clothes', true);
   await get('cape');
   await tab('toy');
   await get('ball');
@@ -165,6 +167,53 @@ async function screenTime(browser) {
   return problems;
 }
 
+/** Clothes and trips from the Shop. */
+async function shopping(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), build: "kit.must(rules.addCoins(state, { amount: 300, now }));" });
+  await L.clearMoment(page);
+  const balance = async () => (await L.wallet(page)).balance;
+  await go(page, 'shop');
+  await L.openFold(page, 'sh-wear');
+  await L.checkLayout(page, tag + 'the Shop with clothes and trips');
+  await L.shot(page, tag + 'shop-monster', true);
+  const names = await page.$$eval('#sh-clothes .pt-tile__name', (els) => els.map((e) => e.textContent).join('|'));
+  check(tag + 'the Shop has hats, glasses, scarf, socks, shoes, gloves, coats and T-shirts', ['Crown', 'glasses', 'scarf', 'socks', 'shoes', 'gloves', 'coat', 'T-shirt'].every((x) => names.includes(x)), names);
+  for (const id of ['wintercoat', 'trainers', 'gloves']) {
+    await go(page, 'shop');
+    await L.openFold(page, 'sh-wear');
+    await page.click('#sh-clothes #pt-item-' + id);
+    await page.click('#pt-yes');
+    await page.waitForFunction(() => window.ltApp.route.name === 'pet');
+  }
+  let s = await L.state(page);
+  check(tag + 'three things go on together', s.pet.wear.join() === 'wintercoat,trainers,gloves' && (await balance()) === 170);
+  check(tag + 'and the last can go back', (await page.locator('#pt-undo').count()) === 1);
+  await go(page, 'shop');
+  await page.click('#pt-trip-playground');
+  await page.click('#pt-yes');
+  await page.waitForFunction(() => window.ltApp.route.name === 'pet');
+  await page.waitForTimeout(1200);
+  check(tag + 'at the playground', (await page.getAttribute('#pt-scene', 'data-room')) === 'playground' && (await balance()) === 150 && (await page.locator('#pt-trips').count()) === 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await L.shot(page, tag + 'pet-playground');
+  await L.checkLayout(page, tag + 'the playground');
+  await L.forward(page, 61 * 60000, 400);
+  check(tag + 'home again after an hour, by itself', (await page.getAttribute('#pt-scene', 'data-room')) === 'meadow');
+  await page.click('#pt-trip-school');
+  await page.click('#pt-yes');
+  await page.waitForFunction(() => document.querySelector('#pt-scene').dataset.room === 'school');
+  await page.waitForTimeout(1200);
+  await L.shot(page, tag + 'pet-school');
+  check(tag + 'at school it says what it learned', /I learned that/.test(await L.text(page, '#pt-says')), await L.text(page, '#pt-says'));
+  await page.click('#pt-home');
+  await page.waitForTimeout(200);
+  check(tag + '"Come home now" brings it home', (await page.getAttribute('#pt-scene', 'data-room')) === 'meadow' && (await balance()) === 120);
+  await L.checkInvariants(page, tag + 'shopping for the pet');
+  await context.close();
+  return problems;
+}
+
 async function olderDevice(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(TUE, '16:00') }));
   await L.seed(page, {
@@ -211,6 +260,7 @@ L.run(async (browser) => {
     () => feeding(browser, L.PHONE, 'phone: '), () => looks(browser, { width: 360, height: 740 }, 'narrow phone: '),
     () => feeding(browser, L.TABLET, 'tablet: '), () => looks(browser, { width: 820, height: 1180 }, 'iPad: '),
     () => screenTime(browser), () => olderDevice(browser),
+    () => shopping(browser, L.PHONE, 'shop, phone: '), () => shopping(browser, L.TABLET, 'shop, tablet: '),
   ];
   const problems = [];
   const next = async () => { while (jobs.length) problems.push(...await jobs.shift()()); };

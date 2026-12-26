@@ -223,7 +223,7 @@ function allDoneNode(app, view, mem) {
   const c = view.companion || {};
   const heaps = sort(view);
   const sec = ui.h('section.td-alldone', { 'aria-label': 'All done', dataset: { allDone: 'true' } });
-  const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra });
+  const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat, paint: c.paint, extra: c.extra, wear: c.wear });
   sec.append(ui.h('div.card.td-alldone__scene', null,
     markup ? ui.h('div.td-alldone__art', { 'aria-hidden': 'true', html: markup }) : ui.monster(app, { size: 'lg' }),
     ui.h('h2.td-alldone__title', null, "That's everything. Go and play.")));

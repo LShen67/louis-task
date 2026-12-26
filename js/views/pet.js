@@ -4,11 +4,12 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { petView, feed, buyItem, useItem, undoItem } from '../pet.js';
+import { petView, feed, buyItem, useItem, undoItem, goTrip, comeHome } from '../pet.js';
 import { shopView, buy, undoHat } from '../shop.js';
 import { wearHat, levelView } from '../levels.js';
 import { fmtCoins } from '../defaults.js';
-import { roomSvg, toySvg } from '../petart.js';
+import { roomSvg, toySvg, placeSvg } from '../petart.js';
+import { outLine } from '../lines.js';
 import { eggCard, monstersSection, openMonster } from './monsters.js';
 
 const h = ui.h;
@@ -16,14 +17,14 @@ const SAID_MS = 9000;          // how long it talks about what has just happened
 const TABS = [
   { value: 'paint', label: 'Colour', icon: '🎨' },
   { value: 'hat', label: 'Hats', icon: '🎩' },
-  { value: 'extra', label: 'Extras', icon: '🕶️' },
+  { value: 'extra', label: 'Clothes', icon: '👕' },
   { value: 'room', label: 'Rooms', icon: '🏝️' },
   { value: 'toy', label: 'Toys', icon: '⚽' },
 ];
 const HINTS = {
   paint: 'What colour is your monster?',
   hat: 'A hat is yours for good. Tap it to put it on or take it off.',
-  extra: 'Something to wear with a hat, or without.',
+  extra: 'Mix and match: a top, gloves, socks and shoes can all go on together.',
   room: 'Where does your monster live?',
   toy: 'Toys stand in the room. Tap one to put it out or away.',
 };
@@ -42,6 +43,7 @@ function words(app, v, mem) {
   if (mem.said && Date.now() - mem.said.at < SAID_MS) return mem.said.text;
   const child = (app.state.settings.childName || '').trim();
   if (v.tummy.level === 'hungry') return 'My tummy is rumbling' + (child ? ', ' + child : '') + '. Can I have a snack?';
+  if (v.trip) return outLine(v.trip.id, v.trip.at);
   if (v.tummy.level === 'peckish') return 'I am getting hungry.';
   if (v.tummy.level === 'full') return 'I am full up. Thank you!';
   return 'Hello' + (child ? ', ' + child : '') + '. Do you want to play?';
@@ -67,8 +69,8 @@ function sceneNode(app, v, mem) {
   const pet = h('button.pt-pet', { type: 'button', id: 'pt-pet', 'aria-label': v.name + '. Say hello' },
     ui.monster(app, { mood, size: 'lg', stage: v.stage, hat: v.companion.hat }));
   const bubble = h('p.pt-says', { id: 'pt-says', 'aria-live': 'polite' }, words(app, v, mem));
-  const scene = h('div.pt-scene', { id: 'pt-scene', dataset: { room: v.room } },
-    h('div.pt-scene__room', { html: roomSvg(v.room, { toys: v.out }) }), bubble, pet);
+  const scene = h('div.pt-scene', { id: 'pt-scene', dataset: { room: v.trip ? v.trip.id : v.room } },
+    h('div.pt-scene__room', { html: v.trip ? placeSvg(v.trip.id) : roomSvg(v.room, { toys: v.out }) }), bubble, pet);
   pet.addEventListener('click', () => perform(scene, v.tummy.level === 'hungry' ? 'wobble' : 'jump'));
   if (act && act.food && !ui.reducedMotion()) scene.append(h('span.pt-fly.emoji', { 'aria-hidden': 'true' }, act.food));
   if (act && act.trick) Promise.resolve().then(() => perform(scene, act.trick));
@@ -152,6 +154,79 @@ function tricksNode(v) {
 }
 
 // ---------------------------------------------------------------------------
+// Trips: an hour at the playground or at school
+// ---------------------------------------------------------------------------
+
+function askTrip(app, v, trip) {
+  let gone = false;
+  const sheet = ui.sheet({
+    title: 'Swap coins?', class: 'sh-sheet',
+    body: [
+      h('div.sh-sheet__pic', { 'aria-hidden': 'true' }, h('span.pt-tile__pic.pt-tile__pic--room', { html: placeSvg(trip.id) })),
+      h('p.sh-sheet__ask', { id: 'pt-ask' }, 'Send ' + v.name + ' to ' + (trip.id === 'school' ? 'school' : 'the playground') + ' for ' + ui.fmt(trip.price) + ' coins?'),
+      h('p.sh-sheet__after', null, 'It stays for an hour. ' + afterWords(app, trip.price)),
+    ],
+    actions: [
+      {
+        label: 'Yes, off you go', kind: 'gold', id: 'pt-yes',
+        onClick: () => {
+          if (gone) return;
+          const result = app.commit((state) => goTrip(state, { tripId: trip.id, now: app.now() }), { silent: true });
+          if (result.ok) gone = true;
+          else app.toast(result.message);
+        },
+      },
+      { label: 'Keep my coins', kind: 'ghost', id: 'pt-no' },
+    ],
+  });
+  sheet.closed.then(() => {
+    if (!gone) return;
+    audio.done();
+    const mem = petMem(app);
+    mem.said = null;
+    mem.act = { trick: 'jump' };
+    show(app);
+  });
+}
+
+/** The two places, as tiles. While the pet is out: where it is, and the way home. */
+export function tripsNode(app, v) {
+  const where = v.trip && (v.trip.id === 'school' ? 'at school' : 'at the playground');
+  if (v.trip) {
+    return ui.section('Trips', h('p.pt-hint', { id: 'pt-out' }, v.name + ' is ' + where + ' until ' + ui.fmtTime(new Date(v.trip.until)) + '.'),
+      h('div', null, ui.button('Come home now', { kind: 'ghost', id: 'pt-home', icon: '🏠', onClick: () => { app.commit((state) => comeHome(state)); } })));
+  }
+  return ui.section('Trips for ' + v.name, h('div.pt-tiles.pt-tiles--rooms', { id: 'pt-trips' }, v.trips.map((t) => h('button', {
+    class: ['pt-tile', 'pt-tile--room', !t.canBuy && 'is-far'], type: 'button', disabled: !t.canBuy, id: 'pt-trip-' + t.id,
+    'aria-label': t.name + ', ' + ui.coinsText(t.price) + (t.toGo ? '. ' + ui.fmt(t.toGo) + ' to go' : ''),
+    onclick: () => askTrip(app, v, t),
+  },
+  h('span.pt-tile__pic.pt-tile__pic--room', { 'aria-hidden': 'true', html: placeSvg(t.id) }),
+  h('span.pt-tile__name', null, t.name),
+  t.canBuy ? ui.coins(t.price, { size: 'sm' }) : h('span.pt-tile__far', null, ui.fmt(t.toGo) + ' to go')))));
+}
+
+function petMem(app) {
+  return app.mem.pet || (app.mem.pet = { tab: 'paint', said: null, act: null });
+}
+
+/** Shows the pet and what has just changed, also when he was in the Shop. */
+function show(app) {
+  if (app.route.name === 'pet') {
+    app.rerender();
+    window.scrollTo({ top: 0, behavior: ui.reducedMotion() ? 'auto' : 'smooth' });
+  } else app.go('#/pet');
+}
+
+/** Hats, glasses and clothes for the Shop. What he gets there goes on at once, and he sees it on My Pet. */
+export function clothesNode(app, v) {
+  const mem = petMem(app);
+  const hats = shopOf(app).hats.map((x) => ({ ...x, on: x.wearing }));
+  return h('div.pt-tiles', { id: 'sh-clothes' },
+    [...v.clothes, ...v.extras].map((x) => tile(app, v, mem, 'extra', x)), hats.map((x) => tile(app, v, mem, 'hat', x)));
+}
+
+// ---------------------------------------------------------------------------
 // Dressing up, rooms and toys
 // ---------------------------------------------------------------------------
 
@@ -159,7 +234,7 @@ function pictureOf(app, v, tab, item) {
   if (tab === 'hat') return ui.svg(ui.artMarkup('hatSvg', item.hatId), 'pt-tile__pic');
   if (tab === 'room') return h('span.pt-tile__pic.pt-tile__pic--room', { 'aria-hidden': 'true', html: roomSvg(item.id) });
   if (tab === 'toy') return h('span.pt-tile__pic', { 'aria-hidden': 'true', html: toySvg(item.id) });
-  const look = tab === 'paint' ? { paint: item.id, extra: null, hat: null } : { extra: item.id, hat: null };
+  const look = tab === 'paint' ? { paint: item.id, extra: null, hat: null } : item.kind === 'wear' ? { wear: [item.id], hat: null } : { extra: item.id, hat: null };
   return ui.svg(ui.artMarkup('monsterSvg', v.companion.id, Object.assign({ stage: 5, paint: v.companion.paint }, look)), 'pt-tile__pic');
 }
 
@@ -198,8 +273,9 @@ function askFor(app, v, mem, tab, item) {
     if (!got) return;
     audio.done();
     say(mem, tab === 'room' ? 'Wow, a new home!' : tab === 'toy' ? 'Hooray, a new toy!' : 'I love it. How do I look?', { trick: 'jump' });
-    app.rerender();
-    window.scrollTo({ top: 0, behavior: ui.reducedMotion() ? 'auto' : 'smooth' });
+    mem.tab = tab;
+    if (app.route.name !== 'pet') mem.dress = true;          // so that "Oops, undo" is there to see
+    show(app);
   });
 }
 
@@ -232,7 +308,7 @@ function wardrobe(app, v, mem) {
   const shop = shopOf(app);
   const tab = TABS.some((t) => t.value === mem.tab) ? mem.tab : 'paint';
   const hats = shop.hats.map((x) => ({ ...x, on: x.wearing }));
-  const items = { paint: v.paints, hat: hats, extra: v.extras, room: v.rooms, toy: v.toys }[tab];
+  const items = { paint: v.paints, hat: hats, extra: [...v.clothes, ...v.extras], room: v.rooms, toy: v.toys }[tab];
   const undo = v.undo || (shop.hatUndo ? { ledgerId: shop.hatUndo.ledgerId, hat: true, until: shop.hatUndo.until, name: (hats.find((x) => x.hatId === shop.hatUndo.hatId) || {}).name || 'hat' } : null);
   const sec = h('div.stack', null,
     ui.segmented({ label: 'What to change', value: tab, class: 'pt-tabs', options: TABS, onChange: (value) => { mem.tab = value; app.rerender(); } }),
@@ -257,7 +333,7 @@ function wardrobe(app, v, mem) {
 }
 
 export function render(app, root) {
-  const mem = app.mem.pet || (app.mem.pet = { tab: 'paint', said: null, act: null });
+  const mem = petMem(app);
   const now = app.now();
   const v = petView(app.state, now);
   const body = ui.page(app, root, { title: 'My Pet', tab: 'pet', back: '#/today', class: 'pt-page' });
@@ -268,7 +344,7 @@ export function render(app, root) {
   const lv = levelView(app.state, now);
   const dress = wardrobe(app, v, mem);
   body.append(h('div.pt-layout', null,
-    h('div.pt-left', null, sceneNode(app, v, mem), tricksNode(v), kitchen(app, v, mem)),
+    h('div.pt-left', null, sceneNode(app, v, mem), tricksNode(v), kitchen(app, v, mem), tripsNode(app, v)),
     h('div.pt-right', null,
       eggCard(app, lv),
       h('div.card.pt-facts', null,
@@ -286,6 +362,7 @@ export function render(app, root) {
       if (el && fresh) el.textContent = words(app, fresh, {});
     }, SAID_MS - (Date.now() - mem.said.at)));
   }
+  if (v.trip) timers.push(setTimeout(() => app.rerender(), Math.max(1000, new Date(v.trip.until).getTime() - now.getTime() + 500)));
   if (dress.undoUntil) timers.push(setTimeout(() => app.rerender(), Math.max(1500, new Date(dress.undoUntil).getTime() - now.getTime() + 1500)));
   return () => { for (const t of timers) clearTimeout(t); };
 }

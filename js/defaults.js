@@ -91,7 +91,16 @@ export const FOODS = [
   { id: 'pizza', name: 'Stinky cheese pizza', icon: '🍕', price: 30, bites: 3 },
   { id: 'cake', name: 'Giant cake', icon: '🎂', price: 50, bites: 5 },
 ];
-/** Things for the pet. They are his for good. kind: paint (its colour), extra (something to wear), room, toy. */
+/** Places to send the pet. It is there for TRIP_MINUTES and then comes home by itself. */
+export const TRIP_MINUTES = 60;
+export const TRIPS = [
+  { id: 'playground', name: 'Playground', icon: '🛝', price: 20 },
+  { id: 'school', name: 'School', icon: '🏫', price: 30 },
+];
+/**
+ * Things for the pet. They are his for good. kind: paint (its colour), extra (glasses, a bow tie or a cape: one at a time),
+ * wear (clothes: one for each slot, all at once if he likes), room, toy.
+ */
 export const PET_ITEMS = [
   { id: 'sunny', kind: 'paint', name: 'Sunny yellow', price: 30 },
   { id: 'flame', kind: 'paint', name: 'Flame orange', price: 30 },
@@ -104,6 +113,16 @@ export const PET_ITEMS = [
   { id: 'shades', kind: 'extra', name: 'Cool shades', price: 40 },
   { id: 'bow', kind: 'extra', name: 'Bow tie', price: 40 },
   { id: 'cape', kind: 'extra', name: 'Hero cape', price: 60 },
+  { id: 'stripes', kind: 'wear', slot: 'top', name: 'Stripy T-shirt', price: 40 },
+  { id: 'startee', kind: 'wear', slot: 'top', name: 'Star T-shirt', price: 40 },
+  { id: 'raincoat', kind: 'wear', slot: 'top', name: 'Yellow raincoat', price: 60 },
+  { id: 'wintercoat', kind: 'wear', slot: 'top', name: 'Winter coat', price: 60 },
+  { id: 'redscarf', kind: 'wear', slot: 'neck', name: 'Cosy red scarf', price: 30 },
+  { id: 'gloves', kind: 'wear', slot: 'hands', name: 'Red gloves', price: 30 },
+  { id: 'mittens', kind: 'wear', slot: 'hands', name: 'Woolly mittens', price: 30 },
+  { id: 'socks', kind: 'wear', slot: 'socks', name: 'Stripy socks', price: 30 },
+  { id: 'trainers', kind: 'wear', slot: 'shoes', name: 'Running shoes', price: 40 },
+  { id: 'wellies', kind: 'wear', slot: 'shoes', name: 'Wellies', price: 40 },
   { id: 'beach', kind: 'room', name: 'Beach', price: 80 },
   { id: 'castle', kind: 'room', name: 'Castle', price: 100 },
   { id: 'undersea', kind: 'room', name: 'Under the sea', price: 120 },
@@ -578,7 +597,17 @@ export function defaultSettings() {
 
 /** A new pet: a tummy that is not quite full, its own colour and the first room. One colour is free to pick. */
 export function newPet(now) {
-  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, items: [], out: [], freePaint: true, tricks: 0 };
+  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, wear: [], items: [], out: [], freePaint: true, tricks: 0, trip: null };
+}
+
+/** Clothes that go together: one for each slot, and the one put on last stays. */
+export function oneEach(ids) {
+  const slots = new Map();
+  for (const id of ids || []) {
+    const item = PET_ITEMS.find((x) => x.id === id && x.kind === 'wear');
+    if (item) slots.set(item.slot, id);
+  }
+  return [...slots.values()];
 }
 
 /** A brand-new state document: setup not done, the twelve named cards on, the default shop, no coins. */

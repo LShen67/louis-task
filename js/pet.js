@@ -7,8 +7,8 @@
 
 import { toDate, addDays, dayKey, diffDays, atTime, parts } from './time.js';
 import {
-  TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES,
-  appDay, addEntry, fmtCoins, fail, done,
+  TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES, TRIPS, TRIP_MINUTES,
+  oneEach, appDay, addEntry, fmtCoins, fail, done,
 } from './defaults.js';
 import { balanceOf, levelView, refreshLevels } from './levels.js';
 
@@ -95,6 +95,7 @@ function inUse(state, item) {
   const mine = companionOf(state);
   if (item.kind === 'paint') return !!mine && (mine.paint || OWN_PAINT) === item.id;
   if (item.kind === 'extra') return state.pet.extra === item.id;
+  if (item.kind === 'wear') return state.pet.wear.includes(item.id);
   if (item.kind === 'room') return state.pet.room === item.id;
   return state.pet.out.includes(item.id);
 }
@@ -104,6 +105,7 @@ function putOn(state, item) {
     const mine = companionOf(state);
     if (mine) mine.paint = item.id;
   } else if (item.kind === 'extra') state.pet.extra = item.id;
+  else if (item.kind === 'wear') state.pet.wear = oneEach([...state.pet.wear, item.id]);
   else if (item.kind === 'room') state.pet.room = item.id;
   else if (!state.pet.out.includes(item.id)) state.pet.out.push(item.id);
 }
@@ -152,9 +154,44 @@ export function useItem(state, { itemId } = {}) {
   const item = itemById(itemId);
   if (!item || !state.pet.items.includes(item.id)) return fail('not-owned', 'That is not yours yet.');
   if (item.kind === 'extra' && inUse(state, item)) state.pet.extra = null;
+  else if (item.kind === 'wear' && inUse(state, item)) state.pet.wear = state.pet.wear.filter((id) => id !== item.id);
   else if (item.kind === 'toy' && inUse(state, item)) state.pet.out = state.pet.out.filter((id) => id !== item.id);
   else putOn(state, item);
   return done([], { item });
+}
+
+/** Where the pet is out: { id, name, icon, at, until }, or null when it is at home. */
+export function tripNow(state, now) {
+  const out = state.pet.trip;
+  const trip = out && TRIPS.find((x) => x.id === out.id);
+  if (!trip) return null;
+  const from = new Date(out.at).getTime();
+  const until = from + TRIP_MINUTES * 60000;
+  const t = toDate(now).getTime();
+  return t >= from - 60000 && t < until ? { id: trip.id, name: trip.name, icon: trip.icon, at: out.at, until: new Date(until).toISOString() } : null;
+}
+
+/** Sends the pet out for an hour. -> { ok, events: [], trip, ledgerId } */
+export function goTrip(state, { tripId, now } = {}) {
+  const at = toDate(now);
+  const trip = TRIPS.find((x) => x.id === tripId);
+  if (!trip) return fail('no-trip', 'That place cannot be found.');
+  const mine = companionOf(state);
+  if (!mine) return fail('no-pet', 'Pick your monster first.');
+  if (tripNow(state, at)) return fail('out', `${mine.name} is out already.`);
+  const balance = balanceOf(state);
+  if (balance < trip.price) return fail('not-enough', `${fmtCoins(trip.price - balance)} more coins to go.`, { toGo: trip.price - balance });
+  const entry = addEntry(state, {
+    at: at.toISOString(), day: appDay(state, at), type: 'spend', amount: -trip.price, by: 'child', name: trip.name, tripId: trip.id,
+  });
+  state.pet.trip = { id: trip.id, at: at.toISOString() };
+  return done([], { trip, ledgerId: entry.id });
+}
+
+/** Home before the hour is over. */
+export function comeHome(state) {
+  state.pet.trip = null;
+  return done([]);
 }
 
 function lastBought(state, now) {
@@ -185,6 +222,7 @@ export function undoItem(state, { ledgerId, now } = {}) {
   const pet = state.pet;
   pet.items = pet.items.filter((id) => id !== entry.itemId);
   pet.out = pet.out.filter((id) => id !== entry.itemId);
+  pet.wear = pet.wear.filter((id) => id !== entry.itemId);
   if (pet.extra === entry.itemId) pet.extra = null;
   if (pet.room === entry.itemId) pet.room = FIRST_ROOM;
   for (const o of state.monsters.owned) if (o.paint === entry.itemId) o.paint = OWN_PAINT;
@@ -227,8 +265,10 @@ export function petView(state, now) {
     bites: pet.bites,
     tricks, nextTrick: level.nextGrow ? tricks[level.stage + 1] || null : null,       // the one that comes with the next size
     room: pet.room, out: [...pet.out],
-    paints: [own, ...of('paint')], extras: of('extra'), rooms: [first, ...of('room')], toys: of('toy'),
+    paints: [own, ...of('paint')], extras: of('extra'), clothes: of('wear'), rooms: [first, ...of('room')], toys: of('toy'),
     freePaint: pet.freePaint,
+    trip: tripNow(state, at),
+    trips: TRIPS.map((x) => ({ ...x, canBuy: balance >= x.price, toGo: Math.max(0, x.price - balance) })),
     undo: bought ? { ledgerId: bought.id, itemId: bought.itemId, name: bought.name, until: new Date(new Date(bought.at).getTime() + UNDO_MINUTES * 60000).toISOString() } : null,
   };
 }

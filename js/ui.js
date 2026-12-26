@@ -638,7 +638,8 @@ export function monster(app, opts) {
   const paint = o.paint !== undefined ? o.paint : (owned && owned.paint) || null;
   const pet = (app && app.state && app.state.pet) || {};
   const extra = o.extra !== undefined ? o.extra : (isCompanion ? pet.extra || null : null);
-  const el = svg(artMarkup('monsterSvg', id, { stage, hat, paint, extra, mood: o.mood || 'happy' }),
+  const wear = o.wear !== undefined ? o.wear : (isCompanion ? pet.wear || [] : []);
+  const el = svg(artMarkup('monsterSvg', id, { stage, hat, paint, extra, wear, mood: o.mood || 'happy' }),
     ['monster', o.size && o.size !== 'md' ? 'monster--' + o.size : '', o.class]);
   const name = o.label || (owned && owned.name) || '';
   if (name) {
@@ -1170,7 +1171,7 @@ export function keyButton(app) {
 /** A child's face: the pet, or an egg before there is one. Every pet is drawn the same size here, so nobody's is smaller. */
 export function kidFace(kid) {
   const p = kid.pet;
-  return svg(p ? artMarkup('monsterSvg', p.id, { stage: 5, hat: p.wearing || null, paint: p.paint, extra: p.extra }) : artMarkup('eggSvg'), 'kid-face');
+  return svg(p ? artMarkup('monsterSvg', p.id, { stage: 5, hat: p.wearing || null, paint: p.paint, extra: p.extra, wear: p.wear }) : artMarkup('eggSvg'), 'kid-face');
 }
 
 /** Several children: whose screens these are, and the way to "Who is here?". null when there is only one child. */

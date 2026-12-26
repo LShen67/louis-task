@@ -380,6 +380,20 @@ export function focusLine(n, seed) {
   return `${start} That was your ${ordinal(Math.max(1, n || 1))} far-look today.`;
 }
 
+// What the pet says while it is out. What it learns at school is true.
+const OUT = {
+  playground: ['Wheee! The slide is so fast!', 'Look how high I can swing!', 'I made a sandcastle!', 'Push me again, please!', 'I made a new friend here!'],
+  school: [
+    'I learned that an octopus has three hearts!', 'I learned that bees dance to show where flowers are!', 'I learned that butterflies taste with their feet!',
+    'I learned that Venus takes longer to turn once than to go round the Sun!', 'I learned that a chessboard has 64 squares!', 'I learned that a violin has four strings!',
+    'I learned that a group of lions is called a pride!', 'I learned that 9 times 9 is 81!',
+  ],
+};
+/** One line for a place, the same one for the whole trip. */
+export function outLine(place, seed) {
+  return pick(OUT[place] || OUT.playground, `out|${seed}`);
+}
+
 /** One thing to spot out of the window: a tree, a roof, a cloud, a bird. */
 export function spot(seed) {
   return pick(SPOT, `spot|${seed}`);

@@ -338,7 +338,7 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
   // 7. The pet's tummy and things make sense.
   const { pet } = state;
   assert.ok(pet.food >= 0 && pet.food <= 5 && pet.bites >= 0);
-  assert.ok([pet.extra, ...pet.out].filter(Boolean).every((id) => pet.items.includes(id)), 'nothing is on that is not his');
+  assert.ok([pet.extra, ...pet.wear, ...pet.out].filter(Boolean).every((id) => pet.items.includes(id)), 'nothing is on that is not his');
 
   // 8. The document is always one that sanitize would leave alone.
   const copy = JSON.parse(JSON.stringify(state));

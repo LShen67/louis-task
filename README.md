@@ -20,13 +20,13 @@ to the home screen of a tablet, phone or Chromebook.
 - **Today.** Only what is left to do now. What comes later today, and what is finished, is folded away underneath.
 - **My Pet.** One of his monsters is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
   teatime. Stars by himself and food together make it grow, and every new size brings a trick. He chooses its colour,
-  hats, extras, room and toys. Coins he earns also bring eggs that hatch into more monsters. A hungry pet asks for a
+  hats, clothes, room and toys, and can send it to the playground or to school for an hour. Coins he earns also bring eggs that hatch into more monsters. A hungry pet asks for a
   snack and does no tricks until it has eaten; it never gets ill, shrinks or runs away. A grown-up can switch hunger off.
 - **Shop.** His goal, and what he can get now; everything else is behind "See all". Coins swap for a golden ticket for a
   treat, to show to a grown-up: 10 minutes of screen time (at most twice a day, set by a grown-up) or, later, something to
   do together, such as a walk, a run or a swim, a meal he picks, a museum, a logo he designs, a day he plans or a trip to
   the seaside. Nothing in it is a toy or a thing to keep. A ticket can be handed back for a full refund until it has been
-  used. A wish list lets the child suggest new rewards.
+  used. Clothes and trips for his monster are there too. A wish list lets the child suggest new rewards.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening
   cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
   During Goodnight a grown-up can open the app for 5 minutes (key, PIN, "Open for 5 minutes"). Everything works then: tasks,

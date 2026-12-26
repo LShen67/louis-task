@@ -51,6 +51,24 @@ const ROOMS = {
     p('M0 196Q180 150 360 196V260H0Z', '#B9B8D6', 0) + e(70, 212, 20, 7, '#9A99BE') + e(292, 222, 26, 8, '#9A99BE') + e(180, 246, 18, 5, '#9A99BE') + e(226, 196, 10, 4, '#9A99BE'),
 };
 
+// Where it goes for an hour: each is one picture like a room, with the middle left free for the pet.
+const PLACES = {
+  playground: () => r(0, 0, 360, 260, '#BFE9FF') + c(48, 44, 22, '#FFD24D') + cloud(120, 26, 0.9) + cloud(262, 34, 0.8) +
+    p('M0 160Q90 128 190 152T360 142V260H0Z', '#8FD694', 0) + p('M0 206Q180 186 360 204V260H0Z', '#F3D9A0', 0) +
+    line('M22 214V92M62 214V92M22 120H62M22 146H62M22 172H62', 6, '#8A5A3A') + p('M14 92L42 62L70 92Z', '#E8475F') +
+    line('M62 104Q92 112 104 160T136 212', 17, INK) + line('M62 104Q92 112 104 160T136 212', 11, '#FFCB2E') +
+    line('M244 214L262 82L280 214M326 214L344 82L356 170M258 84H348', 6, '#17898C') + line('M284 86L278 172M322 86L316 172', 3, INK) + r(270, 170, 54, 9, '#E8475F', 4, 3) +
+    p('M168 214q0 -9 9 -9h20q9 0 9 9Z', '#E4BF6C', 0) + flower(20, 226, '#FF9ECF') + flower(336, 230, '#FFFFFF'),
+  school: () => r(0, 0, 360, 260, '#FFF0CC') + r(0, 188, 360, 72, '#D9A066') + line('M0 188H360', 4, INK) + line('M0 212H360M0 238H360', 2, '#BF8650') +
+    r(84, 26, 192, 82, '#2C7A5A', 6, 5) + r(84, 26, 192, 82, 'none', 6, 0) +
+    line('M106 84L118 50L130 84M111 72H125M146 50V84M146 50Q166 52 146 66Q170 70 146 84M198 56Q178 46 178 67T198 78', 4, '#FFFFFF') +
+    line('M216 58V76M207 67H225M234 60L240 54V80', 4, '#FFE28A') + r(196, 104, 26, 6, '#FFFFFF', 2, 2) +
+    r(12, 34, 52, 62, '#BFE9FF', 4, 4) + line('M38 34V96M12 65H64', 3, INK) +
+    c(320, 56, 24, '#FFFFFF', 4) + line('M320 42V56L330 62', 3.4, INK) +
+    line('M34 220V250M88 220V250', 6, '#8A5A3A') + r(22, 206, 78, 12, '#F2B36B', 4, 3) + r(34, 192, 30, 7, '#4FA8F0', 2, 2.4) + r(36, 185, 27, 7, '#E8475F', 2, 2.4) + r(32, 199, 34, 7, '#2FA84F', 2, 2.4) +
+    c(312, 186, 21, '#4FA8F0', 3) + p('M300 176q8 -8 14 0t-4 12q-10 0 -10 -12ZM318 192q8 -4 8 4q-6 6 -8 -4Z', '#7CCB86', 0) + line('M312 207V218M296 220H328', 5, '#8A5A3A'),
+};
+
 // Each toy is drawn around the middle of its foot, then stood in its own place in the room.
 const TOYS = {
   cushion: { x: 180, y: 240, s: 1, art: () => e(0, 0, 78, 15, '#E8475F', 3) + e(0, -4, 60, 8, '#FF7F93') + c(-78, 0, 5, '#FFCB2E', 2.4) + c(78, 0, 5, '#FFCB2E', 2.4) },
@@ -73,6 +91,12 @@ export function roomSvg(id, opts) {
   const out = (opts && opts.toys) || [];
   const toys = ORDER.filter((t) => out.includes(t)).map((t) => at(TOYS[t].x, TOYS[t].y, TOYS[t].s, TOYS[t].art())).join('');
   return wrap('0 0 360 260', (has(ROOMS, id) ? ROOMS[id] : ROOMS.meadow)() + toys, 'room');
+}
+
+export const PLACE_IDS = Object.keys(PLACES);
+/** A place the pet can be sent to. Unknown places draw the playground. viewBox 0 0 360 260. */
+export function placeSvg(id) {
+  return wrap('0 0 360 260', (has(PLACES, id) ? PLACES[id] : PLACES.playground)(), 'room');
 }
 
 /** One toy on its own, for its tile. viewBox 0 0 100 100. */

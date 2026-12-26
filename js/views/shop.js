@@ -5,6 +5,8 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
+import { petView } from '../pet.js';
+import { clothesNode, tripsNode } from './pet.js';
 import { shopView, buy, handBack, setGoal, addWish } from '../shop.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
@@ -185,8 +187,20 @@ function showTicket(ticket) {
 function petRow(app) {
   return h('a.sh-row.sh-row--can', { href: '#/pet', id: 'sh-to-pet' },
     ui.monster(app, { size: 'sm', class: 'sh-row__pet' }),
-    h('span.sh-row__main', null, h('span.sh-row__name', null, 'Things for my pet'), h('span.sh-row__sub', null, 'Food, colours, hats, rooms and toys')),
+    h('span.sh-row__main', null, h('span.sh-row__name', null, 'Things for my pet'), h('span.sh-row__sub', null, 'Food, colours, rooms and toys')),
     ui.icon('chevron'));
+}
+
+/** For his monster: something to wear, and a trip to the playground or to school. */
+function monsterSection(app, mem) {
+  const v = petView(app.state, app.now());
+  if (!v) return null;
+  const clothes = clothesNode(app, v);
+  return h('div.stack', { id: 'sh-monster' },
+    ui.fold({
+      id: 'sh-wear', title: 'Clothes for ' + v.name, count: clothes.children.length, open: mem.wear, onToggle: (on) => { mem.wear = on; },
+    }, clothes),
+    tripsNode(app, v));
 }
 
 // ---------------------------------------------------------------------------
@@ -360,6 +374,7 @@ export function render(app, root) {
       },
     }));
   }
+  add(monsterSection(app, mem));
   add(wishSection(app, v));
   add(enjoyedFold(v, mem));
   return undefined;

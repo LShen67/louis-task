@@ -37,6 +37,35 @@ export function paintColour(monsterId, paint) {
   return (own(PAINTS, paint) || (own(M, monsterId) || M.pawnkin).k)[0];
 }
 export const EXTRA_IDS = ['glasses', 'shades', 'bow', 'cape'];
+// Clothes. top: [main, trim, pattern]; a coat has long sleeves. hands, socks and shoes: [main, trim].
+const CLOTHES = {
+  stripes: { slot: 'top', k: ['#FFFFFF', '#E8475F'], stripes: 1 },
+  startee: { slot: 'top', k: ['#4B5BC4', '#FFCF5C'], stars: 1 },
+  raincoat: { slot: 'top', k: ['#FFD23F', '#D99A00'], coat: 1 },
+  wintercoat: { slot: 'top', k: ['#C2455E', '#FFF8E7'], coat: 1, fluffy: 1 },
+  redscarf: { slot: 'neck', k: ['#E8475F', '#FFCF5C'] },
+  gloves: { slot: 'hands', k: ['#E8475F', '#FFFFFF'] },
+  mittens: { slot: 'hands', k: ['#6E5CC2', '#FFCF5C'], mitten: 1 },
+  socks: { slot: 'socks', k: ['#FFFFFF', '#F0476B'] },
+  trainers: { slot: 'shoes', k: ['#2F7FE0', '#FFFFFF'] },
+  wellies: { slot: 'shoes', k: ['#2FA84F', '#1E7A38'], boot: 1 },
+};
+export const WEAR_IDS = Object.keys(CLOTHES);
+// The sides of each body from the shoulders down, as [y, left, right], so that a top fits every monster.
+const SIDES = {
+  pawnkin: [[95, 46, 74], [102, 49.5, 70.5], [110, 44.5, 75.5], [119, 38, 82]],
+  rookle: [[95, 35, 85], [114, 35, 85], [122, 32.5, 87.5], [127, 31, 89]],
+  hoppit: [[97, 35.5, 84.5], [106, 36, 84], [114, 38, 82], [122, 43.5, 76.5], [127, 50, 70]],
+  slantle: [[96, 37.2, 83.5], [102, 37.5, 82], [110, 41.5, 77.5], [117, 47, 72]],
+  zoomra: [[97, 30, 68], [102, 22, 71], [110, 18.5, 73], [118, 19.5, 73], [124, 24, 72]],
+  kingle: [[98, 18.5, 101.5], [106, 17, 103], [118, 16, 104], [127, 17.5, 102.5]],
+  blinkle: [[99, 32.5, 87.5], [106, 32.5, 87.5], [114, 34, 86], [122, 38.5, 81.5], [128, 47, 73]],
+  fuzzbrush: [[97, 31, 89], [106, 32, 88], [114, 33, 87], [122, 36, 84], [128, 43, 77]],
+  tootle: [[99, 30.5, 89.5], [106, 28.5, 91.5], [114, 28.5, 91.5], [122, 30, 90], [128, 35, 85]],
+  mossle: [[102, 22.5, 100.5], [110, 19.5, 102], [118, 20, 100.5], [127, 24.5, 95.5]],
+  pagewig: [[98, 36, 84], [118, 36, 84], [127, 40, 80]],
+  snoozle: [[106, 18, 102], [114, 16, 104], [122, 15.5, 104.5], [128, 20, 100]],
+};
 
 // ---------- small helpers ----------
 
@@ -330,13 +359,13 @@ const HATS = {
 };
 
 // The scarf follows the monster's width, so it is drawn from the neck point rather than scaled.
-function scarf(x, y, w, rot) {
-  const h = w / 2, d = `M${f(-h)} -1Q0 5 ${f(h)} -1`, kx = f(-h * 0.45), td = `M${kx} 3l-2.5 15`;
+function scarf(x, y, w, rot, main = TEAL, trim = CREAM) {
+  const h = w / 2, d = `M${f(-h)} -1Q0 5 ${f(h)} -1`, kx = f(-h * 0.45), long = Math.max(6, Math.min(15, 131 - y)), td = `M${kx} 3l${f(-long / 6)} ${f(long)}`;
   const dash = ' stroke-dasharray="3.5 6" stroke-linecap="butt"';
   return G(`translate(${x} ${y})${rot ? ` rotate(${rot})` : ''}`,
-    T(td, 6.5, TEAL) + `<path d="M${kx} 7l-2 12" stroke="${CREAM}" stroke-width="6.5"${dash}/>` +
-    T(d, 7.5, TEAL) + `<path d="${d}" stroke="${CREAM}" stroke-width="7.5"${dash}/>` +
-    Ci(+kx, 2.6, 4.6, TEAL));
+    T(td, 6.5, main) + `<path d="M${kx} 7l${f(-long / 7.5)} ${f(long - 3)}" stroke="${trim}" stroke-width="6.5"${dash}/>` +
+    T(d, 7.5, main) + `<path d="${d}" stroke="${trim}" stroke-width="7.5"${dash}/>` +
+    Ci(+kx, 2.6, 4.6, main));
 }
 
 // ---------- drawing a monster ----------
@@ -422,8 +451,92 @@ function mouth(mo, C) {
   return K(`M${x - w} ${y}Q${x} ${f(y + w * 0.95)} ${x + w} ${y}`, 2.8);
 }
 
+const reach = (C) => (C.mood === 'cheer' ? [9, -13] : C.mood === 'asleep' ? [5.5, 9] : [8.5, 8]);
+
+// ---------- clothes ----------
+
+const FEET = [[48, 129.5, 9, 4.5], [72, 129.5, 9, 4.5]];                 // for the two that stand on a base
+
+/** Sleeves and gloves go behind the body, with the arms. */
+function sleeves(def, C, top, hands) {
+  const [dx, dy] = reach(C);
+  let s = '';
+  for (const [x, y, side] of def.arms || []) {
+    const to = top && top.coat ? 0.8 : 0.5;
+    if (top) s += T(`M${x} ${y}L${f(x + side * dx * to)} ${f(y + dy * to)}`, 7.5, top.k[0]);
+    if (hands) s += glove(x + side * dx * 1.25, y + dy * 1.25, side, hands);
+  }
+  return s;
+}
+function glove(x, y, side, g) {
+  return Ci(x - side * 3.6, y - 1.5, 2.6, g.k[0], 2.4) + (g.mitten ? El(x, y, 5.4, 6.2, g.k[0], 2.6) + Ci(x, y + 0.5, 1.7, g.k[1], 0)
+    : El(x, y, 5.2, 5.6, g.k[0], 2.6) + K(`M${f(x - 1.6)} ${f(y + 1)}v3M${f(x + 1.6)} ${f(y + 1)}v3`, 1.5, g.k[1]));
+}
+
+/** A T-shirt or a coat. The neckline dips under the face, so nothing of the face is covered. */
+function topOf(def, id, t) {
+  const rows = SIDES[id], [ys, l0, r0] = rows[0], hem = rows[rows.length - 1][0], [mx, my, mw] = def.mouth, grow = t.coat ? 1.4 : 0.4;
+  const ch = def.cheeks, side = id === 'zoomra';
+  const a = side ? 40 : Math.max(l0 + 3, ch[0][0] - 6), b = side ? 58 : Math.min(r0 - 3, ch[1][0] + 6);
+  const deep = side ? ys + 4 : Math.min(hem - 4, Math.max(ys + 5, my + mw + 4)), cy = ys + (deep - ys) / 0.75;
+  const left = rows.map((q) => [q[1] - grow, q[0]]), right = rows.map((q) => [q[2] + grow, q[0]]);
+  const smooth = (p) => p.slice(1).map((q, i) => { const o = p[i], h = (q[1] - o[1]) / 2; return `C${f(o[0])} ${f(o[1] + h)} ${f(q[0])} ${f(q[1] - h)} ${f(q[0])} ${f(q[1])}`; }).join('');
+  const neck = `M${f(a)} ${ys}C${f(a)} ${f(cy)} ${f(b)} ${f(cy)} ${f(b)} ${ys}`;
+  const down = [...left].reverse(), hemL = left[left.length - 1], hemR = right[right.length - 1];
+  const under = `Q${f((hemL[0] + hemR[0]) / 2)} ${f(hem + 4)} ${f(hemL[0])} ${hem}`;
+  const mid = side ? 47 : mx, low = (deep + hem + 2) / 2;
+  let s = P(`${neck}L${f(right[0][0])} ${ys}${smooth(right)}${under}${smooth(down)}Z`, t.k[0], 2.8);
+  const at = (y) => { let i = 1; while (i < rows.length - 1 && rows[i][0] < y) i += 1; const p = rows[i - 1], q = rows[i], u = (y - p[0]) / (q[0] - p[0]); return [p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u]; };
+  if (t.stripes) {
+    let d = '';
+    for (let y = ys + 5; y < hem - 1; y += 6.5) {
+      const [l, r] = at(y), u = (y - ys) / (cy - ys);
+      if (y < deep + 1.5) {
+        const v = (1 - Math.sqrt(Math.max(0, 1 - 4 * u / 3))) / 2, x = (b - a) * (3 * v * v - 2 * v * v * v);
+        if (a + x - l > 4) d += `M${f(l + 2)} ${f(y)}L${f(a + x - 2)} ${f(y)}`;
+        if (r - b + x > 4) d += `M${f(b - x + 2)} ${f(y)}L${f(r - 2)} ${f(y)}`;
+      } else d += `M${f(l + 2)} ${f(y)}Q${f((l + r) / 2)} ${f(y + 2)} ${f(r - 2)} ${f(y)}`;
+    }
+    s += `<path d="${d}" stroke="${t.k[1]}" stroke-width="3" stroke-linecap="butt"/>`;
+  }
+  if (t.stars) {
+    s += P(starPath(mid, low, Math.max(3.4, Math.min(6.5, (hem - deep) / 2)), Math.max(1.5, Math.min(2.9, (hem - deep) / 4.4))), t.k[1], 0);
+    for (const y of [ys + 9, ys + 19]) {
+      const [l, r] = y < hem - 3 ? at(y) : [0, 0];
+      if (a - l > 9 && !side) s += P(starPath(l + 6, y, 3.4, 1.5) + starPath(r - 6, y, 3.4, 1.5), t.k[1], 0);
+    }
+  }
+  if (t.coat) {
+    s += K(`M${f(mid)} ${f(deep)}V${f(hem + 1.6)}`, 2.2, t.fluffy ? O : t.k[1]);
+    if (hem - deep > 8) for (const y of [deep + 4, hem - 2.5]) s += Ci(mid + 4, y, 1.6, t.k[1], t.fluffy ? 1.2 : 0);
+    if (t.fluffy) s += T(neck, 3.6, t.k[1]) + T(`M${f(hemL[0] + 1)} ${hem}Q${f((hemL[0] + hemR[0]) / 2)} ${f(hem + 4)} ${f(hemR[0] - 1)} ${hem}`, 2.6, t.k[1]);
+    else s += K(neck, 3, t.k[1]);
+  } else s += K(neck, 2.6, t.k[1]);
+  return s;
+}
+
+/** Socks and shoes stand in front of the body, so they can be seen on every monster. */
+function footwear(def, id, socks, shoes) {
+  let s = '';
+  const feet = def.feet || FEET;
+  for (const [i, [x, y, rx]] of feet.entries()) {
+    const w = Math.min(rx, 9), out = id === 'zoomra' ? 1 : x < 60 ? -1 : 1, h = w * 0.62;
+    if (socks) {
+      s += P(`M${f(x - h)} ${f(y - 11)}H${f(x + h)}V${f(y + 2)}H${f(x - h)}Z`, socks.k[0], 2.4) + (shoes ? '' : El(x + out * 1.5, y, w + 0.5, 4.8, socks.k[0], 2.6)) +
+        `<path d="M${f(x - h + 1.2)} ${f(y - 7.6)}H${f(x + h - 1.2)}M${f(x - h + 1.2)} ${f(y - 3)}H${f(x + h - 1.2)}" stroke="${socks.k[1]}" stroke-width="2.4" stroke-linecap="butt"/>`;
+    }
+    if (shoes) {
+      const heel = f(x - out * (w * 0.7)), toe = f(x + out * (w + 2.5)), top = shoes.boot ? y - 9 : y - 4.5, front = f(x + out * w * 0.45);
+      s += P(`M${heel} ${f(top)}L${front} ${f(top)}L${front} ${f(y - 2.5)}Q${toe} ${f(y - 2.5)} ${toe} ${f(y + 3.4)}H${heel}Z`, shoes.k[0], 2.6) +
+        (shoes.boot ? K(`M${heel} ${f(top + 2.4)}H${front}`, 2, shoes.k[1]) : K(`M${heel} ${f(y + 2.4)}H${toe}`, 2.2, shoes.k[1]) + K(`M${f(x)} ${f(y - 2.6)}l${f(out * 2.6)} 2.4`, 1.7, shoes.k[1]));
+    }
+    if (id === 'zoomra' && i === 1) break;                              // its front feet are its hands
+  }
+  return s;
+}
+
 function arm(a, C) {
-  const [x, y, s] = a, m = C.mood, [dx, dy] = m === 'cheer' ? [9, -13] : m === 'asleep' ? [5.5, 9] : [8.5, 8];
+  const [x, y, s] = a, [dx, dy] = reach(C);
   return T(`M${x} ${y}L${x + s * dx} ${y + dy}`, 5.5, C.k[0]);
 }
 
@@ -469,7 +582,7 @@ const SCALE = [0.78, 0.82, 0.87, 0.91, 0.96, 1];
 const FOOT_Y = 133;
 
 // The monster's markup without the <svg> wrapper, so scenes can place it.
-// opts: { stage, mood, hat, paint, extra, plain, noShadow }
+// opts: { stage, mood, hat, paint, extra, wear: [clothes ids], plain, noShadow }
 function monsterBody(id, o = {}) {
   const def = own(M, id) || M.pawnkin;
   const stage = clampInt(o.stage, 0, 5, 0), mood = ['asleep', 'cheer', 'rest', 'hungry'].includes(o.mood) ? o.mood : 'happy';
@@ -477,16 +590,22 @@ function monsterBody(id, o = {}) {
   const C = makeCtx(def, stage, mood, hat, o.paint), list = (a) => (a || []).map((n) => node(n, C)).join('');
   const cx = def.eyes.reduce((s, e) => s + e[0], 0) / def.eyes.length;
   const arms = (def.arms || []).map((a) => arm(a, C)).join('');
+  const key = own(M, id) ? id : 'pawnkin', on = {};
+  for (const w of Array.isArray(o.wear) ? o.wear : []) { const c = own(CLOTHES, w); if (c) on[c.slot] = c; }
   let s = (o.extra === 'cape' ? cape(def) : '') + list(def.back);
   if (stage >= 3) s += list(def.tail);
   s += (def.feet || []).map((q) => El(q[0], q[1], q[2], q[3], C.k[3])).join('');
-  s += arms + list(def.body);
+  s += arms + sleeves(def, C, on.top, on.hands) + (key === 'snoozle' && on.hands ? glove(14, 114, -1, on.hands) + glove(106, 114, 1, on.hands) : '') + list(def.body);
   if (stage >= 1) s += list(def.pat);
   if (stage >= 4) s += list(def.mark);
+  if (on.top) s += topOf(def, key, on.top);
+  if (on.socks || on.shoes) s += footwear(def, key, on.socks, on.shoes);
+  if (key === 'zoomra' && on.hands) s += glove(74, 128, -1, on.hands) + glove(90, 127.5, -1, on.hands);
   s += (def.cheeks || []).map((q) => Ci(q[0], q[1], q[2] * 0.9, '#FFA58C', 0)).join('');
   s += def.eyes.map((e) => eye(e, C, cx)).join('') + mouth(def.mouth, C) + list(def.front);
   if (o.extra && !(mood === 'asleep' && o.extra !== 'bow')) s += wearExtra(def, o.extra);
-  if (hat) s += wearHat(def, hat);
+  if (on.neck) s += scarf(...def.neck, ...on.neck.k);
+  if (hat && !(hat === 'scarf' && on.neck)) s += wearHat(def, hat);
   const k = o.scale || SCALE[stage], lift = mood === 'cheer' ? -4 : 0;
   const tf = `translate(${f(60 * (1 - k))} ${f(FOOT_Y * (1 - k) + lift)}) scale(${k})`;
   let out = o.rim ? G(tf, rim(s, o.rim, 2 / k)) : '';
@@ -512,13 +631,13 @@ function monsterBody(id, o = {}) {
 
 /**
  * A monster. opts: { stage: 0..5, hat: hat id or null, mood: 'happy' | 'asleep' | 'cheer' | 'hungry', size: px, label: text,
- * paint: one of PAINT_IDS or 'own', extra: one of EXTRA_IDS or null,
+ * paint: one of PAINT_IDS or 'own', extra: one of EXTRA_IDS or null, wear: a list of WEAR_IDS,
  * halo: false or a hex colour }. viewBox 0 0 120 140 for every monster, stage, mood and hat, so the box never jumps.
  * The halo is a thin cream rim that keeps the dark outline readable on a dark page; it cannot be seen on cream.
  */
 export function monsterSvg(id, opts = {}) {
   const o = opts || {};
-  return svg(120, 140, monsterBody(id, { stage: o.stage, mood: o.mood, hat: o.hat, paint: o.paint, extra: o.extra, rim: rimColour(o) }), o, 'monster');
+  return svg(120, 140, monsterBody(id, { stage: o.stage, mood: o.mood, hat: o.hat, paint: o.paint, extra: o.extra, wear: o.wear, rim: rimColour(o) }), o, 'monster');
 }
 
 /** One hat on its own (for the shop and the hat shelf). viewBox 0 0 64 64. */
@@ -685,7 +804,7 @@ export function hammockSvg(monsterId, opts = {}) {
   const o = opts || {}, def = own(M, monsterId) || M.pawnkin;
   // sit the monster so its face is above the hammock's edge and its feet stay inside the cloth
   const chin = def.mouth[1] + 9, sc = Math.min(0.8, 35 / (FOOT_Y - chin));
-  const mon = monsterBody(monsterId, { stage: o.stage, scale: 1, hat: o.hat, paint: o.paint, extra: o.extra === 'cape' ? null : o.extra, mood: 'rest', plain: true, noShadow: true });
+  const mon = monsterBody(monsterId, { stage: o.stage, scale: 1, hat: o.hat, paint: o.paint, extra: o.extra === 'cape' ? null : o.extra, wear: o.wear, mood: 'rest', plain: true, noShadow: true });
   const cloth = 'M36 80Q120 128 204 80Q120 212 36 80Z';
   return svg(240, 180,
     El(120, 168, 108, 8, '#BFE9DF', 0) +
@@ -710,7 +829,7 @@ export function hammockSvg(monsterId, opts = {}) {
  */
 export function sleepSvg(monsterId, opts = {}) {
   const o = opts || {}, sc = 0.92;
-  const mon = monsterBody(monsterId, { stage: o.stage, hat: o.hat, paint: o.paint, extra: o.extra, mood: 'asleep', noShadow: true, rim: '#BDEDE4' });
+  const mon = monsterBody(monsterId, { stage: o.stage, hat: o.hat, paint: o.paint, extra: o.extra, wear: o.wear, mood: 'asleep', noShadow: true, rim: '#BDEDE4' });
   let stars = '';
   [[30, 34, 4], [72, 20, 2.6], [112, 44, 3.2], [150, 18, 2.4], [222, 84, 3], [18, 96, 2.6], [206, 126, 2.2], [46, 70, 2]].forEach(([x, y, s2], i) => {
     stars += P(spark(x, y, s2), i % 3 ? '#FFE9A8' : '#BDEDE4', 0);

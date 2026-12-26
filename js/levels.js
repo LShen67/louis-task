@@ -308,6 +308,7 @@ export function levelView(state, now) {
       stage,
       paint: companionOwned.paint || OWN_PAINT,
       extra: (state.pet && state.pet.extra) || null,
+      wear: (state.pet && state.pet.wear) || [],
       wearing: m.wearing || null,
       captain: captainToday,
       hat: captainToday ? CAPTAIN_HAT : (m.wearing || null),

@@ -206,7 +206,7 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.deepEqual(s.shop.wishes, []);
   assert.equal(s.shop.goalRewardId, null);
   assert.equal(s.shop.rewards.length, 20);
-  assert.deepEqual(s.pet, { food: 3, at: now.toISOString(), bites: 0, room: 'meadow', extra: null, items: [], out: [], freePaint: true, tricks: 0 });
+  assert.deepEqual(s.pet, { food: 3, at: now.toISOString(), bites: 0, room: 'meadow', extra: null, wear: [], items: [], out: [], freePaint: true, tricks: 0, trip: null });
   const { flagsReached, ...monsters } = s.monsters;
   assert.equal(flagsReached, 0);
   assert.deepEqual(monsters, { companionId: null, owned: [], eggs: 0, floorReached: 0, stage: 0, hats: [], wearing: null });

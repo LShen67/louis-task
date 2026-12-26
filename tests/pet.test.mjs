@@ -7,7 +7,9 @@ import * as shop from '../js/shop.js';
 import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import * as petRules from '../js/pet.js';
-import { FOODS, PET_ITEMS, TRICKS, TUMMY, SOLO_STEPS } from '../js/defaults.js';
+import { FOODS, PET_ITEMS, TRICKS, TRIPS, TUMMY, SOLO_STEPS } from '../js/defaults.js';
+import { monsterSvg, MONSTER_IDS, MOODS, WEAR_IDS } from '../js/art.js';
+import { PLACE_IDS } from '../js/petart.js';
 import { addDays } from '../js/time.js';
 import { MON, TUE, WED, at, plus, ok, bad, setup, checkInvariants } from './kit.test.mjs';
 
@@ -182,7 +184,7 @@ test('pet: a device date that was wrong does not leave it fed for years, or star
 test('pet: every item has a kind, a fair price and a short name', () => {
   assert.equal(new Set([...PET_ITEMS.map((x) => x.id), 'own', 'meadow']).size, PET_ITEMS.length + 2);
   for (const x of PET_ITEMS) {
-    assert.ok(['paint', 'extra', 'room', 'toy'].includes(x.kind));
+    assert.ok(['paint', 'extra', 'wear', 'room', 'toy'].includes(x.kind));
     assert.ok(x.price >= 30 && x.price <= 150 && x.price % 10 === 0);
     assert.ok(x.name.length <= 16);
   }
@@ -470,4 +472,60 @@ test('older data: an update brings each change in once, never over what a grown-
   for (const id of ['chess', 'play']) d.tasks.find((t) => t.id === id).coins = 10;
   const { state } = rules.sanitize(d, at(MON, '08:00'));
   assert.deepEqual(['chess', 'play'].map((id) => state.tasks.find((t) => t.id === id).coins), [10, 10]);
+});
+
+test('clothes: one for each part of the pet, all at once, and they go on, off and back', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 500, now: at(MON, '09:00') }));
+  const now = at(MON, '10:00');
+  for (const itemId of ['stripes', 'gloves', 'socks', 'trainers', 'redscarf', 'glasses']) ok(petRules.buyItem(state, { itemId, now }));
+  assert.deepEqual(state.pet.wear, ['stripes', 'gloves', 'socks', 'trainers', 'redscarf']);
+  const coat = ok(petRules.buyItem(state, { itemId: 'raincoat', now }));
+  assert.ok(state.pet.wear.includes('raincoat') && !state.pet.wear.includes('stripes'), 'a coat takes the place of the T-shirt');
+  assert.ok(state.pet.items.includes('stripes'), 'which is still his');
+  ok(petRules.useItem(state, { itemId: 'gloves' }));
+  assert.ok(!state.pet.wear.includes('gloves'));
+  ok(petRules.undoItem(state, { ledgerId: coat.ledgerId, now }));
+  assert.ok(!state.pet.wear.includes('raincoat'));
+  assert.equal(rules.wallet(state).balance, 500 - 40 - 30 - 30 - 40 - 30 - 40);
+  const { notes } = rules.sanitize(JSON.parse(JSON.stringify(state)), now);
+  assert.deepEqual(notes, []);
+  checkInvariants(state, now);
+  // Saved by a version without clothes or trips: nothing to report.
+  const old = JSON.parse(JSON.stringify(setup()));
+  delete old.pet.wear;
+  delete old.pet.trip;
+  assert.deepEqual(rules.sanitize(old, now).notes, []);
+});
+
+test('clothes: every one is drawn, on every monster, in every mood', () => {
+  assert.deepEqual(PET_ITEMS.filter((x) => x.kind === 'wear').map((x) => x.id), WEAR_IDS);
+  for (const id of MONSTER_IDS) {
+    for (const mood of MOODS) {
+      const bare = monsterSvg(id, { stage: 5, mood });
+      for (const w of WEAR_IDS) {
+        const dressed = monsterSvg(id, { stage: 5, mood, wear: [w] });
+        assert.ok(dressed.length > bare.length, `${w} on ${id}`);
+        assert.ok(!/NaN|undefined|Infinity/.test(dressed), `${w} on ${id}`);
+      }
+    }
+  }
+});
+
+test('trips: an hour at the playground or at school, one at a time', () => {
+  assert.deepEqual(TRIPS.map((x) => x.id), PLACE_IDS);
+  const state = setup();
+  const go = (tripId, time) => petRules.goTrip(state, { tripId, now: at(MON, time) });
+  assert.equal(go('school', '10:00').error, 'not-enough');
+  ok(rules.addCoins(state, { amount: 60, now: at(MON, '09:00') }));
+  ok(go('playground', '10:00'));
+  assert.equal(rules.wallet(state).balance, 40);
+  assert.equal(petRules.petView(state, at(MON, '10:59')).trip.id, 'playground');
+  assert.equal(go('school', '10:30').error, 'out');
+  assert.equal(petRules.petView(state, at(MON, '11:00')).trip, null, 'home by itself');
+  ok(go('school', '11:05'));
+  ok(petRules.comeHome(state));
+  assert.equal(petRules.petView(state, at(MON, '11:06')).trip, null);
+  assert.equal(rules.wallet(state).balance, 10);
+  checkInvariants(state, at(MON, '11:10'));
 });
