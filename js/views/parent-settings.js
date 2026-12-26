@@ -592,7 +592,7 @@ function notesCard(app) {
       'Plan to graduate tasks. When one has become routine, retire it together to "Things I just do", and let him pick the next task.',
       'A long list is never pass or fail. A sunny day needs only a few tasks, and one new task a week is plenty.',
       'Tell ' + name + ': a good day is about ' + ui.fmt(typical) + ' coins.',
-      'Fun tasks pay 10 coins too. Watch for "how many coins?" before he agrees to play.',
+      'Fun tasks pay coins too. Watch for "how many coins?" before he agrees to play.',
       'The eye-break timer cannot chime when the app is closed or the screen is off. Prop the device beside him for reading or paper homework. For a screen session on this same device, use a second device or a kitchen timer.',
       'Using more than one device? Switch on sync, so his coins and his pet are the same everywhere. With one device, export a backup now and then. Write the recovery word down.',
     ]),

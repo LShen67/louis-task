@@ -344,13 +344,13 @@ export function taskLibrary() {
       past: 'rested your eyes',
       active: true,
     }),
-    task('chess', 'Play a game of chess', '♟️', 'fun', 'any', 10, {
+    task('chess', 'Play a game of chess', '♟️', 'fun', 'any', 50, {
       doneMeans: 'One whole game, win, lose or draw.',
       why: 'You chose a game. Every game teaches you something.',
       past: 'played a game of chess',
       active: true,
     }),
-    task('play', 'Play with {friend}', '🤝', 'fun', 'any', 10, {
+    task('play', 'Play with {friend}', '🤝', 'fun', 'any', 15, {
       doneMeans: 'About 20 minutes of a game you both chose.',
       why: 'Playing together is one of the best bits of the day.',
       past: 'played with {friend}',
@@ -420,6 +420,8 @@ export function taskLibrary() {
 
 /** What the card "Eat without using hands" said before. A saved one that still has this name gets the present words. */
 export const CUTLERY_BEFORE = 'Use knife and fork';
+/** What these paid before. A saved card that still pays this gets the present coins. */
+export const COINS_BEFORE = { chess: 10, play: 10 };
 /** How long piano and violin were before. A saved card that still has these times gets the present ones. */
 export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
@@ -460,7 +462,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 7;
+export const REWARD_SET = 8;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

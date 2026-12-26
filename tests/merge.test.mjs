@@ -86,7 +86,7 @@ test('merge: stars earned on two devices together make the bonus', () => {
 });
 
 test('merge: the same coins cannot be spent on two devices', () => {
-  const start = coins(setup({ fresh: true }), 60);
+  const start = coins(setup({ fresh: true, before: true }), 60);
   const { cloud, devices: [a, b] } = family(start);
   ok(shop.buy(a.state, { rewardId: 'r-screen', now: at(MON, '16:00') }));
   ok(pet.buyItem(b.state, { itemId: 'grape', now: at(MON, '16:01') }));               // free
@@ -101,7 +101,7 @@ test('merge: the same coins cannot be spent on two devices', () => {
 });
 
 test('merge: a daily limit holds for all his devices together', () => {
-  const { cloud, devices: [a, b] } = family(coins(setup({ fresh: true }), 600));
+  const { cloud, devices: [a, b] } = family(coins(setup({ fresh: true, before: true }), 600));
   for (const d of [a, b]) for (let i = 0; i < 2; i += 1) ok(shop.buy(d.state, { rewardId: 'r-screen', now: at(MON, `16:0${i}`) }));
   settle(cloud, [a, b], at(MON, '16:10'));
   assert.equal(b.state.shop.tickets.length, 2);
@@ -109,7 +109,7 @@ test('merge: a daily limit holds for all his devices together', () => {
 });
 
 test('merge: the same hat, a ticket given and handed back, two feeds', () => {
-  const start = coins(setup({ fresh: true }), 300);
+  const start = coins(setup({ fresh: true, before: true }), 300);
   const bought = ok(shop.buy(start, { rewardId: 'r-screen', now: at(MON, '15:00') }));
   const { cloud, devices: [a, b] } = family(start);
   for (const d of [a, b]) ok(shop.buy(d.state, { rewardId: 'hat-crown', now: at(MON, '16:00') }));

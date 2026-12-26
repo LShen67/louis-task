@@ -180,6 +180,7 @@ async function seed(page, opts) {
     const setup = { childName: 'Sam', friendName: 'Alex', now };
     if (!a.fresh) {
       state.shop.rewards = m.exampleRewards();
+      for (const t of state.tasks) if (['chess', 'play'].includes(t.id)) t.coins = 10;
       for (const t of state.tasks) if (t.timer.type === 'music') {
         Object.assign(t.timer, { fullMinutes: 10, miniMinutes: 5 });
         t.doneMeans = '10 minutes of playing (5 on a busy day).';

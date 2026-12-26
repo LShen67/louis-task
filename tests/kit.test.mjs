@@ -70,7 +70,8 @@ export function bad(result, code) {
 
 /**
  * A state with setup and the welcome finished, on `day` at `time`.
- * It plays with the TEN cards, music of 10 and 5 minutes, and the example rewards above. gentle: true for the six Gentle start cards; tasksOn: [ids]
+ * It plays with the TEN cards, music of 10 and 5 minutes, 10 coins for chess and for playing, and the example rewards
+ * above. before: true, with fresh, is a family that started when chess and playing paid 10 (a typical day of 110). gentle: true for the six Gentle start cards; tasksOn: [ids]
  * for an exact list; all: true for the 16 older ones; fresh: true for exactly what the app gives a new family.
  */
 export function setup(opts = {}) {
@@ -81,6 +82,7 @@ export function setup(opts = {}) {
     state.shop.rewards = exampleRewards();
     for (const t of state.tasks) if (t.timer.type === 'music') Object.assign(t.timer, { fullMinutes: 10, miniMinutes: 5 });
   }
+  if (!opts.fresh || opts.before) for (const t of state.tasks) if (['chess', 'play'].includes(t.id)) t.coins = 10;
   if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
   else if (opts.gentle || opts.fresh) args.gentle = !!opts.gentle;
