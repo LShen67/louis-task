@@ -31,6 +31,8 @@ export const HAT_PRICE = 30;
 
 /** The child's own "Oops, undo" lasts this long. */
 export const UNDO_MINUTES = 10;
+/** Recorded days kept one by one. Older ones are folded into totals, so the saved data stops growing. */
+export const HISTORY_DAYS = 180;
 /** A far-look must start within this many minutes of the chime to earn coins. */
 export const LOOK_WINDOW_MINUTES = 10;
 /** A grown-up can correct, change a star, or add a missed tick this many days back. */
@@ -435,6 +437,7 @@ export function createState(now) {
     tasks,
     days: {},
     ledger: [],
+    archive: null, // totals of the days that have been folded away (see foldHistory in levels.js)
     shop: { rewards: defaultRewards(100), tickets: [], wishes: [], goalRewardId: null },
     monsters: { companionId: null, owned: [], eggs: 0, floorReached: 0, flagsReached: 0, stage: 0, hats: [], wearing: null },
     records: { bestRun: 0, medals: [] },

@@ -141,7 +141,7 @@ export function taskStats(state, now) {
     row.soloShare = row.solo + row.reminded > 0 ? Math.round((row.solo / (row.solo + row.reminded)) * 100) : null;
     row.last7.text = `${row.last7.done} of the last ${row.last7.of === 7 ? '7 days' : `${row.last7.of} scheduled ${row.last7.of === 1 ? 'day' : 'days'}`}`;
 
-    // The last 20 completions, however far back they go.
+    // The last 20 completions among the days that are kept one by one.
     const days = Object.keys(state.days).sort().reverse();
     for (const day of days) {
       if (row.lastTwenty.count >= 20) break;
@@ -167,7 +167,8 @@ export function weekView(state, monday, now) {
   const mon = mondayOf(isDayKey(monday) ? monday : today);
   const thisMonday = mondayOf(today);
   const start = startOf(state) || today;
-  const firstMonday = mondayOf(start < today ? start : today);
+  // Weeks that have been folded away can no longer be shown day by day.
+  const firstMonday = state.archive ? state.archive.before : mondayOf(start < today ? start : today);
 
   const days = [];
   for (let i = 0; i < 7; i += 1) {

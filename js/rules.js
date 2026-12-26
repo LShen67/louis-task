@@ -7,7 +7,7 @@
 
 import {
   toDate, dayKey, isDayKey, addDays, diffDays, mondayOf, weekdayOf, hm, fmtHm, atTime, parts, partAt, isGoodnight,
-  goodnightStart, lastGoodnightStart, weekdayName,
+  goodnightStart, lastGoodnightStart, weekdayName, dayLabel,
 } from './time.js';
 import {
   SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
@@ -18,7 +18,7 @@ import {
   appDay, nextId, seqOf, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
-import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView } from './levels.js';
+import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory } from './levels.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -269,6 +269,21 @@ function childGate(state, task, day, at) {
     return null;
   }
   return 'wrong-day';
+}
+
+/**
+ * If this card were put back to to-do now, could he still tick it himself? Yes for today's cards until Goodnight, and
+ * for evening cards while the Last night strip will ask about them. Otherwise a grown-up adds the tick (completeTask
+ * with by: 'parent').
+ */
+export function canTickAgain(state, { taskId, day, now } = {}) {
+  const at = toDate(now);
+  const task = findTask(state, taskId);
+  if (!task || !isDayKey(day)) return false;
+  const t = appDay(state, at);
+  if (day === t && !isGoodnight(state.settings, at)) return true;
+  if (task.block !== 'evening' && !task.nextDayOnly) return false;
+  return day === t || childGate(state, task, day, at) === null;
 }
 
 function musicLengths(task) {
@@ -1441,6 +1456,13 @@ export function history(state, { limit } = {}) {
   return out;
 }
 
+/** What the days before the history add up to, for the end of the list: { before, earned, text }, or null. */
+export function earlierCoins(state) {
+  const a = state.archive;
+  if (!a) return null;
+  return { before: a.before, earned: a.lifetime, text: `Before ${dayLabel(a.before)} ${a.before.slice(0, 4)}: ${fmtCoins(a.lifetime)} coins earned` };
+}
+
 /**
  * What arrived while he was away, oldest first: homework a grown-up checked (or that landed by itself), surprise
  * bonuses, ticks a grown-up added, corrections, hand-backs by a grown-up and "not yet".
@@ -1687,6 +1709,8 @@ export function dayView(state, day, now) {
  * The "Last night" strip: yesterday's evening cards (and "In bed on time") that have no answer yet.
  * It is open until tonight's Goodnight starts. Answer with completeTask({ taskId, day: view.day, how })
  * or skipTask({ taskId, day: view.day, reason: 'not-last-night' }).
+ * `answered` lists what he answered here in the last 10 minutes, newest first, so a wrong tap can be put right:
+ * undoTick({ tickId }) for a card he ticked, unskipTask({ taskId, day: view.day }) for "Not last night".
  */
 export function lastNight(state, now) {
   const at = toDate(now);
@@ -1695,12 +1719,26 @@ export function lastNight(state, now) {
   const open = at.getTime() < goodnightStart(state.settings, t).getTime();
   const d = state.days[y] || EMPTY_DAY;
   const cards = [];
+  const answered = [];
   if (open && state.meta.setupDone) {
     for (const task of tasksInOrder(state)) {
       if (task.kind === 'focus') continue;
       if (task.block !== 'evening' && !task.nextDayOnly) continue;
       if (!isScheduled(state, task, y)) continue;
-      if ((d.ticks[task.id] || []).length > 0 || d.skips[task.id]) continue;
+      const given = (d.ticks[task.id] || [])[0];
+      const skipped = d.skips[task.id];
+      if (given || skipped) {
+        // Only an answer given today, in the strip: a card he ticked yesterday evening is not "last night".
+        const mark = given || skipped;
+        const his = given ? given.by === 'child' && !given.auto : true;
+        if (his && dayKey(new Date(mark.at)) > y && undoWindow(mark, at)) {
+          answered.push({
+            taskId: task.id, day: y, name: nameOf(state, task), icon: task.icon, kind: task.kind, at: mark.at,
+            tickId: given ? given.id : null, how: given ? given.how : null,
+          });
+        }
+        continue;
+      }
       const name = nameOf(state, task);
       const must = task.kind === 'must';
       cards.push({
@@ -1714,7 +1752,8 @@ export function lastNight(state, now) {
       });
     }
   }
-  return { day: y, open, count: cards.length, cards };
+  answered.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  return { day: y, open, count: cards.length, cards, answered };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1724,7 +1763,7 @@ export function lastNight(state, now) {
 /**
  * Keeps the state in step with the clock, in this order: the new day and the clock rule; automatic homework approval
  * (from wake-up time the morning after, when the setting is on); coin changes that start today; timers that Goodnight
- * has ended. Coins that land here are for his next delivery, so `events` is always empty.
+ * has ended; old days folded into totals. Coins that land here are for his next delivery, so `events` is always empty.
  * -> { ok: true, events: [], changed, newDay, day }
  */
 export function tick(state, now) {
@@ -1768,6 +1807,7 @@ export function tick(state, now) {
   }
 
   if (endTimers(state, at)) changed = true;
+  if (foldHistory(state)) changed = true;
 
   if (finish(state, at, [], true).length > 0) changed = true;
   if (state.meta.seq !== beforeSeq) changed = true;
@@ -2207,6 +2247,30 @@ export function sanitize(input, now) {
     ledger.push(e);
   }
   s.ledger = ledger;
+
+  // ---- archive: the totals of folded days ----
+  if (s.archive === undefined) s.archive = null;
+  if (s.archive !== null && !isObj(s.archive)) {
+    s.archive = null;
+    note('The totals of the older days were not valid and were cleared.');
+  }
+  if (s.archive) {
+    const a = s.archive;
+    let fine = true;
+    const kept = { before: a.before };
+    if (!isDayKey(kept.before) || mondayOf(kept.before) !== kept.before) {
+      const keys = Object.keys(s.days).sort();
+      kept.before = mondayOf(isDayKey(a.before) ? a.before : (keys[0] || startDayKey));
+      fine = false;
+    }
+    for (const k of ['days', 'balance', 'lifetime', 'sunny', 'solo', 'run']) {
+      const n = Number(a[k]);
+      kept[k] = typeof a[k] === 'number' && Number.isInteger(n) && n >= 0 && n <= 1e7 ? n : 0;
+      if (kept[k] !== a[k]) fine = false;
+    }
+    if (!fine) note('The totals of the older days had something that was not valid. It was put right.');
+    s.archive = kept;
+  }
 
   // ---- shop ----
   if (!isObj(s.shop)) {

@@ -5,7 +5,7 @@
 import * as ui from '../ui.js';
 import { GROWNUP_BONUS_CHOICES, LIMITS } from '../defaults.js';
 import {
-  today, waitingList, approve, approveAll, notYet, bonusReasons, grownupBonus, grownupBonusWeek,
+  today, waitingList, approve, approveAll, notYet, canTickAgain, bonusReasons, grownupBonus, grownupBonusWeek,
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { digest, flags } from '../insight.js';
@@ -38,11 +38,14 @@ function howWords(how) {
 function openNotYet(app, entry) {
   const note = ui.textInput({ id: 'notyet-note', maxLength: LIMITS.note, placeholder: 'For example: two questions left' });
   const err = formError('notyet-error');
+  const again = () => canTickAgain(app.state, { taskId: entry.taskId, day: entry.day, now: app.now() });
   ui.sheet({
     title: 'Not yet', parent: true,
     body: [
       h('div.pa-wishline', null, h('span.emoji', { 'aria-hidden': 'true' }, entry.icon), h('span.bold', null, entry.name)),
-      h('p', null, 'The card goes back to to-do. Nothing is taken away, and he can tick it again when it is finished.'),
+      h('p', { id: 'notyet-words' }, again()
+        ? 'The card goes back to to-do. Nothing is taken away, and he can tick it again when it is finished.'
+        : 'Nothing is taken away, but it is too late now for him to tick this one again himself. When it is finished, add it for him in Week, under "Fix a day", within 7 days. He then gets his full coins.'),
       ui.field('A short note for him (optional)', note),
       err.el,
     ],
@@ -55,7 +58,7 @@ function openNotYet(app, entry) {
             err.show(result && result.message);
             return false;
           }
-          app.toast('Sent back. No coins this time, and no fine.');
+          app.toast(again() ? 'Sent back. No coins this time, and no fine.' : 'Not yet, and no fine. When it is finished, add it in Week, under "Fix a day".');
           return true;
         },
       },

@@ -3,7 +3,7 @@
 
 import { toDate, dayKey, dayLabel } from './time.js';
 import { SCHEMA, STORAGE_KEY, fmtCoins } from './defaults.js';
-import { balanceOf, lifetimeOf } from './levels.js';
+import { balanceOf, lifetimeOf, isRecorded } from './levels.js';
 import { sanitize } from './rules.js';
 import { readKey, writeKey, removeKey } from './store.js';
 
@@ -17,8 +17,8 @@ function bad(error, message) {
 
 /** A few numbers about a state, for the import and undo screens. */
 export function summarise(state) {
-  const days = Object.values(state.days || {}).filter((d) => d && (Object.keys(d.ticks || {}).length > 0
-    || Object.keys(d.skips || {}).length > 0 || d.sunny || d.restDay)).length;
+  const folded = (state.archive && Number(state.archive.days)) || 0;
+  const days = folded + Object.values(state.days || {}).filter(isRecorded).length;
   const earned = lifetimeOf(state);
   const tasksOn = (state.tasks || []).filter((t) => t.active && t.stage === 'earning').length;
   const dayWord = days === 1 ? 'day' : 'days';

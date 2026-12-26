@@ -6,7 +6,7 @@
 
 import * as ui from '../ui.js';
 import { CORRECTION_REASONS, SKIP_REASONS, LIMITS, PARENT_DAYS, REST_DAYS_BACK } from '../defaults.js';
-import { today, dayView, completeTask, correctableList, correctEntry, setHow, setRestDay } from '../rules.js';
+import { today, dayView, completeTask, canTickAgain, correctableList, correctEntry, setHow, setRestDay } from '../rules.js';
 import { weekView } from '../insight.js';
 import { addDays, diffDays } from '../time.js';
 import { formError, reasonPicker, item } from './pinpad.js';
@@ -171,16 +171,19 @@ function numbers(view) {
 
 function openUndoEntry(app, entry) {
   const err = formError('undo-error');
+  // "Have another go" is only true while he can still tick the card himself.
+  const again = canTickAgain(app.state, { taskId: entry.taskId, day: entry.day, now: app.now() });
   const reason = reasonPicker({
     idPrefix: 'undo', max: LIMITS.reason, placeholder: 'Or type a short reason',
-    chips: CORRECTION_REASONS.map((r) => ({ id: r.id, text: r.text })),
+    chips: CORRECTION_REASONS.filter((r) => again || r.id !== 'not-finished').map((r) => ({ id: r.id, text: r.text })),
   });
   ui.sheet({
     title: 'Undo this entry?', parent: true,
     body: [
       h('div.pa-wishline', null, h('span.emoji', { 'aria-hidden': 'true' }, entry.icon), h('span.bold', null, entry.name),
         ui.coins(entry.amount, { size: 'sm' })),
-      h('p', null, 'This takes back the coins for this one task, never more than his wallet holds, and puts the card back to to-do. Bonuses, suns and his Tower are not touched.'),
+      h('p', null, 'This takes back the coins for this one task, never more than his wallet holds. Bonuses, suns and his Tower are not touched. '
+        + (again ? 'The card goes back to to-do.' : 'He cannot tick that day again himself, but you can add the tick again here for 7 days.')),
       h('p.muted.small', null, 'He sees it in his coin history with your reason. A mistaken tap is not a fine.'),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Why? (needed)'), reason.el),
       err.el,

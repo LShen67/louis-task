@@ -796,6 +796,36 @@ export function hasOpenLayer() {
   return layers.length > 0;
 }
 
+/** How long a second fast tap is caught after a sheet or a big moment opens or closes. */
+const TAP_SETTLE_MS = 400;
+let shield = null;
+
+/**
+ * Catches taps for a moment, so the second tap of a double tap cannot press whatever has just appeared under the
+ * finger. An invisible layer lies over the whole screen and takes itself away; calling it again starts the time afresh.
+ * It stays through a change of screen, which is when a stray tap does most harm. Only taps are caught: the keyboard
+ * works as usual.
+ */
+export function tapShield(ms) {
+  dropShield();
+  const el = h('div.tap-shield', { 'aria-hidden': 'true' });
+  layerHost().append(el);
+  shield = { el, timer: setTimeout(dropShield, ms || TAP_SETTLE_MS) };
+}
+
+/** False for the first moment after something opened: a tap that early was meant for what was there before. */
+function settled(openedAt) {
+  const age = Date.now() - openedAt;
+  return age < 0 || age >= TAP_SETTLE_MS;
+}
+
+function dropShield() {
+  if (!shield) return;
+  clearTimeout(shield.timer);
+  shield.el.remove();
+  shield = null;
+}
+
 /** Close every sheet and overlay at once (main.js does this when the screen changes or the grown-up area locks). */
 export function closeAll() {
   for (const layer of layers.slice()) {
@@ -824,6 +854,7 @@ export function sheet(opts) {
   const isParent = o.parent !== undefined ? !!o.parent : document.documentElement.dataset.page === 'parent';
   const opener = document.activeElement;
   const titleId = 'sheet-title-' + (++uid);
+  const openedAt = Date.now();
   let closed = false;
   let settle;
   const whenClosed = new Promise((resolve) => { settle = resolve; });
@@ -861,6 +892,7 @@ export function sheet(opts) {
     dropLayer(api);
     document.removeEventListener('keydown', onKey, true);
     backdrop.classList.remove('is-open');
+    if (!instant) tapShield();
     const finish = () => {
       backdrop.remove();
       if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
@@ -904,7 +936,7 @@ export function sheet(opts) {
     backdrop.dataset.down = ev.target === backdrop ? '1' : '';
   });
   backdrop.addEventListener('click', (ev) => {
-    if (ev.target === backdrop && backdrop.dataset.down === '1' && dismissable) close();
+    if (ev.target === backdrop && backdrop.dataset.down === '1' && dismissable && settled(openedAt)) close();
   });
   document.addEventListener('keydown', onKey, true);
 
@@ -941,13 +973,15 @@ export function confirmBox(opts) {
 /**
  * A full-screen layer for big moments.
  *   const o = overlay({ content: node, class: 'fx-moment', dismissOnTap: true, ms: 1500, label: 'Coins', clear: false, onClose });
- * dismissOnTap (default true): a tap anywhere or Escape closes it. ms: close by itself after that long.
+ * dismissOnTap (default true): a tap anywhere or Escape closes it (a tap only once it has been up for a moment, so
+ * that a double tap does not close it unseen). ms: close by itself after that long.
  * clear: true has no dark background and lets taps through (for things that fly over the page).
  * Returns { el, close(), closed }.
  */
 export function overlay(opts) {
   const o = opts || {};
   const dismiss = o.dismissOnTap !== false;
+  const openedAt = Date.now();
   const opener = document.activeElement;
   let closed = false;
   let timer = null;
@@ -977,6 +1011,7 @@ export function overlay(opts) {
     if (!o.clear) dropLayer(api);
     document.removeEventListener('keydown', onKey, true);
     el.classList.remove('is-open');
+    if (!instant && !o.clear) tapShield();
     const finish = () => {
       el.remove();
       if (!o.clear && opener && typeof opener.focus === 'function' && document.contains(opener)) {
@@ -991,7 +1026,11 @@ export function overlay(opts) {
     settle(result);
   }
 
-  if (dismiss && !o.clear) el.addEventListener('click', () => close());
+  if (dismiss && !o.clear) {
+    el.addEventListener('click', () => {
+      if (settled(openedAt)) close();
+    });
+  }
   document.addEventListener('keydown', onKey, true);
   layerHost().append(el);
   if (o.clear) clearLayers.add(api);

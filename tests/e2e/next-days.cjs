@@ -100,7 +100,8 @@ L.run(async (browser) => {
     check('the answer pays the full 10 coins and counts for yesterday', !!brush && brush.amount === 10 && brush.day === MON && s.days[MON].ticks['brush-pm'][0].how === 'reminded');
     check('yesterday\'s All done bonus, completed this morning, is paid this morning', !!allDone && allDone.amount === 10 && /All done!/.test(m), m);
     await L.clearMoment(page);
-    check('the strip goes once it is answered', (await page.locator('.td-ln').count()) === 0);
+    check('the question goes once it is answered, and "Oops, undo" is offered in its place', (await page.locator('[data-last-night]').count()) === 0
+      && /Brush teeth \(bedtime\): Yes, someone reminded me/.test(await L.text(page, '.td-ln')) && (await page.locator('#td-ln-undo-brush-pm').count()) === 1);
     check('today starts fresh: no star yet, and Monday keeps its sun', (await page.getAttribute('.td-stars', 'data-filled')) === '0' && (await page.getAttribute('.td-day[data-day="' + MON + '"]', 'data-sunny')) === 'true');
 
     // ---- Homework lands by itself at wake-up time. ----
@@ -110,6 +111,7 @@ L.run(async (browser) => {
     w = await L.wallet(page);
     check('at wake-up time the English coins land by themselves', w.pending === 0 && w.balance === 140 && /English homework: your coins have landed/.test(d), JSON.stringify(w) + ' ' + d);
     await L.clearMoment(page);
+    check('the strip goes when the 10 minutes for "Oops, undo" are over', (await page.locator('.td-ln').count()) === 0);
     s = await L.state(page);
     check('the automatic approval is in the ledger once', s.ledger.filter((e) => e.sub === 'auto').length === 1 && s.ledger.filter((e) => e.taskId === 'english').length === 1);
     await L.checkInvariants(page, 'Tuesday morning');
@@ -147,7 +149,7 @@ L.run(async (browser) => {
     check('a fun card and "In bed on time" each pay their full 10 coins', (await L.wallet(page)).balance === before + 20);
     const ledgerBefore = (await L.state(page)).ledger.length;
     await page.click('#td-ln-brush-pm-no');
-    await page.waitForFunction(() => !document.querySelector('.td-ln'));
+    await page.waitForFunction(() => !document.querySelector('[data-last-night]'));
     let s = await L.state(page);
     check('"Not last night" costs nothing and leaves no mark against him', s.ledger.length === ledgerBefore && s.days[MON].skips['brush-pm'].reason === 'not-last-night' && !NEGATIVE.test(await L.words(page)));
 

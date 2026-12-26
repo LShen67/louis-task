@@ -46,9 +46,12 @@ clear its data.
 
 - **Android phone or tablet, or Chromebook (Chrome):** open the page, then choose "Install app" (in the app's own
   install help, in the Chrome menu, or at the end of the address bar).
-- **iPad or iPhone (Safari):** open the page in Safari, tap the Share button, then "Add to Home Screen".
+- **iPad or iPhone (Safari):** open the page in Safari, tap the Share button, then "Add to Home Screen". Do this first and
+  do the setup in the app that opens from the new icon: it keeps its own data, so nothing typed in Safari reaches it.
+  Safari can also clear a page's data after 7 days without a visit.
 
-After the first visit the app opens without the internet.
+After the first visit the app opens from a copy kept on the device, so it starts at once and works without the internet.
+A new version is fetched in the background and is used the next time the app opens, or once it is out of sight.
 
 ## Your data stays on the device
 
@@ -58,6 +61,8 @@ After the first visit the app opens without the internet.
 - Clearing the browser's data, or removing the installed app, removes the data. Use **Grown-ups, Settings, Backup**
   to export a file now and then, and keep it somewhere safe. Import replaces what is on the device, and the app keeps
   the replaced data for a week so one import can be undone.
+- The most recent 180 days with anything on them are kept day by day. Older weeks are folded into totals, so the data
+  never outgrows the device: coins, the Tower, monsters, medals and runs all stay.
 - The PIN is a child lock, not security.
 
 ## Running it yourself
@@ -72,6 +77,13 @@ python3 -m http.server 8000 --bind 127.0.0.1
 Add `?nosw` to the address (for example `http://127.0.0.1:8000/?nosw`) to run without the service worker while
 changing files. On GitHub Pages the site is served from the repository root; every address in the app is relative, so
 it works under any path.
+
+After changing any file, run this before publishing. It writes the list of files and their fingerprints into `sw.js`, which
+is how a device knows there is a new version and that all of it has arrived:
+
+```sh
+node tools/stamp.mjs
+```
 
 ## Tests
 
@@ -101,13 +113,14 @@ node tests/e2e/first-run.cjs
 | `css/base.css` | the design system: colours, three themes, the page frame and shared components |
 | `css/child.css`, `css/more.css`, `css/parent.css` | styles for the child's screens and the grown-up screens |
 | `js/main.js` | starts the app: routing, the once-a-minute tick, the PIN lock, themes |
-| `js/ui.js`, `js/audio.js`, `js/install.js` | shared interface helpers, sounds made in the browser, install help |
+| `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
 | `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
 | `js/art.js`, `icons/` | the drawings (coin, tower, monsters, hats) and the app icons |
 | `js/views/` | one file per screen |
 | `fonts/` | the Fredoka typeface, served from here |
 | `tests/` | rule tests and end-to-end scripts |
+| `tools/stamp.mjs` | writes the file list and fingerprints into `sw.js` |
 
 ## Licences
 

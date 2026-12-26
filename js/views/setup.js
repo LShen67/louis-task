@@ -5,6 +5,7 @@
 // Nothing is typed anywhere but on this device.
 
 import * as ui from '../ui.js';
+import * as install from '../install.js';
 import {
   NAMED_TASKS, GENTLE_TASKS, GENTLE_NEXT, EXTRAS_ORDER, LIMITS, SHELVES, taskName, tasksInOrder, coinsForward, findTask,
 } from '../defaults.js';
@@ -14,7 +15,7 @@ import { isGoodnight } from '../time.js';
 import { setPin, hasPin } from '../pin.js';
 import { askToPersist } from '../store.js';
 import { formError, pinChooser, weekdayChips, taskWhen, estimateWords } from './pinpad.js';
-import { timeFields, importBackup, installHelp, watchInstall } from './parent-settings.js';
+import { timeFields, importBackup, installHelp, stepsBlock, watchInstall } from './parent-settings.js';
 
 const { h } = ui;
 const STEP_NAMES = ['Names and PIN', 'Times', 'Tasks', 'Shop'];
@@ -100,6 +101,15 @@ function stepOne(app, body, mem) {
     }
     goStep(app, mem, 2);
   };
+
+  // On an iPad or iPhone, nothing typed in Safari reaches the Home Screen app: say so before anything is typed.
+  if (install.shouldAddFirst()) {
+    body.append(ui.card({ tint: true, class: 'su-card', id: 'su-ios-first' },
+      h('h3.h3', null, 'On an iPad or iPhone: add it to the Home Screen first'),
+      h('p', null, 'The app on the Home Screen keeps its own data. What you type here in Safari does not move across, so add it now and do the setup there.'),
+      stepsBlock(install.installSteps('ios'), true),
+      h('p', null, 'Then open Louis Task from its new icon and start here again. The first time, it needs the internet.')));
+  }
 
   body.append(form(next,
     ui.card({ class: 'su-card' },
@@ -346,11 +356,14 @@ function drawDone(app, root) {
   }
 
   const keep = mem.persist;
+  const inSafari = install.shouldAddFirst();
   body.append(ui.card({ title: 'Keep it on this device', class: 'su-card', id: 'su-install' },
     installHelp(app),
     keep && keep.persisted
       ? ui.note('This browser has agreed to keep the app\'s data.', { icon: '✅' })
-      : h('p.muted.small', null, 'A browser can clear a web page\'s data when the device runs low on room. Installing the app helps, and so does a backup now and then (Settings, Backup).'),
+      : h('p.muted.small', null, inSafari
+        ? 'Safari can clear a web page\'s data after 7 days without a visit. That is one more reason to use the Home Screen app, and to export a backup now and then.'
+        : 'A browser can clear a web page\'s data when the device runs low on room. Installing the app helps, and so does a backup now and then (Settings, Backup).'),
     ui.note('Write the recovery word down. There is no sync, so pick one home device.', { icon: '📝', line: true })));
 
   window.setTimeout(() => {

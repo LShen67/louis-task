@@ -18,7 +18,7 @@ Each script takes the app's address as its first argument (default `http://127.0
 a minute. To run them all:
 
 ```sh
-for t in first-run school-day timers shop grown-ups next-days offline backup; do
+for t in first-run school-day timers shop grown-ups next-days offline updates taps long-use backup; do
   node tests/e2e/$t.cjs http://127.0.0.1:9331/ || echo "$t failed"
 done
 ```
@@ -40,6 +40,9 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | `grown-ups.cjs` | The PIN pad and recovery word, approve and "not yet", tickets, wishes, bonus coins, day repair and corrections, tasks (the 10-coin floor), rewards, settings, the locks and the delivery he sees afterwards |
 | `next-days.cjs` | Goodnight, the Last night strip, the morning delivery, automatic approval, the Sun chest on the 5th sunny day, floors and eggs, a missed day, a long gap, the clock put back |
 | `offline.cjs` | The service worker's file list against the repository, the manifest and icon sizes, `index.html`, then every screen with the network cut |
+| `updates.cjs` | A new version reaching an open page and a closed app, a download cut short or spoiled, a host that hangs or fails (it runs its own host) |
+| `taps.cjs` | Double taps on the Last night strip, the morning delivery, the answer buttons, eggs and timers, at several sizes by mouse and touch; the big moment staying until it is tapped |
+| `long-use.cjs` | "Not yet" in the afternoon and after bedtime, eleven months of history folding away, setting up on an iPad |
 | `backup.cjs` | Export (no PIN in the file), wrong files, import with repairs reported, undo, "Start fresh", and import into an empty browser |
 
 Every script also checks that nothing is wider than the screen at phone size (390 x 844) and tablet size

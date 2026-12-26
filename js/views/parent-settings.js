@@ -142,7 +142,7 @@ export async function importBackup(app, opts) {
   return { ok: true, kept, fresh };
 }
 
-function stepsBlock(s, mine) {
+export function stepsBlock(s, mine) {
   const title = mine && s.platform === 'other' ? 'On this device' : s.title;
   return h('div.pa-steps', null,
     h('h3.pa-steps__title', null, title + ' (' + s.browser + ')'),
@@ -174,6 +174,9 @@ export function installHelp(app) {
   }
   const mine = install.installSteps();
   box.append(stepsBlock(mine, true));
+  if (install.shouldAddFirst()) {
+    box.append(h('div', { id: 'install-move' }, ui.note('The Home Screen app keeps its own data and starts empty. To take everything with you: in Grown-ups, Settings, Backup, export a file here. Then open the new icon and choose "Bring in a backup file" on its first page.', { icon: '📦' })));
+  }
   const others = install.allInstallSteps().filter((s) => s.platform !== mine.platform);
   if (others.length) {
     box.append(h('details.pa-fold', null, h('summary', null, 'Steps for other devices'), h('div.stack', null, others.map((o) => stepsBlock(o, false)))));

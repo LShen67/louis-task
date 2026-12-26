@@ -1319,6 +1319,10 @@
   display: flex;
   justify-content: center;
 }
+.co-earlier {
+  text-align: center;
+  color: var(--ink-soft);
+}
 
 /* =====================================================================
    Welcome

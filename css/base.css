@@ -92,6 +92,7 @@
   --z-sheet: 50;
   --z-overlay: 60;
   --z-toast: 70;
+  --z-shield: 80;
 
   /* Goodnight is the same dark teal in every theme. */
   --night-bg: #06363C;
@@ -2008,6 +2009,15 @@ html.has-layer body {
 .overlay--clear {
   background: transparent;
   pointer-events: none;
+}
+
+/* Catches the second tap of a double tap for a moment. See tapShield() in ui.js. */
+.tap-shield {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-shield);
+  background: transparent;
+  touch-action: manipulation;
 }
 
 .toast-stack {

@@ -31,12 +31,11 @@ function pngSize(file) {
 function staticChecks() {
   // ---- sw.js: everything the app is made of, and nothing that is not there. ----
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const block = sw.slice(sw.indexOf('const FILES = ['), sw.indexOf('];', sw.indexOf('const FILES = [')));
-  const listed = Array.from(block.matchAll(/'([^']+)'/g)).map((m) => m[1]);
-  const files = listed.filter((f) => f !== './');
+  const block = sw.slice(sw.indexOf('const FILES = {'), sw.indexOf('};', sw.indexOf('const FILES = {')));
+  const files = Array.from(block.matchAll(/'([^']+)': '[0-9a-f]{64}'/g)).map((m) => m[1]);
   const missing = files.filter((f) => !fs.existsSync(path.join(ROOT, f)));
   check('sw.js lists no file that does not exist', missing.length === 0, missing.join(' '));
-  check('sw.js lists the start address "./" and no file twice', listed.includes('./') && new Set(listed).size === listed.length);
+  check('sw.js lists no file twice, each with its fingerprint', files.length > 0 && new Set(files).size === files.length);
   const appFiles = ['index.html', 'manifest.webmanifest']
     .concat(walk('css', []), walk('js', []), walk('icons', []), walk('fonts', []).filter((f) => /\.woff2$/.test(f)));
   const unlisted = appFiles.filter((f) => !files.includes(f));
@@ -48,7 +47,6 @@ function staticChecks() {
   }
   const notCached = Array.from(imported).filter((f) => !files.includes(f));
   check('every module the code imports is on the list', notCached.length === 0, notCached.join(' '));
-  check('the worker answers from the network first and falls back to the cache', /NETWORK_WAIT_MS = 3000/.test(sw) && /caches\.open/.test(sw));
 
   // ---- manifest.webmanifest ----
   let manifest = null;
@@ -86,7 +84,7 @@ function staticChecks() {
   check('index.html: every address is relative, so it works under any path', addresses.length >= 8 && addresses.every((a) => !/^(\/|https?:|\/\/)/.test(a)), addresses.join(' '));
   check('index.html: a plain message is ready if the app cannot start', has(/could not start/) && has(/<noscript>/));
   check('.nojekyll is there for GitHub Pages', fs.existsSync(path.join(ROOT, '.nojekyll')));
-  return { files, listed };
+  return { files };
 }
 
 L.run(async (browser) => {

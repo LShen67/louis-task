@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as rules from '../js/rules.js';
 import { addDays } from '../js/time.js';
 import {
-  MON, TUE, WED, THU, FRI, SAT, at, ok, bad, setup, brush, music, checkInvariants,
+  MON, TUE, WED, THU, FRI, SAT, at, ok, bad, setup, brush, music, doTask, checkInvariants,
 } from './kit.test.mjs';
 
 test('last night: an evening card not answered yesterday is asked about the next morning', () => {
@@ -172,4 +172,46 @@ test('last night: a parent can also add an evening tick for an earlier day', () 
   ok(rules.tick(state, at(THU, '07:00')));
   ok(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', by: 'parent', now: at(THU, '20:30') }));
   assert.equal(state.ledger[0].day, MON);
+});
+
+test('last night: what he has just answered can be put right for 10 minutes', () => {
+  const state = setup();
+  ok(rules.tick(state, at(MON, '18:00')));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.deepEqual(rules.lastNight(state, at(TUE, '07:00')).answered, []);
+  ok(rules.skipTask(state, { taskId: 'brush-pm', day: MON, reason: 'not-last-night', now: at(TUE, '07:01') }));
+  let strip = rules.lastNight(state, at(TUE, '07:02'));
+  assert.equal(strip.count, 0);
+  assert.deepEqual(strip.answered.map((a) => [a.taskId, a.tickId, a.how]), [['brush-pm', null, null]]);
+  ok(rules.unskipTask(state, { taskId: 'brush-pm', day: MON, now: at(TUE, '07:03') }));
+  const r = ok(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', now: at(TUE, '07:04') }));
+  strip = rules.lastNight(state, at(TUE, '07:05'));
+  assert.deepEqual(strip.answered.map((a) => [a.taskId, a.tickId, a.how]), [['brush-pm', r.tickId, 'solo']]);
+  assert.deepEqual(rules.lastNight(state, at(TUE, '07:15')).answered, [], 'gone after 10 minutes');
+  ok(rules.undoTick(state, { tickId: r.tickId, now: at(TUE, '07:06') }));
+  assert.equal(rules.lastNight(state, at(TUE, '07:06')).count, 1);
+});
+
+test('last night: a card ticked yesterday evening, or added by a grown-up, is not offered for undo in the strip', () => {
+  const state = setup();
+  ok(doTask(state, 'brush-pm', MON, '18:30', 'solo'));
+  assert.deepEqual(rules.lastNight(state, at(TUE, '07:00')).answered, []);
+  const other = setup();
+  ok(rules.tick(other, at(TUE, '07:00')));
+  ok(rules.completeTask(other, { taskId: 'brush-pm', day: MON, how: 'solo', by: 'parent', now: at(TUE, '07:01') }));
+  assert.deepEqual(rules.lastNight(other, at(TUE, '07:02')).answered, []);
+});
+
+test('"not yet": whether he can tick the card again himself', () => {
+  const state = setup();
+  const can = (taskId, day, now) => rules.canTickAgain(state, { taskId, day, now });
+  assert.equal(can('maths', MON, at(MON, '17:00')), true);
+  assert.equal(can('maths', MON, at(MON, '19:30')), false, 'Goodnight has begun');
+  assert.equal(can('maths', MON, at(TUE, '08:00')), false, 'the day is over');
+  assert.equal(can('brush-pm', MON, at(MON, '19:30')), true, 'an evening card is asked about in the morning');
+  assert.equal(can('brush-pm', MON, at(TUE, '08:00')), true);
+  assert.equal(can('brush-pm', MON, at(TUE, '19:30')), false);
+  assert.equal(can('no-such-task', MON, at(MON, '17:00')), false);
+  state.settings.goodnight = false;
+  assert.equal(can('maths', MON, at(MON, '21:00')), true, 'with Goodnight off he has until midnight');
 });

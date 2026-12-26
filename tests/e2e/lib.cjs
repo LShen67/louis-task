@@ -333,9 +333,10 @@ async function invariants(page) {
   return page.evaluate(async () => {
     const rules = await import('./js/rules.js');
     const s = window.ltApp.state;
-    const sum = s.ledger.reduce((n, e) => n + e.amount, 0);
+    const folded = s.archive ? s.archive.balance : 0;      // what the days before the kept ones add up to
+    const sum = s.ledger.reduce((n, e) => n + e.amount, folded);
     let low = 0;
-    let running = 0;
+    let running = folded;
     for (const e of s.ledger) {
       running += e.amount;
       if (running < low) low = running;

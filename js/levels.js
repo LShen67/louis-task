@@ -4,24 +4,29 @@
 
 import { addDays, mondayOf, dayKey } from './time.js';
 import {
-  FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, LIMITS,
-  appDay, cleanText, fail, done, taskName, tasksInOrder,
+  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, LIMITS,
+  appDay, seqOf, cleanText, fail, done, taskName, tasksInOrder,
 } from './defaults.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Worked-out totals
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The wallet: the sum of the whole ledger. */
+/** What the folded days carry for one of the totals (0 when nothing has been folded yet). */
+function carried(state, key) {
+  return (state.archive && Number(state.archive[key])) || 0;
+}
+
+/** The wallet: the sum of the whole ledger, with what the folded days carry. */
 export function balanceOf(state) {
-  let sum = 0;
+  let sum = carried(state, 'balance');
   for (const e of state.ledger) sum += e.amount;
   return sum;
 }
 
 /** Lifetime coins (the Tower): earn + bonus, less those reversed by the child's own undo. Corrections do not count. */
 export function lifetimeOf(state) {
-  let sum = 0;
+  let sum = carried(state, 'lifetime');
   for (const e of state.ledger) {
     if (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo') sum += e.amount;
   }
@@ -42,14 +47,14 @@ export function pendingOf(state) {
 
 /** How many days are sunny. */
 export function sunnyTotal(state) {
-  let n = 0;
+  let n = carried(state, 'sunny');
   for (const day of Object.keys(state.days)) if (state.days[day].sunny) n += 1;
   return n;
 }
 
 /** Lifetime solo stars: every tick answered "by myself". */
 export function soloStars(state) {
-  let n = 0;
+  let n = carried(state, 'solo');
   for (const day of Object.keys(state.days)) {
     const ticks = state.days[day].ticks || {};
     for (const id of Object.keys(ticks)) {
@@ -86,6 +91,7 @@ export function stageOf(stars) {
 }
 
 function firstDay(state) {
+  if (state.archive) return state.archive.before;
   const keys = Object.keys(state.days).sort();
   let first = keys.length ? keys[0] : null;
   if (state.meta && state.meta.createdAt) {
@@ -102,12 +108,17 @@ function firstDay(state) {
  * over silently. The second one ends the run.
  */
 export function currentRun(state, today) {
+  const isSunny = !!(state.days[today] && state.days[today].sunny);
+  return runBackFrom(state, isSunny ? today : addDays(today, -1));
+}
+
+/** The run that ends on `from`. When it reaches back to the folded days it goes on with the run they carry. */
+function runBackFrom(state, from) {
   const first = firstDay(state);
   if (!first) return 0;
   const isSunny = (d) => !!(state.days[d] && state.days[d].sunny);
   const isRest = (d) => !!(state.days[d] && state.days[d].restDay);
-  let d = today;
-  if (!isSunny(d)) d = addDays(d, -1);
+  let d = from;
   let run = 0;
   const forgiven = new Set();
   let guard = 0;
@@ -117,12 +128,75 @@ export function currentRun(state, today) {
       run += 1;
     } else if (!isRest(d)) {
       const week = mondayOf(d);
-      if (forgiven.has(week)) break;
+      if (forgiven.has(week)) return run;
       forgiven.add(week);
     }
     d = addDays(d, -1);
   }
-  return run;
+  return run + carried(state, 'run');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Folding old days away
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Does a day record hold anything? Opening a card can leave an empty one behind. */
+export function isRecorded(d) {
+  return !!d && (Object.keys(d.ticks || {}).length > 0 || Object.keys(d.skips || {}).length > 0 || !!d.sunny || !!d.restDay);
+}
+
+function hasPending(d) {
+  return Object.values(d.ticks || {}).some((list) => list.some((t) => t.state === 'pending'));
+}
+
+function madeOn(entry) {
+  try { return dayKey(entry.at); } catch { return entry.day; }
+}
+
+/**
+ * Keeps the saved data from growing for ever. The most recent HISTORY_DAYS days with anything on them stay as they are;
+ * whole weeks before that are folded into state.archive, which carries their totals, and are then removed.
+ * No total changes: not the wallet, lifetime coins, sunny days, stars or runs. Days are counted, not dates, so a long
+ * break or a wrong clock never folds recent days away. Homework still waiting for a grown-up, and coins he has not
+ * been shown yet, are kept until they are dealt with.
+ * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run }
+ * -> true when something was folded.
+ */
+export function foldHistory(state) {
+  const keys = new Set(Object.keys(state.days));
+  for (const e of state.ledger) keys.add(e.day);
+  if (keys.size <= HISTORY_DAYS) return false;
+  // A Monday, so that a week is never cut in two (runs forgive one day in each week).
+  let before = mondayOf([...keys].sort()[keys.size - HISTORY_DAYS]);
+  const old = state.archive;
+  if (old && old.before > before) before = old.before;
+
+  const oldDays = Object.keys(state.days).filter((day) => day < before && !hasPending(state.days[day]));
+  const shown = Number(state.meta.deliveredSeq) || 0;
+  const goes = (e) => e.day < before && madeOn(e) < before && !(e.away && !e.hidden && seqOf(e.id) > shown);
+  const oldEntries = state.ledger.filter(goes);
+  if (!oldDays.length && !oldEntries.length) return false;
+
+  const a = old ? { ...old } : { before, days: 0, balance: 0, lifetime: 0, sunny: 0, solo: 0, run: 0 };
+  if (!old || before > old.before) a.run = runBackFrom(state, addDays(before, -1));
+  a.before = before;
+  for (const day of oldDays) {
+    const d = state.days[day];
+    if (isRecorded(d)) a.days += 1;
+    if (d.sunny) a.sunny += 1;
+    for (const list of Object.values(d.ticks || {})) for (const t of list) if (t.how === 'solo') a.solo += 1;
+    delete state.days[day];
+  }
+  for (const e of oldEntries) {
+    a.balance += e.amount;
+    if (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo') a.lifetime += e.amount;
+  }
+  if (oldEntries.length) {
+    const gone = new Set(oldEntries);
+    state.ledger = state.ledger.filter((e) => !gone.has(e));
+  }
+  state.archive = a;
+  return true;
 }
 
 /** The two monsters on offer: the first two not yet owned, in MONSTERS order. */

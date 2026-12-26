@@ -4,8 +4,9 @@
 // Coins fly into the wallet, the number counts up and one line names what he did.
 // Bigger moments (a sunny day, Captain, a Sun chest, a new Tower floor, a medal, the
 // companion growing) get a full-screen version. Fun tasks get a small quiet "+10".
-// A tap anywhere closes it; otherwise it closes by itself. With reduced motion
-// nothing flies and nothing counts: the same words are shown still.
+// A tap anywhere closes it. The small ones also close by themselves; the full-screen
+// one stays until it is tapped, so there is always time to read it. With reduced
+// motion nothing flies and nothing counts: the same words are shown still.
 
 import * as ui from './ui.js';
 import * as audio from './audio.js';
@@ -15,7 +16,6 @@ import { levelView } from './levels.js';
 const SMALL_MS = 1700;       // "about 1.5 seconds"
 const PENDING_MS = 2600;     // a longer line to read
 const QUIET_MS = 1300;
-const BIG_MS = 3800;
 
 let current = null;          // the moment on screen now: { close() }
 let leftGrownupsAt = 0;      // when a grown-up page was last left (the time of day, in milliseconds)
@@ -474,8 +474,8 @@ function showBig(app, plan, o) {
   }
   box.append(ui.h('p.fx-big__tap', null, 'Tap anywhere'));
   const moment = open(app, {
-    content: box, kind: 'big', dark: true, ms: BIG_MS, sticky: o.sticky, onClose: o.onClose,
-    label: plan.hero ? plan.hero.title : 'Coins',
+    content: box, kind: 'big', dark: true, sticky: true, onClose: o.onClose,
+    label: stop(plan.hero ? plan.hero.title : 'Look at that!') + (plan.total > 0 ? ` ${ui.coinsText(plan.total)}.` : ''),
   });
   moment.settle.push(o.speak);
   if (number && !ui.reducedMotion()) {

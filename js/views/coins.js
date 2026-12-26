@@ -3,7 +3,7 @@
 // with the balance and any coins "on their way" at the top. Nothing can be changed here.
 
 import * as ui from '../ui.js';
-import { history, today, wallet } from '../rules.js';
+import { history, earlierCoins, today, wallet } from '../rules.js';
 import { dayKey } from '../time.js';
 
 const h = ui.h;
@@ -95,5 +95,9 @@ export function render(app, root) {
         app.rerender();
       },
     })));
+  } else {
+    // The list is at its end: older days are kept as one number.
+    const earlier = earlierCoins(app.state);
+    if (earlier) body.append(h('p.co-earlier', { id: 'co-earlier' }, earlier.text));
   }
 }

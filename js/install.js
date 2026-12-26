@@ -83,6 +83,14 @@ export function isIos() {
   }
 }
 
+/**
+ * True in a browser tab on an iPad or iPhone. The Home Screen app there keeps its own data and starts empty, so
+ * setting up should wait until the app has been added and opened from its icon.
+ */
+export function shouldAddFirst() {
+  return isIos() && !isStandalone();
+}
+
 /** 'ios' | 'android' | 'chromebook' | 'other' */
 export function platform() {
   try {

@@ -203,8 +203,9 @@ export function useStorage(storage) {
  * `seen` (optional) is a list kept by the caller between calls: it proves the ledger is append-only.
  */
 export function checkInvariants(state, now, seen) {
-  // 1. The balance is the sum of the ledger and was never below zero at any point.
-  let running = 0;
+  // 1. The balance is the sum of the ledger (on top of the folded days) and was never below zero at any point.
+  const folded = state.archive || { balance: 0, lifetime: 0 };
+  let running = folded.balance;
   const ids = new Set();
   let lastSeq = 0;
   for (const e of state.ledger) {
@@ -232,7 +233,7 @@ export function checkInvariants(state, now, seen) {
   assert.equal(w.balance, running, 'wallet().balance equals the ledger sum');
   assert.ok(w.balance >= 0);
   assert.ok(w.lifetime >= 0);
-  const earned = state.ledger.filter((e) => ['earn', 'bonus', 'undo'].includes(e.type)).reduce((s, e) => s + e.amount, 0);
+  const earned = state.ledger.filter((e) => ['earn', 'bonus', 'undo'].includes(e.type)).reduce((s, e) => s + e.amount, folded.lifetime);
   assert.equal(w.lifetime, earned, 'lifetime = earn + bonus less own undos');
 
   // 2. The ledger is append-only.

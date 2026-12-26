@@ -7,6 +7,7 @@
 import * as ui from './ui.js';
 import * as audio from './audio.js';
 import * as install from './install.js';
+import { initUpdates } from './update.js';
 
 const THEMES = ['lagoon', 'mint', 'deepsea'];
 const IDLE_LOCK_MS = 2 * 60 * 1000;      // the grown-up area locks after 2 minutes idle
@@ -50,7 +51,6 @@ let shown = null;                  // what is on screen now: { name, view, area,
 let lastSig = '';
 let minuteTimer = null;
 const viewCache = new Map();
-const viewTries = new Map();
 
 const lockState = { unlocked: false, preview: false, previewEndsAt: 0 };
 
@@ -629,9 +629,7 @@ function resolve(depth) {
 }
 
 function loadView(name) {
-  const tries = viewTries.get(name) || 0;
-  const url = './views/' + name + '.js' + (tries ? '?retry=' + tries : '');
-  return import(url).then((mod) => {
+  return import('./views/' + name + '.js').then((mod) => {
     viewCache.set(name, mod);
     return mod;
   });
@@ -780,11 +778,9 @@ function showProblem(target, err) {
       });
     body.append(ui.problemCard({
       detail,
-      onRetry: () => {
-        viewCache.delete(target.view);
-        viewTries.set(target.view, (viewTries.get(target.view) || 0) + 1);
-        render();
-      },
+      // Loading the whole app again is the only sure way: a file that failed once stays failed for this page.
+      // Everything is saved at every tap, so nothing is lost.
+      onRetry: () => location.reload(),
     }));
   } catch (err2) {
     console.error(err2);
@@ -860,15 +856,10 @@ function showFatal(err) {
   }
 }
 
-function registerServiceWorker() {
-  try {
-    if (!('serviceWorker' in navigator)) return;
-    if (!/^https?:$/.test(location.protocol)) return;
-    if (new URLSearchParams(location.search).has('nosw')) return;
-    navigator.serviceWorker.register('sw.js').catch((err) => {
-      console.warn('[app] the service worker did not register', err);
-    });
-  } catch (err) { /* offline support is a bonus */ }
+/** May the page be loaded again now, for a new version, without spoiling anything? */
+function isQuiet() {
+  return isSetUp() && !app.state.timer && !lockState.unlocked && !lockState.preview && !app.storage.saveError
+    && !ui.hasOpenLayer() && !someoneIsBusy();
 }
 
 async function boot() {
@@ -938,7 +929,9 @@ async function boot() {
   markStarted();
   render();
   loadFx();
-  registerServiceWorker();
+  initUpdates(isQuiet);
+  // A copy kept for undoing an import goes once its 7 days are over, whether or not Settings is opened.
+  import('./backup.js').then((mod) => mod.previousAvailable(app.now())).catch(() => { /* another time */ });
   if (isSetUp() && install.isStandalone()) askToPersist();
 }
 

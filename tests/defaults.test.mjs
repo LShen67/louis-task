@@ -173,10 +173,10 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
   for (const x of [...r, ...g, ...defaultRewards(5)]) assert.ok(x.price >= 10 && x.price % 5 === 0);
 });
 
-test('defaults: a new state has the contract shape', () => {
+test('defaults: a new state has every part, and nothing else', () => {
   const now = at(MON, '08:00');
   const s = createState(now);
-  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'shop', 'monsters', 'records', 'timer']);
+  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'records', 'timer']);
   assert.equal(s.schema, 1);
   assert.equal(s.meta.createdAt, now.toISOString());
   assert.equal(s.meta.seq, 0);

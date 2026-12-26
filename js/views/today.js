@@ -4,6 +4,7 @@
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import * as rules from '../rules.js';
+import { UNDO_MINUTES } from '../defaults.js';
 import { levelView } from '../levels.js';
 import * as lines from '../lines.js';
 import * as fx from '../fx.js';
@@ -255,19 +256,39 @@ function allDoneNode(app, view, mem) {
 // Last night, Fun shelf, Focus
 // ---------------------------------------------------------------------------
 
+/** What he has just answered in the strip, with a way back for 10 minutes. */
+function lastNightUndo(app, strip, a) {
+  const said = !a.tickId ? 'Not last night' : a.how === 'reminded' ? 'Yes, someone reminded me' : a.how === 'solo' ? 'Yes, by myself' : 'Yes';
+  return ui.h('div.td-ln__said', { dataset: { lastNightSaid: a.taskId } },
+    ui.h('span.td-ln__said-text', null, ui.emoji(a.icon), ` ${a.name}: ${said}`),
+    ui.button('Oops, undo', {
+      kind: 'link', icon: '↩️', id: `td-ln-undo-${a.taskId}`, class: 'td-ln__undo',
+      onClick: () => {
+        const result = app.commit((s) => (a.tickId
+          ? rules.undoTick(s, { tickId: a.tickId, now: app.now() })
+          : rules.unskipTask(s, { taskId: a.taskId, day: strip.day, now: app.now() })));
+        ui.tapShield();
+        app.toast(result.ok ? 'Undone. The question is back.' : result.message);
+      },
+    }));
+}
+
 function lastNightNode(app, strip) {
-  if (!strip || !strip.open || !strip.cards.length) return null;
+  if (!strip || !strip.open || !(strip.cards.length || strip.answered.length)) return null;
   const sec = ui.h('section.td-ln', { 'aria-label': 'Last night' },
     ui.h('h2.td-ln__title', null, ui.emoji('🌙'), ' Last night'));
   for (const c of strip.cards) {
     const item = ui.h('div.td-ln__item', { dataset: { lastNight: c.taskId } });
+    // An answered card goes at once and the next question moves up under his finger, so a second fast tap is caught.
     const answer = (how) => {
+      ui.tapShield();
       const from = item.getBoundingClientRect();
       const result = app.commit((s) => rules.completeTask(s, { taskId: c.taskId, day: strip.day, how, now: app.now() }));
       if (result.ok) app.celebrate(result.events, { from });
       else app.toast(result.message);
     };
     const no = () => {
+      ui.tapShield();
       const result = app.commit((s) => rules.skipTask(s, { taskId: c.taskId, day: strip.day, reason: c.no.reason, now: app.now() }));
       if (!result.ok) app.toast(result.message);
       else if (result.events && result.events.length) app.celebrate(result.events);
@@ -291,6 +312,7 @@ function lastNightNode(app, strip) {
     item.append(row, ui.button(c.no.label, { kind: 'link', id: `td-ln-${c.taskId}-no`, class: 'td-ln__no', onClick: no }));
     sec.append(item);
   }
+  for (const a of strip.answered) sec.append(lastNightUndo(app, strip, a));
   return sec;
 }
 
@@ -486,6 +508,7 @@ export function render(app, root) {
   for (const card of view.cards.concat(view.fun)) {
     if (card.undo && card.undo.offered) nextEnd = Math.min(nextEnd, new Date(card.undo.until).getTime());
   }
+  for (const a of strip.answered) nextEnd = Math.min(nextEnd, new Date(a.at).getTime() + UNDO_MINUTES * 60000);
   if (Number.isFinite(nextEnd)) later(() => app.rerender(), Math.max(1000, nextEnd - now.getTime() + 1500));
 
   return () => {
