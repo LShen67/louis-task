@@ -3,38 +3,9 @@
 'use strict';
 
 const L = require('./lib.cjs');
-const { check } = L;
+const { check, makeHub, KEY } = L;
 
 const TUE = '2027-01-05';
-const KEY = 'github_pat_' + 'Ab1'.repeat(20);
-
-/** One private repository. hub.route goes to L.open; hub.offline and hub.key can be changed at any time. */
-function makeHub() {
-  const hub = { files: { 'README.md': { sha: 'r', text: 'hello' } }, n: 0, key: KEY, offline: false, private: true, asked: [] };
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-  hub.route = async (route) => {
-    const req = route.request();
-    const answer = (status, body) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
-    if (req.method() === 'OPTIONS') return answer(200, {});
-    const path = new URL(req.url()).pathname;
-    hub.asked.push(req.method() + ' ' + path);
-    if (hub.offline) return route.abort('internetdisconnected');
-    if (req.headers().authorization !== 'Bearer ' + hub.key) return answer(401, {});
-    const rest = path.replace('/repos/example/louis-task-data', '');
-    if (rest === '') return answer(200, { private: hub.private });
-    if (rest === '/contents') return answer(200, Object.keys(hub.files).map((name) => ({ name, sha: hub.files[name].sha })));
-    const name = rest.replace('/contents/', '');
-    const have = hub.files[name];
-    if (req.method() !== 'PUT') return have ? answer(200, have.text) : answer(404, {});
-    const body = JSON.parse(req.postData());
-    if ((have ? have.sha : undefined) !== body.sha) return answer(409, {});
-    hub.n += 1;
-    hub.files[name] = { sha: 'v' + hub.n, text: Buffer.from(body.content, 'base64').toString('utf8') };
-    return answer(200, { content: { sha: 'v' + hub.n } });
-  };
-  hub.doc = () => JSON.parse(hub.files['progress.json'].text).doc;
-  return hub;
-}
 
 // The answers "401" and "no connection" make the browser itself write to its console: that is expected here.
 const ours = (problems) => problems.filter((p) => !/Failed to load resource/.test(p));

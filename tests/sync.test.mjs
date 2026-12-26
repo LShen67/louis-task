@@ -149,7 +149,7 @@ test('sync: a second device joins, and both carry on together', () => withStorag
   const hub = new Hub();
   const a = new Device(hub, setup(), at(MON, '16:00'));
   ok(doTask(a.state, 'brush-am', MON, '07:10'));
-  assert.deepEqual(await a.in(() => a.sync.check(KEY)), { ok: true, found: null });
+  assert.deepEqual(await a.in(() => a.sync.check(KEY)), { ok: true, found: null, all: [] });
   assert.equal((await a.in(() => a.sync.connect(KEY))).ok, true);
   const b = new Device(hub, null, at(MON, '16:05'));
   const seen = await b.in(() => b.sync.check(` ${KEY} `));

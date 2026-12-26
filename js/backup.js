@@ -2,12 +2,12 @@
 // one-step undo for 7 days. Import replaces and never merges. The PIN and any running timer are not in a backup.
 
 import { toDate, dayKey, dayLabel } from './time.js';
-import { SCHEMA, STORAGE_KEY, fmtCoins } from './defaults.js';
+import { SCHEMA, fmtCoins } from './defaults.js';
 import { balanceOf, lifetimeOf, isRecorded } from './levels.js';
 import { sanitize } from './rules.js';
-import { readKey, writeKey, removeKey } from './store.js';
+import { readKey, writeKey, removeKey, dataKey } from './store.js';
 
-const PREVIOUS_KEY = `${STORAGE_KEY}:previous`;
+const previousKey = (key) => `${key || dataKey()}:previous`;
 const KEEP_DAYS = 7;
 const MAX_FILE_CHARS = 30 * 1000 * 1000;
 
@@ -97,9 +97,9 @@ function replaceIn(target, source) {
 
 /**
  * Keeps a copy of the current data (PIN included) so one import can be undone for 7 days.
- * -> { ok } or { ok: false, error, message } when there is no room for the copy.
+ * `key`: when it is not the child on the screen. -> { ok } or { ok: false, error, message } when there is no room.
  */
-export function keepPrevious(state, now) {
+export function keepPrevious(state, now, key) {
   const at = toDate(now);
   let text;
   try {
@@ -107,11 +107,11 @@ export function keepPrevious(state, now) {
   } catch {
     return { ok: false, error: 'unavailable', message: 'The data could not be copied.' };
   }
-  return writeKey(PREVIOUS_KEY, text);
+  return writeKey(previousKey(key), text);
 }
 
 function readPrevious() {
-  const text = readKey(PREVIOUS_KEY);
+  const text = readKey(previousKey());
   if (!text) return null;
   try {
     const box = JSON.parse(text);
@@ -132,12 +132,12 @@ export function previousAvailable(now) {
   const at = toDate(now);
   const box = readPrevious();
   if (!box) {
-    if (readKey(PREVIOUS_KEY)) removeKey(PREVIOUS_KEY);
+    if (readKey(previousKey())) removeKey(previousKey());
     return null;
   }
   const expires = new Date(box.keptAt.getTime() + KEEP_DAYS * 86400000);
   if (at.getTime() > expires.getTime()) {
-    removeKey(PREVIOUS_KEY);
+    removeKey(previousKey());
     return null;
   }
   const sum = summarise(box.state);
@@ -157,7 +157,7 @@ export function restorePrevious(liveState) {
   const box = readPrevious();
   if (!box) return { ok: false, state: null, error: 'nothing-kept', message: 'There is nothing to bring back.' };
   const { state } = sanitize(box.state);
-  removeKey(PREVIOUS_KEY);
+  removeKey(previousKey());
   if (liveState && typeof liveState === 'object') {
     replaceIn(liveState, state);
     return { ok: true, state: liveState, error: null };

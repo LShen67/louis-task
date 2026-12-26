@@ -3,6 +3,7 @@
 // and each device holds a key that reaches only that repository. A round is: see whether the shared copy has changed,
 // put it together with what is here (merge.js), and send back whatever it was missing. Everything still works offline:
 // what is done then is shared the next time there is a connection. The PIN never leaves the device.
+// Each child has a file of their own there, so a device can hold all the family's children or only some of them.
 
 import { toDate } from './time.js';
 import { STORAGE_KEY, HISTORY_DAYS } from './defaults.js';
@@ -12,9 +13,13 @@ import { readKey, writeKey, removeKey } from './store.js';
 import { mergeInto, adopt, sharedOf, stable, textOf, isNewer, FORMAT } from './merge.js';
 
 const API = 'https://api.github.com';
-const FILE = 'progress.json';
-const KEY = `${STORAGE_KEY}:sync`;
-const BASE_KEY = `${STORAGE_KEY}:sync-base`;
+/** The file of a child: the first one's is progress.json, the others have their shared name in it (kids.js). */
+export const fileOf = (as) => (!as || as === 'main' ? 'progress.json' : `progress-${as}.json`);
+/** -> the shared name of the child a file belongs to, or null. */
+export function childOf(file) {
+  const m = /^progress(?:-([a-z][a-z0-9]{3,11}))?\.json$/.exec(String(file));
+  return m ? m[1] || 'main' : null;
+}
 const SOON_MS = 4000;             // after a change here, wait a moment for the next one
 const GAP_MS = 12000;             // and never send more often than this
 const LOOK_MS = 45000;            // how often an open app looks for changes made elsewhere
@@ -84,15 +89,21 @@ function random(n) {
  * host: {
  *   state()                 the live state document
  *   write(fn)               fn(state) changes the live state in place; it is then saved. -> true when it was saved
+ *   kid()                   whose document it is: { key: where it is saved here, as: the child's name in the shared store }
+ *   family(names)           the children that have a file in the shared store (called after a round that worked)
  *   shown(changed)          the state or the status changed: draw what needs drawing
  *   now(), store, fetch, wait(fn, ms) -> cancel()
  * }
  */
 export function createSync(host) {
   const store = host.store;
+  const kid = host.kid || (() => ({ key: STORAGE_KEY, as: 'main' }));
+  const KEY = () => `${kid().key}:sync`;
+  const BASE_KEY = () => `${kid().key}:sync-base`;
+  const FILE = () => fileOf(kid().as);
   const load = () => {
     try {
-      const kept = JSON.parse(readKey(KEY));
+      const kept = JSON.parse(readKey(KEY()));
       return kept && typeof kept === 'object' ? kept : {};
     } catch (err) {
       return {};
@@ -109,9 +120,10 @@ export function createSync(host) {
   let sent = -1;                                    // where that count stood when everything here had been shared
   let agreed = null;                                // { sha, doc }: the shared copy this device last agreed with
   let trying = false;                               // a key is being tried: no ordinary round meanwhile
+  let present = null;                               // the children in the shared store when it was last looked at
   let tight = false;                                // the device is short of room: keep that copy in memory only
 
-  const keep = () => writeKey(KEY, JSON.stringify(st));
+  const keep = () => writeKey(KEY(), JSON.stringify(st));
   const clock = () => toDate(host.now()).getTime();
   const isOn = () => !!(st.key && st.on);
 
@@ -119,7 +131,7 @@ export function createSync(host) {
     // Only the copy this very state last agreed with will do. Anything else could look like things were removed.
     if (!st.sha || host.state().meta.synced !== st.sha) return null;
     if (!agreed || agreed.sha !== st.sha) {
-      try { agreed = JSON.parse(readKey(BASE_KEY)); } catch (err) { agreed = null; }
+      try { agreed = JSON.parse(readKey(BASE_KEY())); } catch (err) { agreed = null; }
     }
     return agreed && agreed.sha === st.sha ? agreed.doc : null;
   }
@@ -150,16 +162,29 @@ export function createSync(host) {
 
   /** The shared copy: { sha, doc, line }, sha null when there is none yet; doc null when it is the one we know. */
   async function look(known) {
-    const files = await (await call(`/contents?t=${clock()}`)).json();
-    const file = (Array.isArray(files) ? files : []).find((f) => f.name === FILE);
+    const file = (await listing()).find((f) => f.name === FILE());
     if (!file) return { sha: null, doc: null, line: '' };
     if (file.sha === known) return { sha: file.sha, doc: null, line: st.line };
-    const text = await (await call(`/contents/${FILE}?t=${clock()}`, { headers: { Accept: 'application/vnd.github.raw+json' } })).text();
-    return { sha: file.sha, ...readFile(text) };
+    return { sha: file.sha, ...await fetchFile(file.name) };
+  }
+
+  async function listing() {
+    const files = await (await call(`/contents?t=${clock()}`)).json();
+    const ours = (Array.isArray(files) ? files : []).filter((f) => childOf(f.name));
+    present = ours.map((f) => childOf(f.name)).sort((a, b) => (b === 'main') - (a === 'main') || (a < b ? -1 : 1));
+    return ours;
+  }
+
+  async function fetchFile(name) {
+    return readFile(await (await call(`/contents/${name}?t=${clock()}`, { headers: { Accept: 'application/vnd.github.raw+json' } })).text());
+  }
+
+  function tellFamily() {
+    if (present && host.family) host.family(present);
   }
 
   async function send(doc, line, sha) {
-    const r = await call(`/contents/${FILE}`, {
+    const r = await call(`/contents/${FILE()}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Sync', content: base64(writeFile(doc, line)), ...(sha ? { sha } : {}) }),
     });
@@ -179,7 +204,7 @@ export function createSync(host) {
     });
     if (!saved) throw new Trouble('This device cannot save right now, so it did not sync.', 'broken');
     agreed = { sha, doc };
-    if (tight || !writeKey(BASE_KEY, JSON.stringify(agreed)).ok) removeKey(BASE_KEY);
+    if (tight || !writeKey(BASE_KEY(), JSON.stringify(agreed)).ok) removeKey(BASE_KEY());
     st.sha = sha;
     st.line = line;
     keep();
@@ -197,7 +222,7 @@ export function createSync(host) {
 
     if (there.doc && st.line && there.line !== st.line) {
       // On another device a grown-up chose that device's progress for everyone. What was here is kept for 7 days.
-      keepPrevious(live, now);
+      keepPrevious(live, now, kid().key);
       st.note = toDate(now).toISOString();
       settle(adopt(live, there.doc, now).state, there.doc, there.sha, there.line);
       return true;
@@ -261,6 +286,7 @@ export function createSync(host) {
         st.last = toDate(host.now()).toISOString();
         keep();
         set('idle');
+        tellFamily();
         return true;
       } catch (err) {
         if (!err.kind) console.error('[sync]', err);
@@ -295,7 +321,7 @@ export function createSync(host) {
     timer = null;
     agreed = null;
     sent = -1;
-    removeKey(BASE_KEY);
+    removeKey(BASE_KEY());
     host.write((state) => leaveSync(state));
     set('idle');
   }
@@ -317,7 +343,7 @@ export function createSync(host) {
     makeRoom() {
       if (!isOn() || tight) return false;
       tight = true;
-      removeKey(BASE_KEY);
+      removeKey(BASE_KEY());
       return true;
     },
     /** The app is open and in view: look for changes made elsewhere now and then. */
@@ -326,11 +352,14 @@ export function createSync(host) {
     },
     /** Out of sight: send what is waiting straight away. Back in view: look at once. */
     hidden() { if (timer && status !== 'waiting') now(); },
+    /** Another child is about to be chosen: resolves once what is waiting has been sent, or could not be. */
+    flush: () => going || (isOn() && timer && status !== 'waiting' ? now() : Promise.resolve(true)),
     visible() { if (isOn() && !going && clock() - lastTry > 5000) now(); },
 
     /**
      * Tries a key and says what is there. Nothing is changed yet, here or there.
-     * -> { ok: true, found: null | summary of the shared copy } or { ok: false, message }
+     * -> { ok: true, found: null | summary of this child's shared copy, all: [{ as, name, ...summary }] of every child there }
+     * or { ok: false, message }
      */
     async check(key) {
       if (going) await going;
@@ -341,8 +370,13 @@ export function createSync(host) {
         if (!/^(github_pat_|gh[a-z]_)\w{20,}$/.test(st.key)) throw new Trouble('That does not look like a GitHub key. It starts with github_pat_ and is quite long.', 'key');
         const repo = await (await call('')).json();
         if (repo.private !== true) throw new Trouble(`${store.repo} is not private, so his progress is not sent there. Make it private on GitHub first.`, 'key');
-        const there = await look(null);
-        return { ok: true, found: there.doc ? summarise(there.doc) : null };
+        const all = [];
+        await listing();
+        for (const as of present) {
+          const { doc } = await fetchFile(fileOf(as));
+          all.push({ as, name: String((doc.settings && doc.settings.childName) || '').trim(), ...summarise(doc) });
+        }
+        return { ok: true, found: all.find((x) => x.as === kid().as) || null, all };
       } catch (err) {
         if (!err.kind) console.error('[sync]', err);
         return { ok: false, message: err.kind ? err.message : 'That did not work. Please try again.' };
@@ -367,7 +401,7 @@ export function createSync(host) {
         const live = host.state();
         const tag = random(4);
         if (there.doc && use !== 'mine') {
-          if (live.meta.setupDone) keepPrevious(live, when);
+          if (live.meta.setupDone) keepPrevious(live, when, kid().key);
           host.write((state) => { state.meta.tag = tag; });
           settle(adopt(live, there.doc, when).state, there.doc, there.sha, there.line);
         } else {
@@ -384,6 +418,7 @@ export function createSync(host) {
         lastTry = clock();
         soon();
         host.shown(true);
+        tellFamily();
         return { ok: true };
       } catch (err) {
         if (!err.kind) console.error('[sync]', err);
@@ -411,7 +446,7 @@ export function createSync(host) {
       forget();
       st = forgetKey === false && st.key ? { key: st.key } : {};
       if (st.key) keep();
-      else removeKey(KEY);
+      else removeKey(KEY());
       host.shown(false);
     },
   };

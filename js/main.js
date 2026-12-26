@@ -13,6 +13,10 @@ const THEMES = ['lagoon', 'mint', 'deepsea'];
 const IDLE_LOCK_MS = 2 * 60 * 1000;      // the grown-up area locks after 2 minutes idle
 const PREVIEW_MS = 10 * 60 * 1000;       // "Grown-up is here" lasts 10 minutes
 const PREVIEW_KEY = 'louis-task:preview';
+const PASS_KEY = 'louis-task:pass';      // the grown-up area stays open while a grown-up goes from one child to another
+const PASS_MS = 20 * 1000;
+const ASK_AGAIN_MS = 10 * 60 * 1000;     // out of sight for this long: somebody else may have picked the device up
+const OTHERS_MS = 5 * 60 * 1000;         // how often the children who are not on the screen are synced
 
 // Route name -> the view file in js/views/ and the area it belongs to.
 const ROUTES = {
@@ -22,6 +26,7 @@ const ROUTES = {
   'coins': { view: 'coins', area: 'child' },
   'timer': { view: 'timer', area: 'child' },
   'welcome': { view: 'welcome', area: 'child' },
+  'who': { view: 'who', area: 'child' },
   'setup': { view: 'setup', area: 'grownup' },
   'pin': { view: 'pinpad', area: 'grownup' },
   'parent': { view: 'parent-home', area: 'grownup' },
@@ -36,7 +41,12 @@ const root = document.getElementById('app');
 const bannerRegion = document.getElementById('app-banners');
 const html = document.documentElement;
 
-let engine = null;                 // { time, rules, store }
+let engine = null;                 // { time, rules, store, kids }
+let asking = false;                // several children: "Who is here?" comes first
+let hiddenAt = 0;
+let switching = false;
+let lastPin = '';
+let syncOthers = () => {};         // set once sync has loaded
 let fxModule = null;               // js/fx.js once loaded
 let lastActivity = Date.now();
 let touched = false;                // has anybody tapped or typed since the page opened?
@@ -236,19 +246,98 @@ const app = {
 
   /** What is waiting for a grown-up: { approvals, tickets, wishes, total }. The key badge shows total. */
   waiting() {
-    const s = app.state || {};
-    let approvals = 0;
-    try {
-      for (const day of Object.values(s.days || {})) {
-        for (const ticks of Object.values((day && day.ticks) || {})) {
-          for (const t of ticks || []) if (t && t.state === 'pending') approvals += 1;
-        }
+    return engine.kids.waitingIn(app.state);
+  },
+
+  /** The children on this device (kids.js). */
+  kids: {
+    /** Those who can be chosen: [{ id, as, here, name, pet, waiting, ... }]. */
+    list: () => engine.kids.ready(app.state, app.now()),
+    /** Also those whose setup is not finished. */
+    all: () => engine.kids.all(app.state, app.now()),
+    several: () => engine.kids.ready(app.state, app.now()).length > 1,
+    /** Is the child on the screen a further one, whose setup is not finished yet? */
+    adding: () => !isSetUp() && engine.kids.ready(app.state, app.now()).length > 0,
+    asks: () => engine.kids.asks(),
+    setAsk: (on) => engine.kids.setAsk(on),
+    setAs: (kid, as) => engine.kids.setAs(kid, as),
+    setJoin: (kid, on) => engine.kids.setJoin(kid, on),
+    asOf: (kid) => engine.kids.asOf(kid),
+    newId: () => engine.kids.newId(),
+    removed: () => engine.kids.removed().length,
+    syncKey: () => engine.kids.syncKey(),
+    shareSyncKey: (key) => engine.kids.shareSyncKey(key),
+    /** The sync of any child on this device: the live one for the child on the screen. */
+    syncOf: (kid) => (kid === engine.kids.id() ? app.sync : app.syncFor(kid)),
+
+    /** Another child's document, only to look at. */
+    stateOf: (kid) => engine.kids.open(kid, app.now()).state,
+
+    /** The one who is here now. Another child's page is loaded afresh, so nothing of the last one is left on it. */
+    async choose(kid, opts) {
+      if (switching) return false;
+      if (kid === engine.kids.id()) {
+        asking = false;
+        engine.kids.arrived();
+        app.go('#/today');
+        return true;
       }
-    } catch (err) { /* keep what we have */ }
-    const shop = s.shop || {};
-    const tickets = (shop.tickets || []).filter((t) => t && t.state === 'waiting').length;
-    const wishes = (shop.wishes || []).filter((w) => w && w.state === 'open').length;
-    return { approvals, tickets, wishes, total: approvals + tickets + wishes };
+      if (app.storage.saveError) {
+        ui.toast('This device cannot save right now. Ask a grown-up.');
+        return false;
+      }
+      switching = true;
+      const grownup = lockState.unlocked && !!(opts && opts.grownup);
+      root.inert = true;
+      ui.closeAll();
+      if (app.sync) await Promise.race([app.sync.flush(), new Promise((done) => { setTimeout(done, 2000); })]);
+      engine.kids.choose(kid);
+      try {
+        if (grownup) sessionStorage.setItem(PASS_KEY, kid + '|' + Date.now());
+      } catch (err) { /* then the PIN is asked for again */ }
+      replaceHash(grownup ? (opts.to || '#/parent') : '#/today');
+      location.reload();
+      return true;
+    },
+
+    /** One more child: its setup starts at once. Grown-ups only. */
+    add() {
+      if (!lockState.unlocked) return { ok: false };
+      const made = engine.kids.begin(app.state, app.now());
+      if (made.ok) app.kids.choose(made.id, { grownup: true, to: '#/setup' });
+      return made;
+    },
+
+    /** Setup of one more child is given up: back to the others. */
+    cancel() {
+      const back = app.kids.list().filter((k) => !k.here)[0];
+      if (!back) return;
+      const draft = engine.kids.isDraft();
+      app.kids.choose(back.id, { grownup: true, to: '#/parent/settings' });      // still unlocked, unless it was left alone
+      if (draft) engine.kids.dropDraft();
+    },
+
+    /** Takes a child off this device. Grown-ups only. */
+    remove(kid) {
+      if (!lockState.unlocked) return { ok: false };
+      const gone = engine.kids.remove(kid);
+      if (gone.ok && kid === engine.kids.id()) {
+        app.state = null;                           // nothing may save it again
+        if (app.sync) app.sync = null;
+        switching = true;
+        engine.kids.choose(gone.next);
+        try { sessionStorage.setItem(PASS_KEY, gone.next + '|' + Date.now()); } catch (err) { /* the PIN again, then */ }
+        replaceHash('#/parent/settings');
+        location.reload();
+      }
+      return gone;
+    },
+
+    /** Children taken off this device before come back from the shared store. */
+    bringBack() {
+      engine.kids.forgive();
+      return app.sync ? app.sync.now() : Promise.resolve(false);
+    },
   },
 };
 
@@ -262,6 +351,7 @@ function isSetUp() {
 
 /** Saves the state. `quiet`: the sync itself is saving, so there is nothing new to share. */
 function persist(quiet) {
+  if (!app.state) return { ok: false, error: 'removed' };
   let res;
   try {
     res = engine.store.save(app.state);
@@ -276,8 +366,32 @@ function persist(quiet) {
     return { ok: false, error: app.storage.saveError };
   }
   app.storage.saveError = null;
+  const pin = JSON.stringify(app.state.pin || null);
+  if (pin !== lastPin) {
+    if (lastPin) engine.kids.sharePin(app.state.pin);
+    lastPin = pin;
+  }
+  if (isSetUp() && engine.kids.isDraft()) joined();
   if (!quiet && app.sync) app.sync.changed();
   return { ok: true };
+}
+
+/** One more child is set up: it is on the list now, and syncs when the others do. */
+function joined() {
+  const kid = engine.kids.id();
+  engine.kids.keep(kid);
+  if (!engine.kids.syncKey()) return;
+  engine.kids.setJoin(kid, true);
+  setTimeout(() => join(kid), 0);
+}
+
+/** Shares a child who is new here, if there is a connection. Otherwise it is tried again later. */
+async function join(kid) {
+  const key = engine.kids.syncKey();
+  const sync = key && app.sync && app.kids.syncOf(kid);
+  if (!sync) return;
+  const done = sync.isOn() ? { ok: true } : await sync.connect(key, 'mine');
+  if (done.ok) engine.kids.setJoin(kid, false);
 }
 
 function afterCommit(wasSetUp, opts) {
@@ -386,6 +500,10 @@ function syncFromStorage() {
     return false;
   }
   if (!loaded || !loaded.state || loaded.error) return false;
+  if (loaded.fresh && isSetUp() && !engine.kids.has(engine.kids.id())) {
+    location.reload();                           // this child was taken off the device in another window
+    return false;
+  }
   if (loaded.fresh && isSetUp()) {
     // Storage was emptied while the app was open. Keep what we have and write it back.
     persist();
@@ -436,6 +554,16 @@ function restorePreview() {
   } catch (err) { /* only a convenience */ }
 }
 
+/** A grown-up has just come here from another child's pages: the PIN is not asked for again. */
+function restorePass() {
+  try {
+    const [kid, at] = String(sessionStorage.getItem(PASS_KEY)).split('|');
+    sessionStorage.removeItem(PASS_KEY);
+    const age = Date.now() - Number(at);
+    if (kid === engine.kids.id() && age >= -1000 && age < PASS_MS) lockState.unlocked = true;
+  } catch (err) { /* then the PIN is asked for */ }
+}
+
 /** True when a draw now would wipe what someone is typing. */
 function someoneIsBusy() {
   const a = document.activeElement;
@@ -476,6 +604,13 @@ function scheduleMinute() {
 }
 
 function onVisible() {
+  if (!app.state) return;
+  if (hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS && !asking && shown && shown.area === 'child' && !app.state.timer
+    && engine.kids.asks() && app.kids.several()) {
+    asking = true;
+    pendingRender = true;
+  }
+  hiddenAt = 0;
   if (holdUntil) {
     // Back from a file chooser or the print dialog: that counts as activity, but only inside the time
     // that was asked for. Coming back any later is an ordinary return, and the idle lock applies.
@@ -494,9 +629,12 @@ function onVisible() {
   if (replaced || changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan || replaced);
   scheduleMinute();
   if (app.sync) app.sync.visible();
+  syncOthers();
 }
 
 function onHidden() {
+  if (!app.state) return;
+  hiddenAt = Date.now();
   if (lockState.unlocked && Date.now() >= holdUntil) app.parent.lock();
   if (app.sync) app.sync.hidden();
 }
@@ -506,11 +644,90 @@ function onHidden() {
 // ---------------------------------------------------------------------------
 
 function startSync(mod) {
-  app.sync = mod.createSync({
+  const { kids } = engine;
+  const common = {
     store: mod.storeOf(location),
     now: () => app.now(),
-    state: () => app.state,
     fetch: (url, options) => window.fetch(url, options),
+  };
+
+  /**
+   * The sync of a child who is not on the screen. It does one thing when asked and then rests: whatever could not be
+   * done now is done the next time. `made`: a new document for a child found in the shared store.
+   */
+  app.syncFor = (kid, as, made) => {
+    const doc = kids.open(kid, app.now(), made);
+    return mod.createSync({
+      ...common,
+      kid: () => ({ key: kids.keyOf(kid), as: as || kids.asOf(kid) }),
+      state: () => doc.state,
+      write: (fn) => doc.write(fn),
+      shown: () => {},
+      wait: (fn, ms) => {
+        if (ms > 1500) return () => {};
+        const id = setTimeout(fn, ms);
+        return () => clearTimeout(id);
+      },
+    });
+  };
+
+  // Children who are in the shared store but not on this device yet: they come here by themselves.
+  // Two windows of the app take turns, so nobody comes twice.
+  const family = (names) => {
+    if (!app.sync || !app.sync.key() || !kids.unknown(names).length) return Promise.resolve();
+    return navigator.locks ? navigator.locks.request('louis-task-family', () => fetchKids(names)) : fetchKids(names);
+  };
+  let finding = false;
+  const fetchKids = async (names) => {
+    const key = app.sync && app.sync.key();
+    if (finding || !key) return;
+    finding = true;
+    let found = false;
+    try {
+      for (const as of kids.unknown(names)) {
+        const kid = kids.newId();
+        const made = kids.blank(app.state, app.now());
+        const done = await app.syncFor(kid, as, made).connect(key, 'theirs');
+        if (done.ok && made.meta.setupDone && kids.unknown([as]).length) {
+          kids.keep(kid, as);
+          found = true;
+        } else {
+          kids.open(kid, app.now(), made).drop();
+        }
+      }
+    } finally {
+      finding = false;
+    }
+    if (!found) return;
+    timeRender(false);
+    document.dispatchEvent(new CustomEvent('lt-sync'));
+  };
+
+  let othersAt = -Infinity;
+  let othersBusy = false;
+  syncOthers = async (force) => {
+    if (othersBusy || !app.state || (!force && performance.now() - othersAt < 60000)) return;
+    othersBusy = true;
+    othersAt = performance.now();
+    const before = JSON.stringify(app.kids.all());
+    try {
+      for (const kid of kids.all(app.state, app.now())) {
+        if (kid.join) await join(kid.id);
+        else if (!kid.here && kid.ready) await app.syncFor(kid.id).now();
+      }
+    } catch (err) {
+      console.warn('[app] the other children did not sync', err);
+    } finally {
+      othersBusy = false;
+    }
+    if (app.state && shown && shown.area === 'grownup' && JSON.stringify(app.kids.all()) !== before) timeRender(false);
+  };
+
+  app.sync = mod.createSync({
+    ...common,
+    kid: () => ({ key: kids.keyOf(kids.id()), as: kids.asOf(kids.id()) }),
+    state: () => app.state,
+    family: (names) => { family(names).catch((err) => console.warn('[app] a child could not be fetched', err)); },
     wait: (fn, ms) => {
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
@@ -531,8 +748,9 @@ function startSync(mod) {
       }
     },
   });
-  setInterval(() => { if (document.visibilityState === 'visible') app.sync.look(); }, 15000);
-  app.sync.now();
+  setInterval(() => { if (document.visibilityState === 'visible' && app.sync) app.sync.look(); }, 15000);
+  setInterval(() => { if (document.visibilityState === 'visible') syncOthers(); }, OTHERS_MS);
+  app.sync.now().then(() => syncOthers());
 }
 
 // ---------------------------------------------------------------------------
@@ -656,6 +874,16 @@ function resolve(depth) {
     holdUntil = 0;
   }
 
+  // Several children: who is here? This comes before Goodnight, because their bedtimes may differ.
+  const several = (asking || wanted.name === 'who') && app.kids.several();
+  if (several && (wanted.name === 'who' || !lockState.preview)) {
+    return { name: 'who', view: 'who', area: 'child', params: {}, wanted: 'who' };
+  }
+  if (wanted.name === 'who') {
+    replaceHash('#/today');
+    return again();
+  }
+
   // 3. Goodnight: one still picture, unless a grown-up is here.
   if (isNight() && !lockState.preview) {
     const timer = app.state.timer;
@@ -709,7 +937,7 @@ function render() {
     renderQueued = true;
     return;
   }
-  if (!app.state || !engine) return;
+  if (!app.state || !engine || switching) return;
   const target = resolve();
   const seq = ++renderSeq;
   const cached = viewCache.get(target.view);
@@ -920,18 +1148,19 @@ function showFatal(err) {
  * only, so there, and while a grown-up is here, only a page that nobody has touched yet may go.
  */
 function isQuiet() {
-  return (!touched || (isSetUp() && !lockState.preview)) && !app.state.timer && !lockState.unlocked && !app.storage.saveError
+  return !switching && (!touched || (isSetUp() && !lockState.preview)) && !app.state.timer && !lockState.unlocked && !app.storage.saveError
     && !ui.hasOpenLayer() && !someoneIsBusy();
 }
 
 async function boot() {
   try {
-    const [time, rules, store] = await Promise.all([
+    const [time, rules, store, kids] = await Promise.all([
       import('./time.js'),
       import('./rules.js'),
       import('./store.js'),
+      import('./kids.js'),
     ]);
-    engine = { time, rules, store };
+    engine = { time, rules, store, kids };
   } catch (err) {
     showFatal(err);
     return;
@@ -943,7 +1172,9 @@ async function boot() {
     console.warn('[app] art.js did not load, using stand-in drawings', err);
   }
 
+  let chosen = true;
   try {
+    chosen = engine.kids.start(app.now()).chosen;
     const loaded = engine.store.load() || {};
     if (!loaded.state) throw new Error((loaded && loaded.error) || 'There is no state to start from');
     app.state = loaded.state;
@@ -955,8 +1186,12 @@ async function boot() {
     return;
   }
 
+  lastPin = JSON.stringify(app.state.pin || null);
   restorePreview();
+  restorePass();
   runTick();
+  if (app.kids.several()) asking = !chosen && engine.kids.asks();
+  if (!asking) engine.kids.arrived();
   applySettings();
 
   window.addEventListener('hashchange', () => render());

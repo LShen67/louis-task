@@ -45,12 +45,13 @@ function goStep(app, mem, step) {
   }
 }
 
-function stepsBar(step) {
-  return h('div.su-steps', { role: 'group', 'aria-label': 'Step ' + step + ' of 4: ' + STEP_NAMES[step - 1] },
+function stepsBar(step, first) {
+  const names = [first, ...STEP_NAMES.slice(1)];
+  return h('div.su-steps', { role: 'group', 'aria-label': 'Step ' + step + ' of 4: ' + names[step - 1] },
     h('ol.su-steps__dots', { 'aria-hidden': 'true' }, [1, 2, 3, 4].map((n) => h('li', {
       class: ['su-steps__dot', n < step && 'is-done', n === step && 'is-now'],
     }, n < step ? ui.icon('check') : String(n)))),
-    h('p.su-steps__words', null, 'Step ' + step + ' of 4: ' + STEP_NAMES[step - 1]));
+    h('p.su-steps__words', null, 'Step ' + step + ' of 4: ' + names[step - 1]));
 }
 
 function heading(text) {
@@ -60,6 +61,9 @@ function heading(text) {
 function form(onSubmit, ...children) {
   return h('form.su-form', { novalidate: true, onsubmit: (ev) => { ev.preventDefault(); onSubmit(); } }, children);
 }
+
+/** One more child on a device where others are set up already: shorter words, and a way back. */
+const another = (app) => app.kids.adding();
 
 function actions(...buttons) {
   return h('div.su-actions', null, buttons);
@@ -73,6 +77,7 @@ function stepOne(app, body, mem) {
   const err = formError('su-error');
   const chooser = pinChooser({ idPrefix: 'su-pin' });
   const kept = hasPin(app.state);
+  const more = another(app);
   let busy = false;
 
   const next = async () => {
@@ -104,7 +109,7 @@ function stepOne(app, body, mem) {
   };
 
   // On an iPad or iPhone, nothing typed in Safari reaches the Home Screen app: say so before anything is typed.
-  if (install.shouldAddFirst()) {
+  if (install.shouldAddFirst() && !more) {
     body.append(ui.card({ tint: true, class: 'su-card', id: 'su-ios-first' },
       h('h3.h3', null, 'On an iPad or iPhone: add it to the Home Screen first'),
       h('p', null, 'The app on the Home Screen keeps its own data. What you type here in Safari does not move across, so add it now and do the setup there.'),
@@ -115,7 +120,9 @@ function stepOne(app, body, mem) {
   body.append(form(next,
     ui.card({ class: 'su-card' },
       heading('Who is it for?'),
-      h('p.muted', null, 'Four short steps, about 3 minutes. Everything you type stays on this device, unless you switch on sync later.'),
+      h('p.muted', null, more
+        ? 'Four short steps, about 3 minutes. This child gets their own coins, pet, tasks and shop. The PIN is the one you have.'
+        : 'Four short steps, about 3 minutes. Everything you type stays on this device, unless you switch on sync later.'),
       h('div.pa-pair', null,
         ui.field("Child's first name", ui.textInput({
           id: 'su-child', value: mem.childName, maxLength: LIMITS.childName, autocapitalize: 'words',
@@ -125,15 +132,17 @@ function stepOne(app, body, mem) {
           id: 'su-friend', value: mem.friendName, maxLength: LIMITS.friendName, autocapitalize: 'words',
           onInput: (v) => { mem.friendName = v; },
         }), { hint: 'Used for the card "Play with ...".' }))),
-    ui.card({ class: 'su-card' },
+    more && kept ? null : ui.card({ class: 'su-card' },
       h('h3.h3', null, 'A PIN for grown-ups'),
       h('p.muted', null, 'The PIN opens the grown-up area: approvals, tasks, rewards and settings. It is typed on this device only.'),
       kept ? ui.note('A PIN is already saved. Leave these boxes empty to keep it.', { icon: '🔑' }) : null,
       chooser.el,
       ui.note('This is a child lock, not security.', { icon: '💡', line: true })),
     err.el,
-    actions(ui.button('Next', { id: 'su-next', type: 'submit' })),
-    h('p.su-import', null,
+    actions(
+      more ? ui.button('Cancel', { kind: 'ghost', id: 'su-cancel', onClick: () => app.kids.cancel() }) : null,
+      ui.button('Next', { id: 'su-next', type: 'submit' })),
+    more ? null : h('p.su-import', null,
       h('span', null, 'Does he already use it on another device?'),
       ui.button('Connect it', {
         kind: 'link', id: 'su-connect',
@@ -360,9 +369,16 @@ function drawDone(app, root) {
   const typical = typicalDay(state, app.now());
   const night = isGoodnight(state.settings, app.now());
   const body = ui.page(app, root, { kind: 'parent', title: 'All set', done: false, class: 'su-page' });
+  window.setTimeout(() => {
+    const title = document.getElementById('su-title');
+    if (title && app.route.name === 'setup' && mem.step === 5 && !mem.focused) {
+      mem.focused = true;
+      try { title.focus({ preventScroll: true }); } catch (err) { /* not needed */ }
+    }
+  }, 0);
 
   body.append(ui.card({ tint: true, class: 'su-card', id: 'su-done' },
-    h('h2.h2.su-title', { id: 'su-title', tabindex: '-1' }, 'Louis Task is ready'),
+    h('h2.h2.su-title', { id: 'su-title', tabindex: '-1' }, (app.kids.several() && name ? name : 'Louis Task') + ' is ready'),
     h('p', null, ui.plural(tasksOn, 'task') + ' on. A typical day is about ' + ui.fmt(typical) + ' coins.'),
     h('p', null, 'Tell ' + who + ': a good day is about ' + ui.fmt(typical) + ' coins.')));
 
@@ -392,6 +408,8 @@ function drawDone(app, root) {
       h('div', null, ui.button('Go to Grown-ups', { id: 'su-home', onClick: () => app.go('#/parent') }))));
   }
 
+  if (app.kids.several()) return undefined;             // the rest was said when the first child was set up
+
   const keep = mem.persist;
   const inSafari = install.shouldAddFirst();
   body.append(ui.card({ title: 'Keep it on this device', class: 'su-card', id: 'su-install' },
@@ -402,14 +420,6 @@ function drawDone(app, root) {
         ? 'Safari can clear a web page\'s data after 7 days without a visit. That is one more reason to use the Home Screen app, and to export a backup now and then.'
         : 'A browser can clear a web page\'s data when the device runs low on room. Installing the app helps, and so does a backup now and then (Settings, Backup).'),
     ui.note('Write the recovery word down. To use more than one device, switch on sync in Settings.', { icon: '📝', line: true })));
-
-  window.setTimeout(() => {
-    const title = document.getElementById('su-title');
-    if (title && app.route.name === 'setup' && mem.step === 5 && !mem.focused) {
-      mem.focused = true;
-      try { title.focus({ preventScroll: true }); } catch (err) { /* not needed */ }
-    }
-  }, 0);
   return watchInstall(app);
 }
 
@@ -418,10 +428,10 @@ export function render(app, root) {
   const mem = memOf(app);
   if (!(mem.step >= 1 && mem.step <= 4)) mem.step = 1;
   const body = ui.page(app, root, {
-    kind: 'parent', title: 'Set up Louis Task', done: false, class: 'su-page',
-    back: mem.step > 1 ? () => goStep(app, mem, mem.step - 1) : null,
+    kind: 'parent', title: another(app) ? 'Add a child' : 'Set up Louis Task', done: false, class: 'su-page',
+    back: mem.step > 1 ? () => goStep(app, mem, mem.step - 1) : another(app) ? () => app.kids.cancel() : null,
   });
-  body.append(stepsBar(mem.step));
+  body.append(stepsBar(mem.step, another(app) && hasPin(app.state) ? 'Names' : STEP_NAMES[0]));
   [stepOne, stepTwo, stepThree, stepFour][mem.step - 1](app, body, mem);
   return undefined;
 }

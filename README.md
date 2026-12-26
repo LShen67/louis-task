@@ -60,6 +60,18 @@ clear its data.
 After the first visit the app opens from a copy kept on the device, so it starts at once and works without the internet.
 A new version is fetched in the background and is used the next time the app opens, or once it is out of sight.
 
+## Several children
+
+Settings, "Children", "Add a child". Each child has their own coins, pet, tasks, shop and history; the PIN and the
+grown-ups' area are shared. With two or more children:
+
+- The app asks "Who is here?" when it is opened, and again after ten minutes out of sight. That can be switched off on a
+  device that only one of them uses. The face at the top left always leads there.
+- The grown-ups' pages have a row with every child. A number next to a name says how much is waiting for you there.
+- With sync on, every child has a file of their own in the shared store, and comes to the other devices by itself. A child
+  can be taken off one device without touching the others.
+- No screen compares one child with another.
+
 ## Sync between devices
 
 Off until a grown-up switches it on (Grown-ups, Settings, "Sync between devices"). There is no server: the shared copy is
@@ -82,7 +94,7 @@ When a change to the saved document would be dropped by an older version of the 
 
 ## Your data stays on the device
 
-- Everything is kept in the browser's own storage on the device, in one entry. Unless sync is switched on, nothing is
+- Everything is kept in the browser's own storage on the device, in one entry for each child. Unless sync is switched on, nothing is
   sent anywhere and the app makes no network requests except for its own files. With sync on it also talks to
   `api.github.com`, and only about your own private repository.
 - The names typed during setup are stored on the device (and in your shared copy, with sync on). They are not in this repository.
@@ -144,6 +156,7 @@ node tests/e2e/first-run.cjs
 | `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
 | `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
+| `js/kids.js` | the children on this device, each with a document of their own |
 | `js/merge.js`, `js/sync.js` | putting two devices together, and the shared copy between them |
 | `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, monsters, eggs, hats, rooms, toys) and the app icons |
 | `js/views/` | one file per screen |

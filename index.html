@@ -24,7 +24,10 @@
     // Pick up the chosen theme before the first paint (read only; the app itself saves through js/store.js).
     (function () {
       try {
-        var raw = localStorage.getItem('louis-task:v1');
+        var key = 'louis-task:v1', kid = sessionStorage.getItem('louis-task:here');   // several children: see js/kids.js
+        if (!kid) kid = (JSON.parse(localStorage.getItem(key + ':kids')) || {}).open;
+        if (kid && kid !== 'main') key += ':kid:' + kid;
+        var raw = localStorage.getItem(key);
         var m = raw && /"theme"\s*:\s*"(lagoon|mint|deepsea)"/.exec(raw);
         if (m) document.documentElement.setAttribute('data-theme', m[1]);
       } catch (e) { /* the default theme is fine */ }

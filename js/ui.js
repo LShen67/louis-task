@@ -1167,6 +1167,36 @@ export function keyButton(app) {
     n ? h('span.key-btn__badge', { 'aria-hidden': 'true' }, String(n), h('span.key-btn__badge-word', null, 'waiting')) : null);
 }
 
+/** A child's face: the pet, or an egg before there is one. Every pet is drawn the same size here, so nobody's is smaller. */
+export function kidFace(kid) {
+  const p = kid.pet;
+  return svg(p ? artMarkup('monsterSvg', p.id, { stage: 5, hat: p.wearing || null, paint: p.paint, extra: p.extra }) : artMarkup('eggSvg'), 'kid-face');
+}
+
+/** Several children: whose screens these are, and the way to "Who is here?". null when there is only one child. */
+export function whoButton(app) {
+  const kids = safeCall(() => (app.kids.several() ? app.kids.list() : []), []);
+  const me = kids.find((k) => k.here);
+  if (!me) return null;
+  return h('a.who-btn', { href: '#/who', 'aria-label': (me.name || 'This child') + ' is here. Choose someone else', dataset: { key: 'who' } },
+    h('span.who-btn__face', null, kidFace(me)), h('span.who-btn__name', null, me.name));
+}
+
+/** Grown-up pages with several children: whose pages these are, and the way to the others. null with only one child. */
+export function kidBar(app) {
+  const kids = safeCall(() => (app.kids.several() ? app.kids.list() : []), []);
+  if (!kids.length) return null;
+  return h('div.kidbar', { role: 'group', 'aria-label': 'Whose pages' }, kids.map((k) => {
+    const b = h('button.kidbar__btn', {
+      type: 'button', 'aria-pressed': k.here ? 'true' : 'false', dataset: { kid: k.id },
+      'aria-label': k.name + (!k.here && k.waiting ? '. ' + fmt(k.waiting) + ' waiting' : ''),
+    }, h('span.kidbar__face', null, kidFace(k)), h('span', null, k.name),
+    !k.here && k.waiting ? h('span.kidbar__badge', null, fmt(k.waiting)) : null);
+    b.addEventListener('click', () => { if (!k.here) app.kids.choose(k.id, { grownup: true, to: location.hash.replace(/\?.*$/, '') }); });
+    return b;
+  }));
+}
+
 /** The bottom bar: Today, My Pet, Shop. active is one of their ids or null. */
 export function bottomBar(app, active) {
   const inner = h('div.bottombar__inner');
@@ -1221,7 +1251,8 @@ export function page(app, root, opts) {
 
   const topbar = h('header.topbar');
   if (o.back) topbar.append(backButton(o.back, o.backLabel));
-  if (o.lead) topbar.append(h('div.topbar__lead', null, o.lead));
+  const lead = o.lead || (!o.back && (isChild || kind === 'night') ? whoButton(app) : null);
+  if (lead) topbar.append(h('div.topbar__lead', null, lead));
   if (o.title) topbar.append(h('h1.topbar__title', null, o.title));
   const actions = h('div.topbar__actions');
   addChild(actions, o.actions);
@@ -1240,6 +1271,8 @@ export function page(app, root, opts) {
   const el = h('div', { class: ['page', 'page--' + kind, showNav && !isParent && 'page--nav', o.class], dataset: { kind } });
   if (hasTop) el.append(topbar);
   if (nav && isParent) el.append(nav);
+  const kids = nav && isParent ? kidBar(app) : null;
+  if (kids) el.append(kids);
   el.append(body);
   if (nav && !isParent) el.append(nav);
 

@@ -36,11 +36,33 @@ function howToGetKey(store, hold) {
       h('li', null, 'Press "Generate token", copy the key, come back here and paste it below.')));
 }
 
+const alike = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Is a child who is on this device one of those in the shared store? -> one of `there`, 'new' or null (cancelled) */
+async function whoIsIt(kid, there) {
+  const name = kid.name || 'the child on this device';
+  const s = ui.sheet({
+    title: 'Is ' + name + ' already there?', parent: true, class: 'pa-who-sheet',
+    body: h('div.stack', null,
+      h('p', null, there.length > 1 ? 'The shared store already holds these children.' : 'The shared store already holds a child.'),
+      there.map((x) => ui.button(name + ' and ' + (x.name || 'the shared child') + ' are the same child', {
+        kind: alike(x.name, kid.name) ? 'primary' : 'ghost', block: true, id: 'sync-same-' + x.as, onClick: () => s.close(x),
+      })),
+      ui.button('No, ' + name + ' is not there yet', {
+        kind: there.some((x) => alike(x.name, kid.name)) ? 'ghost' : 'primary', block: true, id: 'sync-other-child', onClick: () => s.close('new'),
+      }),
+      h('p.muted.small', null, 'Each child keeps their own progress. All of them will be on every device that syncs.')),
+    actions: [{ label: 'Cancel', kind: 'ghost', id: 'sync-who-none' }],
+  });
+  const pick = await s.closed;
+  return pick && (pick === 'new' || pick.as) ? pick : null;
+}
+
 /** Two lots of progress: which one is his? -> 'theirs' | 'mine' | null */
-async function whichOne(app, found) {
-  const here = summarise(app.state);
+async function whichOne(state, found, name) {
+  const here = summarise(state);
   const pick = await ui.sheet({
-    title: 'Which progress should he keep?', parent: true,
+    title: 'Which progress should ' + (name || 'he') + ' keep?', parent: true,
     body: h('div.stack', null,
       h('div.pa-pair', null,
         ui.card({ id: 'sync-there', tint: true }, h('h3.h3', null, 'Shared copy'), h('p', null, found.text)),
@@ -61,19 +83,61 @@ async function connect(app, key, opts) {
   const tried = await app.sync.check(key);
   if (!tried.ok) return tried;
   const isNew = !app.state.meta.setupDone;
-  if (isNew && !tried.found) {
+  if (isNew && !tried.all.length) {
     return { ok: false, message: 'There is no shared copy yet. Set up this device first, then switch on sync in Settings.' };
   }
-  let use = 'theirs';
-  if (tried.found && !isNew) {
-    use = await whichOne(app, tried.found);
-    if (!use) return { ok: false, cancelled: true };
+
+  // Which child is which: the ones on this device that are not syncing yet, against the ones in the shared store.
+  const plan = [];
+  if (isNew) {
+    plan.push({ id: app.kids.all().find((k) => k.here).id, as: tried.all[0].as, use: 'theirs' });      // the others follow by themselves
+  } else {
+    const here = app.kids.list().sort((a, b) => b.here - a.here).filter((k) => !app.kids.syncOf(k.id).isOn());
+    const syncing = new Set(app.kids.all().filter((k) => app.kids.syncOf(k.id).isOn()).map((k) => k.as));
+    let there = tried.all.filter((x) => !syncing.has(x.as));
+    const taken = new Set(tried.all.map((x) => x.as));
+    for (const kid of here) {
+      const same = there.filter((x) => alike(x.name, kid.name));
+      let match = null;
+      if (same.length === 1) [match] = same;
+      else if (there.length) {
+        match = await whoIsIt(kid, there);
+        if (!match) return { ok: false, cancelled: true };
+      }
+      if (match && match !== 'new') {
+        const use = await whichOne(kid.here ? app.state : app.kids.stateOf(kid.id), match, here.length > 1 ? kid.name : '');
+        if (!use) return { ok: false, cancelled: true };
+        plan.push({ id: kid.id, as: match.as, use });
+        there = there.filter((x) => x !== match);
+      } else {
+        // Not there yet. The name it has in the store must not be another child's.
+        plan.push({ id: kid.id, as: taken.has(kid.as) ? app.kids.newId() : kid.as, use: 'mine' });
+      }
+    }
   }
   if (o.before) {
     const ready = await o.before();
     if (!ready || !ready.ok) return { ok: false, message: ready && ready.message };
   }
-  return app.sync.connect(key, use);
+  // All the names first: a child who is matched must not also arrive as somebody new.
+  const was = plan.map((p) => app.kids.asOf(p.id));
+  for (const p of plan) app.kids.setAs(p.id, p.as);
+  for (let i = 0; i < plan.length; i += 1) {
+    const done = await app.kids.syncOf(plan[i].id).connect(key, plan[i].use);
+    if (!done.ok) {
+      for (let j = i; j < plan.length; j += 1) app.kids.setAs(plan[j].id, was[j]);
+      return done;
+    }
+  }
+  return { ok: true };
+}
+
+/** Everything about the key goes for every child on this device. */
+function leaveAll(app, opts) {
+  for (const kid of app.kids.all()) {
+    app.kids.setJoin(kid.id, false);
+    app.kids.syncOf(kid.id).leave(opts);
+  }
 }
 
 /**
@@ -112,6 +176,7 @@ export function openConnect(app, opts) {
           const btn = document.getElementById('sync-connect');
           if (btn) btn.disabled = true;
           const done = o.renew ? await app.sync.renew(input.value) : await connect(app, input.value, o);
+          if (o.renew && done.ok) app.kids.shareSyncKey(input.value.trim());
           busy = false;
           if (btn) btn.disabled = false;
           if (!done.ok) {
@@ -172,16 +237,17 @@ export function syncCard(app) {
 
   function draw() {
     const s = app.sync.status();
+    const key = app.sync.key() || app.kids.syncKey();             // another child on this device may be syncing already
     if (!s.on) {
       fill(
-        h('p', null, app.sync.hasKey()
-          ? 'Sync is off on this device. Its progress stays here, and the shared copy stays where it is.'
+        h('p', null, key
+          ? (app.kids.several() ? 'Sync is off for ' + (app.state.settings.childName || 'this child') + ' on this device.' : 'Sync is off on this device.') + ' Its progress stays here, and the shared copy stays where it is.'
           : 'Keep his progress the same on a tablet, a phone and a laptop. It is off until you switch it on.'),
         h('div.btn-row', null,
-          app.sync.hasKey()
-            ? ui.button('Switch it on again', { icon: '🔄', id: 'set-sync-again', onClick: () => start(app.sync.key()) })
+          key
+            ? ui.button('Switch it on again', { icon: '🔄', id: 'set-sync-again', onClick: () => start(key) })
             : ui.button('Set up sync', { icon: '🔄', id: 'set-sync-start', onClick: () => start() }),
-          app.sync.hasKey() ? ui.button('Forget the key', { kind: 'ghost', id: 'set-sync-forget', onClick: () => { app.sync.leave(); draw(); } }) : null));
+          app.sync.hasKey() ? ui.button('Forget the key', { kind: 'ghost', id: 'set-sync-forget', onClick: () => { leaveAll(app, {}); draw(); } }) : null));
       return;
     }
     const line = statusLine(app, s);
@@ -202,7 +268,7 @@ export function syncCard(app) {
               yes: 'Stop syncing', no: 'Keep it on',
             });
             if (!yes) return;
-            app.sync.leave({ forgetKey: false });
+            leaveAll(app, { forgetKey: false });
             draw();
           },
         })),

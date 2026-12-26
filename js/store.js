@@ -1,11 +1,14 @@
 // Louis Task: saving and loading. This is the only engine module that touches localStorage
-// (backup.js uses the three small key helpers at the bottom for the one-step import undo).
-// One entry, key 'louis-task:v1', one JSON document.
+// (backup.js, sync.js and kids.js use the three small key helpers at the bottom).
+// One JSON document for each child. The first child's key is 'louis-task:v1'; kids.js says which key this page uses.
 
 import { STORAGE_KEY, createState } from './defaults.js';
 import { sanitize } from './rules.js';
 
-const BROKEN_KEY = `${STORAGE_KEY}:broken`;
+let KEY = STORAGE_KEY;
+/** The key this page saves under, and where everything else about this child hangs (':sync', ':previous'). */
+export const dataKey = () => KEY;
+export function useKey(key) { KEY = key || STORAGE_KEY; }
 
 function storage() {
   try {
@@ -34,15 +37,15 @@ const WORDS = {
  *   notes: plain sentences for anything sanitize had to change (for example coins raised to 10).
  *   error: null | 'unavailable' (storage cannot be used) | 'corrupt' (the stored text was not JSON).
  * A state is always returned, so the app can run in memory even when storage is broken.
- * `now` is optional (the current time is used) and only matters for a brand-new state.
+ * `now` is optional (the current time is used) and only matters for a brand-new state. `key`: another child's document.
  */
-export function load(now) {
+export function load(now, key = KEY) {
   const when = now ? new Date(now) : new Date();
   const ls = storage();
   if (!ls) return { state: createState(when), fresh: true, notes: [], error: 'unavailable', message: WORDS.unavailable };
   let text;
   try {
-    text = ls.getItem(STORAGE_KEY);
+    text = ls.getItem(key);
   } catch {
     return { state: createState(when), fresh: true, notes: [], error: 'unavailable', message: WORDS.unavailable };
   }
@@ -56,7 +59,7 @@ export function load(now) {
     doc = undefined;
   }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-    try { ls.setItem(BROKEN_KEY, text); } catch { /* no room for the copy */ }
+    try { ls.setItem(`${key}:broken`, text); } catch { /* no room for the copy */ }
     return { state: createState(when), fresh: true, notes: [WORDS.corrupt], error: 'corrupt', message: WORDS.corrupt };
   }
   const { state, notes } = sanitize(doc, when);
@@ -67,7 +70,7 @@ export function load(now) {
  * Writes the document. -> { ok: true, error: null } or { ok: false, error: 'full' | 'unavailable', message }.
  * A failed save changes nothing: the state stays in memory and the caller can offer an export.
  */
-export function save(state) {
+export function save(state, key = KEY) {
   const ls = storage();
   if (!ls) return { ok: false, error: 'unavailable', message: WORDS.unavailable };
   const before = state.meta ? state.meta.rev : undefined;
@@ -80,7 +83,7 @@ export function save(state) {
     return { ok: false, error: 'unavailable', message: 'The data could not be written.' };
   }
   try {
-    ls.setItem(STORAGE_KEY, text);
+    ls.setItem(key, text);
   } catch (err) {
     if (state.meta) state.meta.rev = before;
     const code = isQuota(err) ? 'full' : 'unavailable';
@@ -97,7 +100,7 @@ export function onExternalChange(callback) {
   const w = typeof globalThis.window !== 'undefined' ? globalThis.window : null;
   if (!w || typeof w.addEventListener !== 'function' || typeof callback !== 'function') return () => {};
   const handler = (ev) => {
-    if (!ev || ev.key === STORAGE_KEY || ev.key === null) callback(ev);
+    if (!ev || ev.key === KEY || ev.key === null) callback(ev);
   };
   w.addEventListener('storage', handler);
   return () => w.removeEventListener('storage', handler);
@@ -138,7 +141,7 @@ export function clearStored() {
   const ls = storage();
   if (!ls) return { ok: false, error: 'unavailable', message: WORDS.unavailable };
   try {
-    ls.removeItem(STORAGE_KEY);
+    ls.removeItem(KEY);
     return { ok: true, error: null };
   } catch {
     return { ok: false, error: 'unavailable', message: WORDS.unavailable };
@@ -147,10 +150,10 @@ export function clearStored() {
 
 /** Removes the copy kept of data that could not be read ("Start fresh" leaves nothing behind). */
 export function removeBroken() {
-  removeKey(BROKEN_KEY);
+  removeKey(`${KEY}:broken`);
 }
 
-// ---- small key helpers, for backup.js only ----
+// ---- small key helpers, for backup.js, sync.js and kids.js ----
 
 export function readKey(key) {
   const ls = storage();

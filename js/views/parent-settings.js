@@ -1,5 +1,5 @@
 // Louis Task: grown-ups' Settings.
-// First what a grown-up needs most: times, names and sync. Under "More settings": school days, the switches, eye breaks,
+// First what a grown-up needs most: times, names, the children on this device and sync. Under "More settings": school days, the switches, eye breaks,
 // the look, backup (export, import, one-step undo), install help, PIN and recovery word, "Start fresh" and the three
 // plain notes.
 // Also exports the pieces the setup wizard and Home use: timeFields, exportBackup, importBackup, installHelp, watchInstall.
@@ -16,6 +16,7 @@ import { setPin, checkPin, hasPin } from '../pin.js';
 import { removeBroken } from '../store.js';
 import { formError, pinInput, pinChooser, weekdayChips } from './pinpad.js';
 import { syncCard, stopFirst } from './parent-sync.js';
+import { kidsCard } from './parent-kids.js';
 
 const { h } = ui;
 
@@ -68,6 +69,10 @@ export function timeFields(opts) {
 /** Makes the backup file and hands it to the browser as a download. Returns true when it worked. */
 export function exportBackup(app) {
   const file = app.commit((state) => exportData(state, app.now()));
+  if (file && file.filename && app.kids.several()) {                 // whose it is, so two files are not mixed up
+    const who = app.state.settings.childName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+    if (who) file.filename = file.filename.replace('backup-', 'backup-' + who + '-');
+  }
   if (file && typeof file.text === 'string' && file.filename) {
     ui.saveFile(file.filename, file.text);
     app.toast('Backup saved as ' + file.filename);
@@ -114,6 +119,9 @@ export async function importBackup(app, opts) {
   }
   if (!fresh && app.sync && app.sync.isOn()) {
     lines.push(ui.note('Sync is switched off on this device first, so his other devices do not change.', { icon: '🔄', line: true, class: 'pa-import-sync' }));
+  }
+  if (!fresh && app.kids.several()) {
+    lines.push(ui.note('This is for ' + (app.state.settings.childName || 'the child you are looking at') + ' only. The other children stay as they are.', { icon: '👧', line: true }));
   }
   const older = fresh ? null : previousAvailable(app.now());
   if (older) {
@@ -487,7 +495,8 @@ function openStartFresh(app) {
   ui.sheet({
     title: 'Start fresh?', parent: true,
     body: [
-      ui.note('Everything on this device is removed: tasks, coins, tickets, monsters and history. Only a backup file can bring it back.' + (app.sync && app.sync.isOn() ? ' Sync stops here first: his other devices and the shared copy keep everything.' : ''), { warn: true, icon: '⚠️' }),
+      ui.note((app.kids.several() ? 'Everything of ' + (app.state.settings.childName || 'this child') + "'s on this device is removed" : 'Everything on this device is removed')
+        + ': tasks, coins, tickets, monsters and history. Only a backup file can bring it back.' + (app.kids.several() ? ' The other children stay as they are.' : '') + (app.sync && app.sync.isOn() ? ' Sync stops here first: his other devices and the shared copy keep everything.' : ''), { warn: true, icon: '⚠️' }),
       h('div', null, ui.button('Export a backup first', { kind: 'ghost', icon: ui.icon('download'), id: 'fresh-export', onClick: () => exportBackup(app) })),
       needPin ? h('p', null, 'To go ahead, type the PIN twice.') : null,
       needPin ? h('div.pin-chooser__pair', null, ui.field('PIN', first), ui.field('PIN again', again)) : null,
@@ -520,7 +529,12 @@ function openStartFresh(app) {
           removeBroken();
           app.mem.setup = null;
           app.mem.settings = null;
-          app.commit((state) => startFresh(state, { now: app.now() }));
+          const pin = app.kids.several() ? app.state.pin : null;            // the others still need it
+          app.commit((state) => {
+            const done = startFresh(state, { now: app.now() });
+            state.pin = pin;
+            return done;
+          });
           app.toast('Everything was removed. Setup starts again.');
           return true;
         },
@@ -594,6 +608,7 @@ function notesCard(app) {
       'Tell ' + name + ': a good day is about ' + ui.fmt(typical) + ' coins.',
       'Fun tasks pay coins too. Watch for "how many coins?" before he agrees to play.',
       'The eye-break timer cannot chime when the app is closed or the screen is off. Prop the device beside him for reading or paper homework. For a screen session on this same device, use a second device or a kitchen timer.',
+      'More than one child? Add them under "Children" above. Each has their own coins, pet and tasks. Better not to compare the two.',
       'Using more than one device? Switch on sync, so his coins and his pet are the same everywhere. With one device, export a backup now and then. Write the recovery word down.',
     ]),
     h('div.stack.stack--tight', null,
@@ -655,7 +670,7 @@ export function render(app, root, params) {
   // The backup comes to the front when it matters: this device cannot save, or something can still be brought back.
   const urgent = !!(app.storage && app.storage.saveError) || !!previousAvailable(app.now());
   body.append(
-    columns([clockCard(app), urgent ? backupCard(app) : null, timesCard(app), namesCard(app), syncCard(app)]),
+    columns([clockCard(app), urgent ? backupCard(app) : null, timesCard(app), namesCard(app), kidsCard(app), syncCard(app)]),
     ui.fold({ id: 'set-more', title: 'More settings', open: mem.more, class: 'pa-more', onToggle: (on) => { mem.more = on; } },
       columns([
         schoolCard(app), rulesCard(app), focusCard(app), lookCard(app), urgent ? null : backupCard(app), deviceCard(app),

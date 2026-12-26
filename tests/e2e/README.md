@@ -18,7 +18,7 @@ Each script takes the app's address as its first argument (default `http://127.0
 a minute. To run them all:
 
 ```sh
-for t in first-run school-day timers shop grown-ups next-days offline updates taps long-use details pet sync backup; do
+for t in first-run school-day timers shop grown-ups next-days offline updates taps long-use details pet sync backup family; do
   node tests/e2e/$t.cjs http://127.0.0.1:9331/ || echo "$t failed"
 done
 ```
@@ -46,6 +46,7 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | `details.cjs` | Narrow phones, the keyboard, two timers, unsaved drafts in Settings, the task form, the printed chart on one page, the lock after printing, "Start fresh" |
 | `pet.cjs` | The pet: hungry, fed, a first trick, colours, hats, rooms and toys; screen time's daily limit; the hunger switch; a device in use before there was a pet |
 | `sync.cjs` | Two and three devices with a pretend GitHub: setting up, joining from setup, playing on both, no internet, choosing between two lots of progress, a key that has run out, stopping |
+| `family.cjs` | Several children: adding one, "Who is here?", keeping them apart, one PIN, taking one off; two devices that began with different children, or with the same two, sharing them all (its three parts can be run alone: add `oneDevice`, `twoHomes` or `sameTwice` after the address) |
 | `backup.cjs` | Export (no PIN in the file), wrong files, import with repairs reported, undo, "Start fresh", and import into an empty browser |
 
 Every script also checks that nothing is wider than the screen at phone size (390 x 844) and tablet size

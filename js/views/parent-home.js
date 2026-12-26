@@ -356,7 +356,7 @@ function linksCard() {
     ui.row({ icon: ui.icon('week'), title: 'Week', sub: 'The grid, the numbers, day repair and corrections', href: '#/parent/week', chevron: true, id: 'home-link-week' }),
     ui.row({ icon: ui.icon('tasks'), title: 'Tasks', sub: 'Switch on and off, add, change, graduate', href: '#/parent/tasks', chevron: true, id: 'home-link-tasks' }),
     ui.row({ icon: ui.icon('gift'), title: 'Rewards', sub: 'Shelves, prices, tickets and wishes', href: '#/parent/rewards', chevron: true, id: 'home-link-rewards' }),
-    ui.row({ icon: ui.icon('settings'), title: 'Settings', sub: 'Times, backup, PIN and the three notes', href: '#/parent/settings', chevron: true, id: 'home-link-settings' }));
+    ui.row({ icon: ui.icon('settings'), title: 'Settings', sub: 'Times, children, sync, backup and PIN', href: '#/parent/settings', chevron: true, id: 'home-link-settings' }));
 }
 
 export function render(app, root) {
