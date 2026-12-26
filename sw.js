@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '6e646b8eba7b';
+const VERSION = 'e01210a7a833';
 const FILES = {
   'css/base.css': '2df3ea5d6fc5d9bfcf2b3ef4d9fd0649e52cd069ef62f065d3c3eac10e0bd6ed',
   'css/child.css': 'fd1e6fdd81a65d0862259615546b1b8909898541f53bb455e0e53902bedc6cb5',
@@ -16,13 +16,13 @@ const FILES = {
   'fonts/fredoka-latin-500-normal.woff2': 'd9ca0de0aaddc3bf82221903d1d41c3eb173dff9a786dfd1d534721fae9c242e',
   'fonts/fredoka-latin-600-normal.woff2': 'd2e6ffd4b134f7ead259ab52c0bb36bb2490e3d70e52b76581ecae3f3377a78c',
   'fonts/fredoka-latin-700-normal.woff2': 'e449a8d6ae39f437b22d77a59823beb46ea6b83b10fa51bac58d036eb86dbcce',
-  'icons/apple-touch-icon.png': '5cb50c776e9f8197472695e4628e0430397f2ef278fa1de7379260abfe8051a6',
-  'icons/favicon.svg': 'c1b342ec5b10aacb8f3dbf2f63ba38f8a27c845b29b91198be1b24d404499a71',
-  'icons/icon-192.png': '78f5a12ba40166e1a002b9476581a611f4a6602daf955769d8fa3794016e16f2',
-  'icons/icon-512.png': '1530c349b22ff6450f262000e7cc9fae1165922802ff58b25a3a52a1def5a6e9',
-  'icons/icon-maskable-192.png': '0ebdf78d296198db99f93e34df2baa8154c2fb743d2b8bd217dcb6aa46ae52f7',
-  'icons/icon-maskable-512.png': 'b116c9a74d927872944d05fff429bd3bb7b01e7b3617bc5d7f2e84c1083a9bbf',
-  'index.html': '244632383ce07aa231464f3050f99d45fd7e3e598ffa528477482875b07d3daa',
+  'icons/apple-touch-icon.png': 'ddb29d39d4c78d427b9449b9ce8128fa9b67d5becd654851d8e5d0d1de2de138',
+  'icons/chest-192.png': '9150f8f0d2d17b90b67cb1e66a126ec53b3ab114b0016117b81c4b4a384291af',
+  'icons/chest-512.png': '989d5e97a1a6bedb2c873fa13daf804671f1c5553cb964f0bee249a73836f984',
+  'icons/chest-maskable-192.png': '91b92e17013651bac3942764f9fe40f6bf3c845169ce71c617dabb30c1cffa1f',
+  'icons/chest-maskable-512.png': 'cc6a7899069306145fc308a7001b3db88181bf1d6ef9b56e766fb87dcba4e06d',
+  'icons/favicon.svg': 'e3ff0248b305be2c8c8770d56813850a43500cc11155444014736cf519203570',
+  'index.html': '60c3badb6ec66cc7d14e2e1d6c7b6683537f177d05c82ffb5e68c14be8c964df',
   'js/art.js': '50245fc5ced9912db711a8eadfc8cf6e18779dc51b820954ccba2832f615a8f9',
   'js/audio.js': '9964a08faada8492b45966d1599295a4e42dfa0b13c0823371ac3aeffda61a6a',
   'js/backup.js': '51e36e404bcb4518e471e2312c01f2ad67bc3213305d5738de7bde7933758769',
@@ -56,7 +56,7 @@ const FILES = {
   'js/views/tower.js': 'c512446dbe0df4d637673dff020f7e42f92000335675ab7432ce6a2763f04ee9',
   'js/views/week.js': '53c0a111727c204acbed51cda2f7e85894b562fa7d3b971064664f0e158b9dc7',
   'js/views/welcome.js': 'c73b5f951aa82ae2505dcf37180ceaba010f3168dd9454b049a417d3bb291cb5',
-  'manifest.webmanifest': 'de5239653d6fa94d19168d99aae87eb94a1fd656d0adede93d199a681dacdaed',
+  'manifest.webmanifest': 'db1a570c62374c15c938c3a79d9892b020947f2a70d8f458f2ca9d2907afa5f3',
 };
 // ---- end of the written part ----
 

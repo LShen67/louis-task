@@ -121,6 +121,7 @@ node tests/e2e/first-run.cjs
 | `fonts/` | the Fredoka typeface, served from here |
 | `tests/` | rule tests and end-to-end scripts |
 | `tools/stamp.mjs` | writes the file list and fingerprints into `sw.js` |
+| `tools/icons.cjs` | draws the app icon (a treasure chest that is secretly a monster) in every size |
 
 ## Licences
 
