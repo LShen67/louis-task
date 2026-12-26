@@ -209,6 +209,8 @@ function task(id, name, icon, kind, block, coins, more) {
     id, name, icon, kind, block, coins,
     coinsNext: null,
     coinsNextFrom: null,
+    coinsPrev: null,       // what it paid up to coinsPrevUntil, kept for a week after a change
+    coinsPrevUntil: null,
     repeat: { type: 'daily' },
     schoolOnly: false,
     schoolNext: false, // true: only on the evening before a school day ("Pack my bag")
@@ -504,8 +506,12 @@ export function isScheduled(state, task, day) {
   return true;
 }
 
-/** The coins a task pays on a day: coinsNext from coinsNextFrom onwards, otherwise coins. Never under 10. */
+/**
+ * The coins a task pays on a day: coinsNext from coinsNextFrom onwards, coinsPrev up to coinsPrevUntil, otherwise
+ * coins. Never under 10.
+ */
 export function coinsOn(task, day) {
+  if (task.coinsPrevUntil && day <= task.coinsPrevUntil) return fixCoins(task.coinsPrev);
   const next = task.coinsNext !== null && task.coinsNext !== undefined && task.coinsNextFrom && day >= task.coinsNextFrom;
   return fixCoins(next ? task.coinsNext : task.coins);
 }

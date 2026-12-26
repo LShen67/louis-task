@@ -1,4 +1,4 @@
-// Louis Task: grown-ups' Tasks (parent builder).
+// Louis Task: grown-ups' Tasks.
 // The library with on and off switches, up and down arrows and the coins shown; the add and change form with
 // its "More" fold; the note that a coin change starts tomorrow; a gentle note when a day is long; and "Graduate".
 // Coins can only be 10, 15, 20 or 30: the form has no lower choice, and the engine raises anything lower.
@@ -80,6 +80,7 @@ function openTaskForm(app, taskId) {
     jobs: (base.jobs || []).join('\n'),
   };
   const dirty = new Set();
+  const newName = () => isNew || d.name.trim() !== shownName.trim();      // typing it back again is no change
   const touch = (key) => dirty.add(key);
   const err = formError('task-error');
 
@@ -140,7 +141,16 @@ function openTaskForm(app, taskId) {
     h('div.pa-setting__text', null,
       h('span.bold', null, 'Full session, in minutes'),
       h('span.muted.small', null, 'A mini of 5 minutes pays 10 coins. He picks mini or full, not both.')),
-    ui.stepper({ value: Math.max(5, Math.min(20, d.fullMinutes)), min: 5, max: 20, label: 'Full session in minutes', onChange: (n) => { d.fullMinutes = n; touch('timer'); } }));
+    ui.stepper({ value: Math.max(5, Math.min(20, d.fullMinutes)), min: 5, max: 20, label: 'Full session in minutes', onChange: (n) => { d.fullMinutes = n; touch('timer'); matchDoneMeans(n); } }));
+  // The usual "Done means" line names the length: keep the two in step, unless the family wrote its own line.
+  function matchDoneMeans(n) {
+    const usual = /^\d+( minutes of playing \(5 on a busy day\)\.)$/;
+    if (!usual.test(d.doneMeans)) return;
+    d.doneMeans = d.doneMeans.replace(usual, n + '$1');
+    touch('doneMeans');
+    const box = document.getElementById('task-done-means');
+    if (box) box.value = d.doneMeans;
+  }
   const showMore = () => {
     funTip.hidden = !d.fun;
     modeBox.hidden = d.fun;
@@ -216,7 +226,7 @@ function openTaskForm(app, taskId) {
   function buildPatch() {
     const p = {};
     if (!isNew) p.id = orig.id;
-    if (isNew || dirty.has('name')) p.name = d.name;
+    if (newName()) p.name = d.name;
     if (isNew || dirty.has('icon')) p.icon = d.icon;
     if (isNew || dirty.has('coins')) p.coins = d.coins;
     if (isNew || dirty.has('block')) p.block = d.block;
@@ -259,7 +269,7 @@ function openTaskForm(app, taskId) {
       err.show('Give it a name first.');
       return false;
     }
-    if ((isNew || dirty.has('name')) && wordCount(name) > 4) {
+    if (newName() && wordCount(name) > 4) {
       err.show('Keep the name to 4 words or fewer, so he can read it at a glance.');
       return false;
     }
@@ -269,6 +279,10 @@ function openTaskForm(app, taskId) {
     }
     if (d.repeatType === 'once' && !d.date && (isNew || dirty.has('repeat'))) {
       err.show('Pick the date.');
+      return false;
+    }
+    if (d.repeatType === 'once' && d.date < day && (isNew || dirty.has('repeat'))) {
+      err.show('That date has gone. Pick today or a later date.');
       return false;
     }
     if (!(d.coins >= MIN_COINS)) {
@@ -282,7 +296,8 @@ function openTaskForm(app, taskId) {
       return false;
     }
     const bits = [];
-    if (result.created) bits.push('Added. It is on his list from today.');
+    if (result.created && d.repeatType === 'once' && d.date > day) bits.push('Added. It is on his list on ' + ui.fmtDay(d.date) + '.');
+    else if (result.created) bits.push('Added. It is on his list from today.');
     else if (result.coinsFrom && dirty.has('coins')) bits.push('Saved. The new coins start tomorrow.');
     else bits.push('Saved. His screen shows it at once.');
     for (const n of result.notes || []) bits.push(n);

@@ -1,8 +1,10 @@
-// Louis Task: the words the companion monster says (child-core).
+// Louis Task: the words the companion monster says.
 // Every line names what he did and the effort. Nothing here compares him with anyone,
 // and no line orders him about. Names typed at setup are filled in with {friend};
 // a custom task's own name is filled in with {task}. Lines are picked from a seed
 // (the tick id), so the same tick always gets the same words.
+
+import { taskLibrary, taskName } from './defaults.js';
 
 const TASKS = {
   'brush-am': {
@@ -272,7 +274,7 @@ const GREET = {
   evening: [
     'Evening, {name}. Ready for {things}?',
     'Hello, {name}. {Things} left for this evening.',
-    'Nearly bedtime, {name}. Ready for {things}?',
+    'Hello again, {name}. Ready for {things}?',
   ],
   elsewhere: [
     'Nothing left here, {name}. {Things} in the other tabs.',
@@ -291,6 +293,9 @@ const SPOT = ['a tree', 'a roof', 'a cloud', 'a bird'];
 
 export const LINES = { tasks: TASKS, generic: GENERIC, honest: HONEST, greet: GREET, spot: SPOT };
 export default LINES;
+
+// What each default task is called to begin with: its own lines only fit while it is still called that.
+const USUAL = new Map(taskLibrary().map((t) => [t.id, t]));
 
 function hash(text) {
   let h = 2166136261;
@@ -322,12 +327,14 @@ function fill(template, settings, taskName) {
 /**
  * The line for something he just did.
  *   doneLine({ taskId, how: 'solo' | 'reminded' | null, variant: 'mini' | 'full' | null, fun, name, seed }, settings)
- * A task that is not in the default list gets a line with its own name in it.
+ * A task that is not in the default list, or that a grown-up has given another name, gets a line with its own name in it.
  */
 export function doneLine(what, settings) {
   const w = what || {};
   const seed = w.seed || `${w.taskId}|${w.how}|${w.day || ''}`;
-  const entry = TASKS[w.taskId] || null;
+  const usual = USUAL.get(w.taskId);
+  const renamed = !!usual && !!w.name && w.name !== taskName(usual, settings);
+  const entry = renamed ? null : TASKS[w.taskId] || null;
   let pool = null;
   if (entry) {
     if (entry.fun) pool = entry.fun;
@@ -403,5 +410,5 @@ export function greeting(g) {
 /** The Goodnight line. */
 export function goodnightLine(name) {
   const n = String(name || '').trim();
-  return `See you tomorrow${n ? `, ${n}` : ''}. Everything from tonight will be waiting.`;
+  return `See you tomorrow${n ? `, ${n}` : ''}. Your evening cards will wait for you.`;
 }

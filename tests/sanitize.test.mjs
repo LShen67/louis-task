@@ -152,7 +152,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   state.settings.childName = `  ${'S'.repeat(50)}  `;
   state.settings.friendName = 7;
   state.tasks[0].kind = 'chore';
-  state.tasks[1].block = 'afterSchool'; // the old spelling in the specification sketch
+  state.tasks[1].block = 'afterSchool'; // another spelling, read as 'afternoon'
   state.tasks[2].repeat = { type: 'weekdays', days: 'mon' };
   state.tasks[3].timer = { type: 'laser' };
   state.tasks[4].mode = 5;

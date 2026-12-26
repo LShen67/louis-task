@@ -1,4 +1,4 @@
-// Louis Task: grown-ups' Settings (parent builder).
+// Louis Task: grown-ups' Settings.
 // Times, school days, the switches, eye-break settings, names, backup (export, import, one-step undo), install help,
 // PIN and recovery word, "Use the device date", "Start fresh" and the three plain notes.
 // Also exports the pieces the setup wizard and Home use: timeFields, exportBackup, importBackup, installHelp, watchInstall.
@@ -12,6 +12,7 @@ import { typicalDay } from '../shop.js';
 import { flags } from '../insight.js';
 import { exportData, readImport, summarise, keepPrevious, previousAvailable, restorePrevious } from '../backup.js';
 import { setPin, checkPin, hasPin } from '../pin.js';
+import { removeBroken } from '../store.js';
 import { formError, pinInput, pinChooser, weekdayChips } from './pinpad.js';
 
 const { h } = ui;
@@ -77,7 +78,7 @@ export function exportBackup(app) {
 /**
  * Import: choose a file, read it, show what it holds and what the engine had to tidy, ask, then replace.
  * What was on the device is kept for a one-step undo for 7 days (not when opts.fresh: a new device has nothing to keep).
- * This device keeps its own PIN. Returns a promise of { ok, kept } or { ok: false, error }.
+ * This device keeps its own PIN. opts.before() runs once the parent has said yes, and can still stop it. Returns a promise of { ok, kept } or { ok: false, error }.
  */
 export async function importBackup(app, opts) {
   const fresh = !!(opts && opts.fresh);
@@ -109,8 +110,13 @@ export async function importBackup(app, opts) {
       h('p.bold', null, 'The app tidied a few things in the file:'),
       h('ul.pa-bullets', null, read.notes.map((n) => h('li', null, n)))));
   }
+  const older = fresh ? null : previousAvailable(app.now());
+  if (older) {
+    lines.push(ui.note('Only the latest import can be undone. The copy kept from before the last one (' + ui.plural(older.days, 'day') + ', '
+      + ui.coinsText(older.earned) + ' earned) will be replaced by what is here now.', { icon: '⚠️', line: true, class: 'pa-import-older' }));
+  }
   lines.push(h('p.muted.small', null, fresh
-    ? 'The PIN is not in a backup. You choose one for this device next.'
+    ? 'The PIN is not in a backup. This device uses the one you have just chosen.'
     : 'The PIN is not in a backup, so this device keeps its own. What is here now is kept for 7 days, so the import can be undone once.'));
 
   const yes = await ui.confirmBox({
@@ -119,6 +125,11 @@ export async function importBackup(app, opts) {
     yes: fresh ? 'Bring it in' : 'Replace what is here', no: 'Cancel', danger: !fresh,
   });
   if (!yes) return { ok: false, error: 'cancelled' };
+
+  if (opts && opts.before) {
+    const ready = await opts.before();
+    if (!ready || !ready.ok) return { ok: false, error: 'before', message: ready && ready.message };
+  }
 
   let kept = false;
   if (!fresh) {
@@ -136,6 +147,7 @@ export async function importBackup(app, opts) {
   const next = read.state;
   next.pin = app.state.pin || null;
   app.mem.setup = null;
+  app.mem.settings = null;
   const done = app.replaceState(next);
   if (done && done.ok === false) app.toast('The backup is loaded, but this device could not save it.');
   else app.toast(kept ? 'The backup is in. What was here is kept for 7 days.' : 'The backup is in.');
@@ -223,15 +235,29 @@ function bullets(items) {
   return h('ul.pa-bullets', null, items.map((x) => h('li', null, x)));
 }
 
+/** What has been typed and not saved yet, kept while the page is drawn again or left for another one. */
+function drafts(app) {
+  if (!app.mem.settings) app.mem.settings = { times: null, names: null };
+  return app.mem.settings;
+}
+
 function timesCard(app) {
   const s = app.state.settings;
-  const btn = ui.button('Save times', { id: 'set-times-save', small: true, disabled: true });
+  const mem = drafts(app);
+  const from = mem.times || { wake: s.wake, lightsOut: s.lightsOut };
+  const same = (v) => v.wake === s.wake && v.lightsOut === s.lightsOut;
+  const btn = ui.button('Save times', { id: 'set-times-save', small: true, disabled: same(from) });
   const fields = timeFields({
-    wake: s.wake, lightsOut: s.lightsOut, idPrefix: 'set',
-    onChange: (v) => { btn.disabled = v.wake === s.wake && v.lightsOut === s.lightsOut; },
+    wake: from.wake, lightsOut: from.lightsOut, idPrefix: 'set',
+    onChange: (v) => {
+      btn.disabled = same(v);
+      mem.times = same(v) ? null : { wake: v.wake, lightsOut: v.lightsOut };
+    },
   });
   btn.addEventListener('click', () => {
-    if (save(app, fields.get(), { redraw: true })) app.toast('Times saved.');
+    const v = fields.get();
+    mem.times = null;
+    if (save(app, v, { redraw: true })) app.toast('Times saved.');
   });
   return ui.card({ title: 'Times', id: 'set-times' }, fields.el, h('div', null, btn));
 }
@@ -254,7 +280,7 @@ function rulesCard(app) {
   return ui.card({ title: 'The day', id: 'set-day' },
     ui.toggle({
       label: 'Goodnight mode',
-      hint: 'From 1 hour before lights-out his screens show one still picture until morning. Anything from that evening is ticked the next day for full coins.',
+      hint: 'From 1 hour before lights-out his screens show one still picture until morning. Evening cards are asked about the next morning, for full coins. Anything else he did late, you can add in Week.',
       checked: s.goodnight !== false, id: 'set-goodnight', onChange: (on) => save(app, { goodnight: on }),
     }),
     h('div.pa-setting', null,
@@ -304,7 +330,10 @@ function lookCard(app) {
       h('span.pa-theme__body', null,
         ui.svg(ui.artMarkup('coinSvg'), 'pa-theme__coin'),
         h('span.pa-theme__name', null, th.name)));
-    b.addEventListener('click', () => save(app, { theme: th.id }, { redraw: true }));
+    b.addEventListener('click', () => {
+      if (!save(app, { theme: th.id })) return;
+      for (const other of themes.querySelectorAll('.pa-theme')) other.setAttribute('aria-pressed', other === b ? 'true' : 'false');
+    });
     themes.append(b);
   }
   return ui.card({ title: 'Sound and look', id: 'set-look' },
@@ -318,13 +347,19 @@ function lookCard(app) {
 
 function namesCard(app) {
   const s = app.state.settings;
-  const draft = { childName: s.childName || '', friendName: s.friendName || '' };
+  const mem = drafts(app);
+  const draft = mem.names || { childName: s.childName || '', friendName: s.friendName || '' };
   const err = formError('set-names-error');
-  const btn = ui.button('Save names', { id: 'set-names-save', small: true, disabled: true });
-  const changed = () => { btn.disabled = draft.childName === (s.childName || '') && draft.friendName === (s.friendName || ''); };
+  const same = () => draft.childName === (s.childName || '') && draft.friendName === (s.friendName || '');
+  const btn = ui.button('Save names', { id: 'set-names-save', small: true, disabled: same() });
+  const changed = () => {
+    btn.disabled = same();
+    mem.names = same() ? null : draft;
+  };
   btn.addEventListener('click', () => {
     err.clear();
     if (!draft.childName.trim()) return err.show("Type the child's first name.");
+    mem.names = null;
     if (save(app, { childName: draft.childName, friendName: draft.friendName }, { redraw: true })) app.toast('Names saved.');
     return undefined;
   });
@@ -384,6 +419,8 @@ function backupCard(app) {
             return;
           }
           app.mem.setup = null;
+          app.mem.settings = null;
+          back.state.pin = app.state.pin || back.state.pin;         // the PIN in use today stays
           app.replaceState(back.state);
           app.toast('The data from before the import is back.');
         },
@@ -467,7 +504,9 @@ function openStartFresh(app) {
           }
           // Nothing may be left behind: the copy kept for an import undo goes too (reading it back removes it).
           if (previousAvailable(app.now())) restorePrevious();
+          removeBroken();
           app.mem.setup = null;
+          app.mem.settings = null;
           app.commit((state) => startFresh(state, { now: app.now() }));
           app.toast('Everything was removed. Setup starts again.');
           return true;
@@ -553,15 +592,18 @@ function notesCard(app) {
   const sure = fold('note-sure', 'How sure are we?',
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Eye breaks'),
-      h('p', null, 'Eye-care bodies recommend this as a comfort break for tired, dry eyes. The studies are small and mixed, the benefit seems to last only while a reminder is prompting, and it is not proven to prevent short-sightedness. That is why it is a timer he starts himself, not an end-of-day tick. The app never tells him that screens damage eyes.'),
-      h('p.small', null, link('https://www.college-optometrists.org/category-landing-pages/clinical-topics/myopia/myopia-management-guidance-faqs', 'College of Optometrists on myopia and screen breaks'))),
+      h('p', null, 'The College of Optometrists recommends the 20-20-20 rule to rest the eyes, and says the evidence that less close work prevents short-sightedness is not strong. In a small trial with 29 computer users, reminders eased tired and dry eyes, but the improvement was gone a week after they stopped. That is why it is a timer he starts himself, not an end-of-day tick. The app never tells him that screens damage eyes.'),
+      h('p.small', null, link('https://www.college-optometrists.org/category-landing-pages/clinical-topics/myopia/myopia-management-guidance-faqs', 'College of Optometrists on myopia and screen breaks')),
+      h('p.small', null, link('https://pubmed.ncbi.nlm.nih.gov/35963776/', 'The trial of 20-20-20 reminders (2023)'))),
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Outside time'),
-      h('p', null, 'Time outdoors has the better evidence, which is why Outside time pays 15 coins.'),
+      h('p', null, 'More time outdoors may lower the chance of becoming short-sighted, which is why Outside time is on the list of extras.'),
       h('p.small', null, link('https://www.cochrane.org/CD013549/EYES_interventions-increase-time-spent-outdoors-preventing-incidence-and-progression-myopia-children', 'Cochrane on time spent outdoors'))),
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Sleep'),
-      h('p', null, 'Setup and Settings check the time between lights-out and wake-up against the 9 to 12 hours advised for ages 6 to 12. Goodnight mode starts 1 hour before lights-out, so nothing happens late in the evening.')),
+      h('p', null, 'Setup and Settings check the time between lights-out and wake-up against the 9 to 12 hours that the American Academy of Sleep Medicine advises for ages 6 to 12. (The NHS says 9 to 13 hours for children.) Goodnight mode starts 1 hour before lights-out, so nothing happens late in the evening.'),
+      h('p.small', null, link('https://aasm.org/resources/pdf/pediatricsleepdurationconsensus.pdf', 'American Academy of Sleep Medicine on sleep for children (PDF)')),
+      h('p.small', null, link('https://www.nhs.uk/conditions/insomnia/', 'NHS on how much sleep people need'))),
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Teeth'),
       h('p', null, 'The brush timer runs for 2 minutes and ends on "Spit, don\'t rinse". The NHS page has the full advice.'),
@@ -580,7 +622,7 @@ function notesCard(app) {
       'Pay less than 10 coins for a task. The floor is checked when a task is saved, every time the app loads, and when a backup is imported.',
       'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
       'Pay before the task, or raise a price on the day.',
-      'Ask anything of him late in the evening while Goodnight mode is on. Anything done after it starts is ticked the next day for full coins.',
+      'Ask anything of him late in the evening while Goodnight mode is on. Evening cards are asked about the next morning for full coins, and a grown-up can add anything else in Week.',
       'Send notifications or reminders, or ask him to come back.',
       'Show a monster that begs, sulks, gets hungry or looks sad. Monsters only celebrate.',
       'Use countdown offers, random prizes, streak warnings or a visible zero. A missed day produces no message and removes nothing.',

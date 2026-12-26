@@ -1,4 +1,4 @@
-// Louis Task: grown-ups' Home, the daily job (parent builder).
+// Louis Task: grown-ups' Home, the daily job.
 // The waiting list ("Approve all", "Not yet"), tickets to give or hand back, wishes to price or decline,
 // today's digest with one sentence to say out loud, bonus coins, flags, "Open his screens now", links and "Lock".
 

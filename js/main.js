@@ -55,7 +55,7 @@ const viewCache = new Map();
 const lockState = { unlocked: false, preview: false, previewEndsAt: 0 };
 
 // ---------------------------------------------------------------------------
-// The app object (see the contract, section 6)
+// The app object: the one thing every screen is given
 // ---------------------------------------------------------------------------
 
 const app = {
@@ -190,6 +190,12 @@ const app = {
     /** Keep the area unlocked while a file chooser or print dialog hides the page (ui.pickFile and ui.printArea call this). */
     holdOpen(seconds) {
       holdUntil = Date.now() + Math.max(1, Number(seconds) || 120) * 1000;
+    },
+
+    /** The file chooser or print dialog has closed: the usual locks apply again. */
+    releaseHold() {
+      holdUntil = 0;
+      touch();
     },
 
     /** Count as activity (restarts the 2-minute idle lock). */
@@ -705,6 +711,7 @@ function paint(target, mod, loadError, seq) {
 
 function paintNow(target, mod, loadError, seq) {
   const sameView = !!(shown && shown.view === target.view);
+  const opening = !shown;
   const scrollY = sameView ? window.scrollY : 0;
   const refocus = sameView ? focusKey(document.activeElement) : null;
 
@@ -756,7 +763,18 @@ function paintNow(target, mod, loadError, seq) {
     }
   } else {
     window.scrollTo(0, 0);
+    announcePage(opening);
   }
+}
+
+/** The window's title says which page this is, and the focus moves to its heading unless the page put it elsewhere. */
+function announcePage(opening) {
+  const heading = root.querySelector('h1');
+  const words = heading ? heading.textContent.trim() : '';
+  document.title = words && words !== 'Louis Task' ? words + ' - Louis Task' : 'Louis Task';
+  if (!heading || opening || ui.hasOpenLayer() || root.contains(document.activeElement)) return;
+  heading.tabIndex = -1;
+  try { heading.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
 }
 
 function showProblem(target, err) {

@@ -1,4 +1,4 @@
-// Louis Task: small sounds made in the browser with the Web Audio API (shell).
+// Louis Task: small sounds made in the browser with the Web Audio API.
 // Nothing here throws: where audio is missing or blocked the functions do nothing.
 // Sound is unlocked by the first tap or key press, and is silent when
 // settings.sound is false (main.js calls setEnabled).

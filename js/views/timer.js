@@ -1,4 +1,4 @@
-// Louis Task: the timer screen (child-core). One screen, three modes.
+// Louis Task: the timer screen. One screen, three modes.
 //   brush: a 2:00 ring round a monster mouth; the lit corner moves every 30 seconds.
 //   music: a count-up ring with marks at the mini and the full length.
 //   focus: a calm countdown, a chime, then a far-look (or a proper break).

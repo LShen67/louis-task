@@ -1,4 +1,4 @@
-// Louis Task: grown-ups' Week (parent builder).
+// Louis Task: grown-ups' Week.
 // The same grid as his My Week, for any week; coins earned and spent; per task the share done over 4 and 10 weeks
 // and the share done by himself; "not today" reasons; and "Fix a day": add a missed tick (last 7 days, shown to him
 // as "Added by a grown-up", full coins), the rest day switch (last 14 days), "Undo this entry" with a reason, and
@@ -44,8 +44,8 @@ export function printWeekChart(app, monday) {
       h('th.pa-print__task', { scope: 'row' }, h('span.pa-print__icon', null, r.icon), h('span', null, r.name)),
       r.cells.map((c) => h('td', { class: c.scheduled ? 'pa-print__box' : 'pa-print__box pa-print__box--off' }, c.scheduled ? '' : '·'))))));
   // One page: the boxes get shorter when the list is long.
-  const rowHeight = Math.max(6, Math.min(13, Math.floor(128 / Math.max(1, rows.length))));
-  const node = h('div.pa-print', { style: { '--pa-print-row': rowHeight + 'mm' } },
+  const rowHeight = Math.max(5, Math.min(13, Math.floor(1280 / Math.max(1, rows.length)) / 10));
+  const node = h('div.pa-print', { class: rowHeight < 8 ? 'pa-print--dense' : null, style: { '--pa-print-row': rowHeight + 'mm' } },
     h('h1.pa-print__title', null, name ? name + "'s week" : 'My week'),
     h('p.pa-print__sub', null, view.label + '. Tick a box when it is done. A star means "by myself".'),
     table,

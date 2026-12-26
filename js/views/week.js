@@ -1,4 +1,4 @@
-// Louis Task: My Week (child-more).
+// Louis Task: My Week.
 // The week summary beside his own last week, the grid (rows are tasks, columns are Monday to Sunday),
 // arrows to earlier weeks, and the totals that never go down. No crosses, no red, and no PIN:
 // this is the page to show a grown-up.

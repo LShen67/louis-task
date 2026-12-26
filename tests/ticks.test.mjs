@@ -312,3 +312,16 @@ test('ticks: every engine function insists on being told the time', () => {
   assert.throws(() => rules.tick(state), TypeError);
   assert.throws(() => rules.dayView(state, MON), TypeError);
 });
+
+test('ticks: a "check" card answered the next morning waits for a grown-up until the morning after that', () => {
+  const state = setup();
+  ok(rules.saveTask(state, { task: { id: 'brush-pm', mode: 'check' }, now: at(MON, '08:00') }));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  ok(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', now: at(TUE, '07:30') }));
+  ok(rules.tick(state, at(TUE, '07:31')));
+  ok(rules.tick(state, at(TUE, '20:00')));
+  assert.equal(rules.waitingList(state).length, 1, 'there is time to check it');
+  assert.equal(rules.wallet(state).balance, 0);
+  ok(rules.tick(state, at(WED, '07:00')));
+  assert.deepEqual(rules.wallet(state), { balance: 10, pending: 0, lifetime: 10 });
+});

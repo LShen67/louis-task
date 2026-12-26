@@ -425,3 +425,32 @@ test('not today: folding a card away costs nothing, and it can be unfolded the s
   assert.equal(rules.wallet(state).balance, 30, 'chess 10 and the English homework that landed this morning: nothing was taken');
   assert.ok(state.ledger.every((e) => e.amount > 0));
 });
+
+test('undo: a bonus stays when the day has earned it without that tap, and nothing is lost by ticking again', () => {
+  const state = setup();
+  for (const day of [MON, TUE, WED, THU]) {
+    ok(rules.tick(state, at(day, '06:55')));
+    for (const id of ['piano', 'violin']) ok(music(state, id, 'reminded', at(day, id === 'piano' ? '16:00' : '16:15')));
+    ok(brush(state, 'brush-am', 'reminded', at(day, '07:10')));
+  }
+  assert.equal(levels.sunnyTotal(state), 4);
+  ok(rules.tick(state, at(FRI, '06:55')));
+  ok(brush(state, 'brush-am', 'solo', at(FRI, '07:10')));
+  ok(music(state, 'piano', 'solo', at(FRI, '16:00')));
+  const third = ok(music(state, 'violin', 'solo', at(FRI, '16:15')));
+  assert.deepEqual(third.events.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['captain', 'sunChest']);
+  ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(FRI, '16:27') }));
+  const before = rules.wallet(state).balance;
+
+  // Four stars, three needed: undoing the third takes back its own 15 coins only.
+  assert.equal(rules.dayView(state, FRI, at(FRI, '16:28')).cards.find((c) => c.taskId === 'violin').undo.amount, 15);
+  ok(rules.undoTick(state, { tickId: third.tickId, now: at(FRI, '16:28') }));
+  assert.equal(rules.wallet(state).balance, before - 15);
+  assert.equal(levels.bonusActive(state, 'sunChest:5'), true);
+  assert.equal(levels.bonusActive(state, `captain:${FRI}`), true);
+  assert.equal(state.days[FRI].sunny, true);
+  const again = ok(music(state, 'violin', 'solo', at(FRI, '16:29')));
+  assert.ok(!again.events.some((e) => e.type === 'bonus'), 'no bonus is paid twice');
+  assert.equal(rules.wallet(state).balance, before);
+  checkInvariants(state, at(FRI, '16:45'), []);
+});

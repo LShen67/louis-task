@@ -54,7 +54,7 @@ test('defaults: the library has the 16 tasks, in order, with their ids', () => {
   assert.equal(taskLibrary()[0].coins, 10);
 });
 
-test('defaults: every library task follows the table in the specification', () => {
+test('defaults: every library task is as it is meant to be', () => {
   const by = Object.fromEntries(taskLibrary().map((t) => [t.id, t]));
   const row = (id) => {
     const t = by[id];
@@ -186,9 +186,9 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.equal(s.meta.clockOdd, false);
   assert.equal(s.meta.deliveredSeq, 0);
   assert.equal(s.meta.lastExportAt, null);
-  const { reduceMotion, ...contractSettings } = s.settings;
+  const { reduceMotion, ...usualSettings } = s.settings;
   assert.equal(reduceMotion, false);
-  assert.deepEqual(contractSettings, {
+  assert.deepEqual(usualSettings, {
     childName: '', friendName: '', wake: '07:00', lightsOut: '20:00', schoolDays: [1, 2, 3, 4, 5], schoolHoliday: false,
     sunnyThreshold: 3, autoApprove: true, goodnight: true,
     focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon',

@@ -1,4 +1,4 @@
-// Louis Task: Today, the home screen (child-core).
+// Louis Task: Today, the home screen.
 // Everything on it comes from rules.dayView(): this file never works out a rule itself.
 
 import * as ui from '../ui.js';

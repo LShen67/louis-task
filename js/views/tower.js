@@ -1,4 +1,4 @@
-// Louis Task: the Tower (child-more).
+// Louis Task: the Tower.
 // Lifetime coins as floors, the bar to the next floor, eggs to hatch, his monsters, the companion's size,
 // hats, sunny-day medals and the "Things I just do" shelf. Every number comes from levels.levelView().
 
@@ -310,7 +310,7 @@ function medalsCard(lv) {
   card.append(row);
   if (lv.nextMedal) {
     card.append(h('p.tw-medals__next', null,
-      ui.plural(lv.nextMedal.toGo, 'more sunny day') + ' to the ' + lv.nextMedal.n + ' medal.'));
+      ui.plural(lv.nextMedal.toGo, 'more sunny day') + ' to your ' + lv.nextMedal.n + '-day medal.'));
   }
   return card;
 }

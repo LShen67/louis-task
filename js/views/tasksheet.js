@@ -1,4 +1,4 @@
-// Louis Task: the task sheet (child-core). It slides up from a card on Today.
+// Louis Task: the task sheet. It slides up from a card on Today.
 // Not a route: today.js and timer.js import what they need from here.
 //   openTaskSheet(app, taskId)     the sheet for one of today's cards or Fun tiles
 //   openFocusSheet(app, opts)      the start sheet of the Focus timer
@@ -135,10 +135,14 @@ export function startTimerFor(app, taskId, opts) {
   }
   if (result.error === 'timer-running' && result.running) {
     const running = rules.timerView(app.state, app.now());
+    // A session that has already earned its coins is never thrown away from here.
+    const earned = !!running && running.type === 'music' && running.miniReached;
     ui.sheet({
       title: 'Another timer is running',
       class: 'td-sheet',
-      body: [ui.h('p', null, `${running ? running.name : 'A timer'} is still going.`)],
+      body: [ui.h('p', { id: 'td-other-words' }, earned
+        ? `${running.name} has earned its coins. Finish that one first.`
+        : `${running ? running.name : 'A timer'} is still going.`)],
       actions: [
         {
           label: 'Go to that timer', icon: '⏱️', id: 'td-other-open',
@@ -147,7 +151,7 @@ export function startTimerFor(app, taskId, opts) {
             app.go('#/timer');
           },
         },
-        {
+        earned ? null : {
           label: 'Stop it and start this one', kind: 'ghost', id: 'td-other-replace',
           onClick: () => { startTimerFor(app, taskId, Object.assign({}, o, { replace: true })); },
         },
@@ -205,16 +209,17 @@ export function openTaskSheet(app, taskId) {
       return;
     }
     sheet.close();
-    // When the moment has gone, the keyboard focus goes back to the card that was ticked.
-    const backToCard = () => {
-      const el = document.getElementById(`td-card-${taskId}`) || document.getElementById(`td-fun-${taskId}`);
-      if (!el || ui.hasOpenLayer()) return;
-      try {
-        el.focus({ preventScroll: true });
-      } catch (err) { /* focus is a nicety */ }
-    };
     if (result.events && result.events.length) app.celebrate(result.events, { from, onClose: backToCard });
     else backToCard();
+  }
+
+  /** The keyboard focus goes back to the card, once whatever lies over it has gone. */
+  function backToCard() {
+    const el = document.getElementById(`td-card-${taskId}`) || document.getElementById(`td-fun-${taskId}`);
+    if (!el || ui.hasOpenLayer()) return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (err) { /* focus is a nicety */ }
   }
 
   function skip(reason) {
@@ -226,7 +231,8 @@ export function openTaskSheet(app, taskId) {
     }
     sheet.close();
     app.toast(reason === 'none-set' ? 'OK. Nothing set today.' : 'OK. It will be here tomorrow.');
-    if (result.events && result.events.length) app.celebrate(result.events);
+    if (result.events && result.events.length) app.celebrate(result.events, { onClose: backToCard });
+    else backToCard();
   }
 
   function unfold() {

@@ -1,4 +1,4 @@
-// Louis Task: the setup wizard (parent builder).
+// Louis Task: the setup wizard.
 // Four short steps, about 3 minutes: (1) names, PIN and recovery word; (2) wake-up, lights-out and school days;
 // (3) the task list: "My list" or "Gentle start"; (4) the starter shop with its "about N days" lines.
 // Then "Hand over": start the child's welcome now, or leave it for the morning, with install help.
@@ -137,8 +137,21 @@ function stepOne(app, body, mem) {
       ui.button('Bring in a backup file', {
         kind: 'link', id: 'su-import',
         onClick: async () => {
-          const done = await importBackup(app, { fresh: true });
-          if (done && done.ok && app.state.meta.setupDone) app.go('#/parent');
+          err.clear();
+          // The PIN first: a backup never carries one, and without it anybody could open the grown-up area.
+          const read = chooser.read(hasPin(app.state));
+          if (!read.ok) {
+            err.show('Choose the PIN and the recovery word above first. A backup file never carries them.');
+            return;
+          }
+          const done = await importBackup(app, {
+            fresh: true,
+            before: () => (read.empty ? { ok: true } : app.commit((state) => setPin(state, read.pin, read.word), { silent: true })),
+          });
+          if (done && done.error === 'before') err.show(done.message);
+          if (!done || !done.ok || !app.state.meta.setupDone) return;
+          app.parent.unlock();
+          app.go('#/parent');
         },
       }))));
 }

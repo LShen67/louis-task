@@ -420,3 +420,20 @@ test('schedule: graduation retires a task, pays the 100-coin gift once, and it l
   for (const c of [...rules.dayView(state, day, now).cards, ...rules.dayView(state, day, now).fun]) assert.ok(c.coins >= 10);
   checkInvariants(state, now, []);
 });
+
+test('schedule: yesterday\'s evening card, answered this morning, pays what it said yesterday', () => {
+  for (const [was, becomes] of [[30, 10], [10, 30]]) {
+    const state = setup({ all: true });
+    ok(rules.saveTask(state, { task: { id: 'help', coins: was }, now: at(MON, '08:00') }));
+    ok(rules.tick(state, at(TUE, '07:00')));
+    ok(rules.saveTask(state, { task: { id: 'help', coins: becomes }, now: at(TUE, '17:00') }));
+    ok(rules.tick(state, at(WED, '07:30')));
+    assert.equal(rules.lastNight(state, at(WED, '07:30')).cards.find((c) => c.taskId === 'help').coins, was);
+    const r = ok(rules.completeTask(state, { taskId: 'help', day: TUE, now: at(WED, '07:31'), how: 'solo' }));
+    assert.equal(r.events[0].amount, was);
+    assert.equal(rules.dayView(state, WED, at(WED, '07:32')).cards.find((c) => c.taskId === 'help').coins, becomes);
+    checkInvariants(state, at(WED, '07:32'), []);
+    ok(rules.tick(state, at('2027-01-20', '08:00')));
+    assert.equal(task(state, 'help').coinsPrev, null, 'the old price is dropped after a week');
+  }
+});

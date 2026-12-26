@@ -7,7 +7,7 @@
 
 import {
   toDate, dayKey, isDayKey, addDays, diffDays, mondayOf, weekdayOf, hm, fmtHm, atTime, parts, partAt, isGoodnight,
-  goodnightStart, lastGoodnightStart, weekdayName, dayLabel,
+  goodnightStart, lastGoodnightStart, weekdayName, dayLabel, laterDay,
 } from './time.js';
 import {
   SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
@@ -384,11 +384,26 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by } 
   return done(finish(state, at, events, isParent), { tickId: tick.id, tick, day: theDay });
 }
 
-/** What an "Oops, undo" of this tick would take back: its own coins and the bonuses it caused. */
-function undoCost(state, tick) {
+/** The facts of a day as they would be without one of its ticks. */
+function factsWithout(state, day, taskId, tick) {
+  const d = state.days[day];
+  const ticks = { ...d.ticks, [taskId]: (d.ticks[taskId] || []).filter((t) => t !== tick) };
+  if (!ticks[taskId].length) delete ticks[taskId];
+  return dayFacts({ ...state, days: { ...state.days, [day]: { ...d, ticks } } }, day);
+}
+
+/**
+ * What an "Oops, undo" of this tick would take back: its own coins and the bonuses it caused. A bonus stays when the
+ * day has earned it without this tick too (a fourth star, say, when three are enough).
+ */
+function undoCost(state, { tick, day, taskId }) {
   const own = tick.ledgerId ? entryById(state, tick.ledgerId) : null;
   const ownLive = own && !isReversed(state, own.id) ? own : null;
-  const bonuses = state.ledger.filter((e) => e.type === 'bonus' && e.cause === tick.id && !isReversed(state, e.id));
+  const caused = state.ledger.filter((e) => e.type === 'bonus' && e.cause === tick.id && !isReversed(state, e.id));
+  const rest = caused.length ? factsWithout(state, day, taskId, tick) : null;
+  const stands = (e) => (e.sub === 'sunChest' && rest.qualifies) || (e.sub === 'captain' && rest.captainReached)
+    || (e.sub === 'allDone' && rest.qualifies && rest.allTicked);
+  const bonuses = caused.filter((e) => !stands(e));
   const total = (ownLive ? ownLive.amount : 0) + bonuses.reduce((s, e) => s + e.amount, 0);
   return { own: ownLive, bonuses, total };
 }
@@ -410,7 +425,7 @@ export function undoTick(state, { tickId, now } = {}) {
   const { tick, day, taskId } = found;
   if (tick.by !== 'child' || tick.auto) return no('not-yours');
   if (!undoWindow(tick, at)) return fail('too-late', 'Undo is only for the first 10 minutes.');
-  const cost = undoCost(state, tick);
+  const cost = undoCost(state, found);
   if (balanceOf(state) < cost.total) return no('spent');
 
   const task = findTask(state, taskId);
@@ -1521,7 +1536,7 @@ function minutesOfDate(at) {
 }
 
 /**
- * Everything the Today screen needs for one day (see ENGINE.md for a full example). The screen never re-derives a rule.
+ * Everything the Today screen needs for one day. The screen never re-derives a rule.
  * Works for past days too (the grown-ups' day repair uses card.canAdd).
  */
 export function dayView(state, day, now) {
@@ -1578,7 +1593,7 @@ export function dayView(state, day, now) {
     const needsTimer = open && isToday && !!timer && !timer.finished;
     let undo = null;
     if (tick && tick.by === 'child' && !tick.auto) {
-      const cost = undoCost(state, tick).total;
+      const cost = undoCost(state, { tick, day: theDay, taskId: task.id }).total;
       undo = {
         tickId: tick.id, amount: cost,
         until: iso(new Date(new Date(tick.at).getTime() + UNDO_MINUTES * 60000)),
@@ -1791,7 +1806,9 @@ export function tick(state, now) {
     const wake = parts(state.settings).wake;
     const events = [];
     for (const found of pendingTicks(state)) {
-      if (at.getTime() < atTime(addDays(found.day, 1), wake).getTime()) continue;
+      // The morning after he answered: a card for yesterday that he answers this morning waits until tomorrow.
+      const answered = laterDay(found.day, dayKey(new Date(found.tick.at)));
+      if (at.getTime() < atTime(addDays(answered, 1), wake).getTime()) continue;
       events.push(...approveFound(state, found, at, 'app'));
     }
     if (events.length) finish(state, at, events, true);
@@ -1799,9 +1816,16 @@ export function tick(state, now) {
 
   for (const task of state.tasks) {
     if (task.coinsNext !== null && task.coinsNext !== undefined && task.coinsNextFrom && task.coinsNextFrom <= t) {
+      // Yesterday's evening cards may still be answered this morning: they pay what they said yesterday.
+      task.coinsPrev = task.coins;
+      task.coinsPrevUntil = addDays(task.coinsNextFrom, -1);
       task.coins = fixCoins(task.coinsNext);
       task.coinsNext = null;
       task.coinsNextFrom = null;
+      changed = true;
+    } else if (task.coinsPrevUntil && diffDays(t, task.coinsPrevUntil) > PARENT_DAYS) {
+      task.coinsPrev = null;
+      task.coinsPrevUntil = null;
       changed = true;
     }
   }
@@ -2046,6 +2070,10 @@ export function sanitize(input, now) {
       if (next !== t.coinsNext) note(`${label}: the coins for later changed from ${show(t.coinsNext)} to ${next}.`);
       t.coinsNext = next;
     }
+    if (t.coinsPrev === undefined || t.coinsPrev === null || !isDayKey(t.coinsPrevUntil)) {
+      t.coinsPrev = null;
+      t.coinsPrevUntil = null;
+    } else t.coinsPrev = fixCoins(t.coinsPrev);
 
     const repeat = normRepeat(t.repeat);
     if (!repeat) {

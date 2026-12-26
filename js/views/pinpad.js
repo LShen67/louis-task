@@ -1,4 +1,4 @@
-// Louis Task: the grown-ups' PIN pad (parent builder).
+// Louis Task: the grown-ups' PIN pad.
 // Big number keys, four dots, a wrong-PIN shake with plain words, the calm one-minute pause after five wrong
 // tries, and "Forgot the PIN?" (the recovery word sets a new one). The PIN is typed on this device only.
 //

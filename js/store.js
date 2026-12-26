@@ -145,6 +145,11 @@ export function clearStored() {
   }
 }
 
+/** Removes the copy kept of data that could not be read ("Start fresh" leaves nothing behind). */
+export function removeBroken() {
+  removeKey(BROKEN_KEY);
+}
+
 // ---- small key helpers, for backup.js only ----
 
 export function readKey(key) {

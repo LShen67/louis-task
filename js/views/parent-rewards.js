@@ -1,4 +1,4 @@
-// Louis Task: grown-ups' Rewards (parent builder).
+// Louis Task: grown-ups' Rewards.
 // The shelf editor (name, picture, shelf, price in tens from 10) with the time-to-earn line beside every price,
 // the typical day and the two economy warnings, the pinned goal with its frozen price, tickets and wishes.
 // Also exports the sheets Home shares: openPriceWish, openDeclineWish, openHandBack, giveTicket.
@@ -197,8 +197,14 @@ export function openHandBack(app, ticket) {
   });
 }
 
-/** "Given": the ticket is stamped "Enjoyed" and kept. */
-export function giveTicket(app, ticket) {
+/** "Given": asks, because it cannot be taken back, then stamps the ticket "Enjoyed" and keeps it. */
+export async function giveTicket(app, ticket) {
+  const yes = await ui.confirmBox({
+    title: 'Has he had it?', parent: true,
+    text: '"' + ticket.name + '" will be stamped "Enjoyed". After that it can no longer be handed back for coins.',
+    yes: 'Yes, given', no: 'Not yet',
+  });
+  if (!yes) return null;
   const result = app.commit((state) => markGiven(state, { ticketId: ticket.id, now: app.now() }));
   if (result && result.ok) app.toast('Stamped "Enjoyed".');
   else app.toast((result && result.message) || 'That did not work.');

@@ -1,4 +1,4 @@
-// Louis Task: installing to the home screen (shell).
+// Louis Task: installing to the home screen.
 // Chrome on Android and Chromebook offers an install prompt, which is caught here
 // so the app can show its own "Install app" button. iPad and iPhone have no prompt:
 // the steps are Share, then Add to Home Screen, in Safari.

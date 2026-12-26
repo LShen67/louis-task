@@ -1,4 +1,4 @@
-// Louis Task: Goodnight (child-core).
+// Louis Task: Goodnight.
 // One still, dark-teal picture of his monster asleep and one line of words.
 // No coins, no numbers, no sound, no animation, no countdown. Only the grown-ups key stays.
 
@@ -38,6 +38,7 @@ export function render(app, root) {
   if (!markup) markup = skyMarkup();
   const who = companion && companion.name ? `${companion.name} is asleep` : 'A quiet night sky';
   body.append(
+    ui.h('h1.sr-only', null, 'Goodnight'),
     ui.h('div.gn-pic', { role: 'img', 'aria-label': who, html: markup }),
     ui.h('p.gn-line', { id: 'gn-line' }, goodnightLine(settings.childName)));
 }

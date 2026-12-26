@@ -1,4 +1,4 @@
-// Louis Task: the Shop (child-more).
+// Louis Task: the Shop.
 // The goal bar, three shelves of real rewards, monster hats, the ticket pocket and wishes.
 // Everything shown (what he can afford, "N to go", the words of the swap sheet, opening hours)
 // comes from shop.shopView(). There are no sales, offers or countdowns.

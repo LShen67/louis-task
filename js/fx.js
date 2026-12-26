@@ -1,4 +1,4 @@
-// Louis Task: the coin moment (child-core).
+// Louis Task: the coin moment.
 //   celebrate(app, events, opts)   the events an engine call returned
 //   deliver(app, delivery, opts)   what arrived while he was away (rules.delivery)
 // Coins fly into the wallet, the number counts up and one line names what he did.
@@ -172,7 +172,7 @@ export function describe(app, events) {
       rows.push({ kind: 'egg', icon: '🥚', title: 'An egg is waiting in your Tower', text: '' });
     } else if (e.type === 'grow') {
       const who = monsterName(app, companion);
-      rows.push({ kind: 'grow', icon: '🌱', title: `${who} grew!`, text: 'Your stars by yourself did that.' });
+      rows.push({ kind: 'grow', icon: '🌱', title: `${who} grew!`, text: 'The stars you earned by yourself did that.' });
       lead(60, 'grow', `${who} grew!`);
     } else if (e.type === 'medal') {
       rows.push({ kind: 'medal', icon: '🏅', title: 'A new medal!', text: `${ui.fmt(e.n)} sunny days.`, n: e.n });

@@ -1,6 +1,6 @@
-/* Louis Task: base design system (shell).
+/* Louis Task: base design system.
    Tokens, three themes, the page frame and every shared component.
-   Screen builders add their own rules in child.css, more.css and parent.css
+   Rules for single screens are in child.css, more.css and parent.css
    and use the tokens below instead of fixed colours. */
 
 /* ---------- 1. Font ---------- */
@@ -255,6 +255,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--bg);
+  /* What the keyboard moves to is never hidden under the bars at the top and bottom. */
+  scroll-padding-top: calc(var(--topbar-h) + var(--safe-top) + 8px);
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 12px);
 }
 
 body {
@@ -595,6 +598,17 @@ html.has-banner .topbar {
 .topbar__title:first-child {
   padding-left: var(--s-2);
 }
+/* On a narrow phone the title shares its line with a wallet of four digits. */
+@media (max-width: 379px) {
+  .topbar__title {
+    font-size: var(--fs-l);
+  }
+}
+/* A new page puts the focus here, so a screen reader reads its name. It is not something to press. */
+.page h1:focus {
+  outline: none;
+  box-shadow: none;
+}
 .page--parent .topbar__title {
   font-size: var(--fs-l);
 }
@@ -647,7 +661,7 @@ html.has-banner .topbar {
   right: 6px;
   bottom: -5px;
   padding: 1px 8px;
-  font-size: var(--fs-xs);
+  font-size: 13px;             /* fixed, so that enlarged text does not push it over the balance */
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;

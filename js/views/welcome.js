@@ -1,4 +1,4 @@
-// Louis Task: the Welcome (child-more). First run only, about a minute, at #/welcome.
+// Louis Task: the Welcome. First run only, about a minute, at #/welcome.
 // He picks one of the three starter monsters, names it (or keeps its name), picks a theme,
 // pins a Big goal (or "Later"), and sees three pictures: do it, tap it, watch your Tower grow.
 // It ends by setting meta.welcomeDone through the engine and going to Today.
@@ -55,7 +55,7 @@ function dots(step) {
 function stepMonster(app, mem, body, goTo) {
   const child = app.state.settings.childName;
   body.append(
-    h('h1.we-title', null, child ? 'Hello, ' + child + '!' : 'Hello!'),
+    h('h2.we-title', null, child ? 'Hello, ' + child + '!' : 'Hello!'),
     h('p.we-lead', null, 'Pick your first monster. It will cheer you on.'));
   const row = h('div.we-monsters', { role: 'group', 'aria-label': 'Pick a monster' });
   for (const id of STARTERS) {
@@ -101,7 +101,7 @@ function stepName(app, mem, body, goTo) {
   input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
   body.append(
     h('div.we-hero', null, ui.monster(app, { id: mem.pick, stage: 0, hat: null, mood: 'cheer', size: 'lg' })),
-    h('h1.we-title', null, 'What is its name?'),
+    h('h2.we-title', null, 'What is its name?'),
     h('p.we-lead', null, 'Keep ' + def.name + ', or type a name you like.'),
     h('div.we-namebox', null, input),
     nextButton('That is its name', { onClick: save }));
@@ -111,7 +111,7 @@ function stepTheme(app, mem, body, goTo) {
   const current = app.state.settings.theme;
   body.append(
     h('div.we-hero', null, ui.monster(app, { mood: 'happy', size: 'lg' })),
-    h('h1.we-title', null, 'Pick your colours'),
+    h('h2.we-title', null, 'Pick your colours'),
     h('p.we-lead', null, companionName(app) + ' likes them all. Tap one to try it.'));
   const row = h('div.we-themes', { role: 'group', 'aria-label': 'Pick your colours' });
   for (const t of THEMES) {
@@ -141,7 +141,7 @@ function stepGoal(app, mem, body, goTo) {
     goTo('how');
   };
 
-  body.append(h('h1.we-title', null, 'Pick a big goal'));
+  body.append(h('h2.we-title', null, 'Pick a big goal'));
   if (!items.length) {
     body.append(
       h('p.we-lead', null, 'There are no big goals on the shelf yet. You can pick one in the Shop later.'),
@@ -186,11 +186,11 @@ function stepHow(app, mem, body) {
       pic: h('span.we-how__grow', null, tower, ui.svg(ui.artMarkup('eggSvg', 'rookle'), 'we-how__egg')),
     },
   ];
-  body.append(h('h1.we-title', null, 'How it works'));
+  body.append(h('h2.we-title', null, 'How it works'));
   body.append(h('ol.we-how', null, cards.map((c) => h('li.we-how__card', null,
     h('span.we-how__n', { 'aria-hidden': 'true' }, String(c.n)),
     h('div.we-how__pic', { 'aria-hidden': 'true' }, c.pic),
-    h('h2.we-how__title', null, c.title),
+    h('h3.we-how__title', null, c.title),
     h('p.we-how__text', null, c.text)))));
   body.append(nextButton('Let\'s go', {
     onClick: () => {

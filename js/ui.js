@@ -1,4 +1,4 @@
-// Louis Task: shared interface helpers (shell).
+// Louis Task: shared interface helpers.
 // Everything a person typed goes into the page through textContent (h() does
 // this for every string child) or through esc(). The only raw markup used here
 // is our own icon set below and the SVG strings that js/art.js returns.
@@ -1265,6 +1265,7 @@ export function pickFile(app, opts) {
       if (settled) return;
       settled = true;
       input.remove();
+      if (app && app.parent && typeof app.parent.releaseHold === 'function') app.parent.releaseHold();
       resolve(value);
     };
     input.addEventListener('change', () => {
@@ -1304,6 +1305,10 @@ export function printArea(app, node) {
     window.removeEventListener('afterprint', done);
     html.classList.remove('is-printing');
     holder.remove();
+    // Some phones say "printed" before their own print screen has covered the page: only let go when it has not.
+    setTimeout(() => {
+      if (document.visibilityState === 'visible' && app && app.parent && app.parent.releaseHold) app.parent.releaseHold();
+    }, 1000);
   };
   window.addEventListener('afterprint', done);
   try {

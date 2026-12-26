@@ -196,3 +196,13 @@ test('pin: without crypto.subtle the functions answer plainly instead of throwin
   }
   assert.equal((await pin.checkPin(state, '4821', now)).ok, true);
 });
+
+test('pin: a pause that began while the device date was wrong does not last until that date', async () => {
+  const state = createState(at(MON, '08:00'));
+  assert.equal((await pin.setPin(state, '4821', 'teapot')).ok, true);
+  const ahead = at('2027-02-01', '16:00');
+  for (let i = 0; i < 5; i += 1) await pin.checkPin(state, '1111', plus(ahead, i));
+  assert.equal(pin.lockState(state, plus(ahead, 10)).locked, true, 'the usual minute');
+  assert.equal(pin.lockState(state, at(MON, '16:00')).locked, false, 'the date has been put right');
+  assert.equal((await pin.checkPin(state, '4821', at(MON, '16:00'))).ok, true);
+});

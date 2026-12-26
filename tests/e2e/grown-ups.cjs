@@ -108,6 +108,8 @@ async function home(page, tag) {
   await toastGone(page);
   const second = await L.engine(page, "return shop.buy(state, { rewardId: 'r-music', now, preview: true }).ticket.id;");
   await page.click('#ticket-given-' + second);
+  check(tag + '"Given" asks first: nothing has happened yet', /can no longer be handed back/.test(await L.text(page, '.sheet')) && (await L.state(page)).shop.tickets.find((t) => t.id === second).state === 'waiting');
+  await page.click('.sheet .btn:has-text("Yes, given")');
   await page.waitForFunction((id) => window.ltApp.state.shop.tickets.find((t) => t.id === id).state === 'enjoyed', second);
   check(tag + '"Given" stamps the ticket "Enjoyed" and keeps it', (await L.engine(page, `return shop.handBack(state, { ticketId: '${second}', by: 'child', now });`)).error === 'ticket-closed');
   await toastGone(page);

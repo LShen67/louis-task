@@ -125,9 +125,17 @@ L.run(async (browser) => {
 
     // ---- Undo the import, once. ----
     await page.waitForSelector('#set-undo-import');
+    await chooseFile(page, () => page.click('#set-import'), exportedName, exported);
+    await page.waitForSelector('.pa-import-older');
+    check('a second import says that the copy from the first one will go', /Only the latest import can be undone/.test(await L.text(page, '.pa-import-older')) && /will be replaced by what is here now/.test(await L.text(page, '.pa-import-older')));
+    await sheetButton(page, 'Cancel');
+    await page.waitForFunction(() => !document.querySelector('.sheet'));
+    await page.evaluate(async () => { const pin = await import('./js/pin.js'); await window.ltApp.commit((s) => pin.setPin(s, '1357')); });
     await page.click('#set-undo-import');
     await sheetButton(page, 'Yes, bring it back');
     await page.waitForFunction(() => window.ltApp.state.settings.childName === 'Sam');
+    check('the PIN in use today stays after the undo', await page.evaluate(async () => { const pin = await import('./js/pin.js'); return (await pin.checkPin(window.ltApp.state, '1357')).ok; }));
+    await page.evaluate(async () => { const pin = await import('./js/pin.js'); await window.ltApp.commit((s) => pin.setPin(s, '1234')); });
     check('"Bring back what was here" restores the device exactly', (await digest(page)) === original);
     check('the undo is one step: it is gone afterwards', (await page.locator('#set-undo-import').count()) === 0);
     await L.checkInvariants(page, 'after undoing the import');
@@ -213,18 +221,17 @@ L.run(async (browser) => {
     const page = ctx.page;
     await L.goto(page, '');
     check('new device: an empty browser starts at setup, which offers "Bring in a backup file"', (await L.route(page)) === 'setup' && (await page.locator('#su-import').count()) === 1);
+    await page.click('#su-import');
+    check('new device: the PIN and recovery word come first, because no backup carries them', /Choose the PIN and the recovery word above first/.test(await L.text(page, '#su-error')) && (await page.locator('.sheet').count()) === 0);
+    await page.fill('#su-pin-new', '2468');
+    await page.fill('#su-pin-again', '2468');
+    await page.fill('#su-pin-word', 'saucer');
     await chooseFile(page, () => page.click('#su-import'), exportedName, exported);
     await page.waitForSelector('#import-holds');
-    check('new device: the sheet says a PIN is chosen next, and has nothing to replace', /You choose one for this device next/.test(await L.text(page, '.sheet')) && !/This will replace/.test(await L.text(page, '.sheet')));
+    check('new device: the sheet says which PIN is used, and has nothing to replace', /uses the one you have just chosen/.test(await L.text(page, '.sheet')) && !/This will replace/.test(await L.text(page, '.sheet')));
     await sheetButton(page, 'Bring it in');
-    await page.waitForFunction(() => window.ltApp.route.name === 'pin');
-    check('new device: with no PIN yet, the pad asks to choose one', /Choose a PIN/.test(await L.words(page)));
-    await L.checkLayout(page, 'choose a PIN');
-    await page.fill('#pin-choose-new', '2468');
-    await page.fill('#pin-choose-again', '2468');
-    await page.fill('#pin-choose-word', 'saucer');
-    await page.click('#pin-choose-save');
     await page.waitForFunction(() => window.ltApp.route.name === 'parent');
+    check('new device: there is never a moment without a PIN', (await page.evaluate(() => JSON.parse(localStorage.getItem('louis-task:v1')).pin !== null)) === true);
     const home = await L.words(page);
     check('new device: the grown-up area opens with what was waiting on the old one', /Choose the music in the car/.test(home) && /A <i>skate<\/i> park trip/.test(home));
     check('new device: typed text from the backup is plain characters', (await page.locator('#app i, #app b').count()) === 0);

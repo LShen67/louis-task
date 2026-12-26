@@ -1,4 +1,4 @@
-// Louis Task: My coins (child-more).
+// Louis Task: My coins.
 // The plain history from the engine, newest first, grouped by the day it happened,
 // with the balance and any coins "on their way" at the top. Nothing can be changed here.
 

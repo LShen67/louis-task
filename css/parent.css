@@ -1,4 +1,4 @@
-/* Louis Task: the PIN pad (pin-), the setup wizard (su-) and the grown-up screens (pa-). Parent builder.
+/* Louis Task: the PIN pad (pin-), the setup wizard (su-) and the grown-up screens (pa-).
    Colours come from the tokens in base.css, so all three themes work. One breakpoint: 720 px. */
 
 /* ---------- 1. Shared pieces of the grown-up screens ---------- */
@@ -1109,6 +1109,16 @@
 .pa-print__table td {
   padding: 1.5mm 2mm;
   border: 1.2pt solid #000000;
+}
+/* The boxes set the height of a row, so that the whole list fits on one page. */
+.pa-print__table tbody th,
+.pa-print__table tbody td {
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.05;
+}
+.pa-print--dense .pa-print__table .pa-print__task {
+  font-size: 9.5pt;
 }
 .pa-print__table thead th {
   font-size: 11pt;

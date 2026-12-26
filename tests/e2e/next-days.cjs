@@ -41,7 +41,7 @@ L.run(async (browser) => {
     await L.forward(page, 21 * 60000, 600);
     check('at 7 pm the child view becomes the Goodnight screen, and the open sheet closes', (await L.route(page)) === 'goodnight' && (await page.locator('.sheet').count()) === 0);
     const night = await L.words(page);
-    check('Goodnight is one line: "See you tomorrow, Sam. Everything from tonight will be waiting."', night === 'See you tomorrow, Sam. Everything from tonight will be waiting.', night);
+    check('Goodnight is one line: "See you tomorrow, Sam. Your evening cards will wait for you."', night === 'Goodnight See you tomorrow, Sam. Your evening cards will wait for you.' && (await page.locator('h1.sr-only').textContent()) === 'Goodnight', night);
     check('no coins, numbers or countdown on it; only the grown-ups key remains', !/\d/.test(night) && (await page.locator('[data-wallet]').count()) === 0 && (await page.locator('.bottombar').count()) === 0
       && (await page.locator('.key-btn[data-key="grownups"]').count()) === 1 && !(await page.locator('.key-btn__badge').isVisible().catch(() => false)));
     const still = await page.evaluate(() => Array.from(document.querySelectorAll('#app *')).every((el) => {

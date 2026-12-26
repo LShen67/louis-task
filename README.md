@@ -19,8 +19,8 @@ to the home screen of a tablet, phone or Chromebook.
 - **Shop.** Coins swap for a golden ticket for a reward, to show to a grown-up. A ticket can be handed back for a
   full refund until it has been used. A wish list lets the child suggest new rewards.
 - **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
-- **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. Anything done
-  that evening can be ticked the next day for full coins.
+- **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening
+  cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
 - **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add a surprise bonus, edit tasks and
   rewards, see the week, change settings, and export or import a backup.
 

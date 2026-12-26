@@ -78,7 +78,8 @@ export function lockState(state, now) {
   if (!p) return { locked: false, lockedUntil: null, secondsLeft: 0, triesLeft: MAX_TRIES };
   const until = p.lockedUntil ? new Date(p.lockedUntil).getTime() : 0;
   const t = ms(now);
-  const locked = until > t;
+  // A pause never ends further off than its own length. If it seems to, the device's date was wrong when it began.
+  const locked = until > t && until - t <= LOCK_SECONDS * 1000;
   return {
     locked, lockedUntil: locked ? p.lockedUntil : null,
     secondsLeft: locked ? Math.ceil((until - t) / 1000) : 0,

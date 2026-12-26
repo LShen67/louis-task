@@ -1,4 +1,4 @@
-/* Louis Task: Today, the task sheet, the timer, Goodnight and the coin moment (child-core).
+/* Louis Task: Today, the task sheet, the timer, Goodnight and the coin moment.
    Prefixes: td- Today and the task sheet, tm- timer, gn- Goodnight, fx- the coin moment.
    Colours come from the tokens in base.css. Fixed colours are used only inside drawings,
    for coin gold details, and on the dark full-screen moment (which is the same in every theme). */
@@ -243,13 +243,15 @@
   flex: none;
   font-size: 28px;
 }
-/* On a phone the goal's name keeps to one line, so the cards stay near the top. */
+/* The goal's name takes up to three lines, enough on a narrow phone for every reward the app starts with. */
 .td-goal__name {
   flex: 1 1 auto;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- 2. Today: Last night ---------- */
