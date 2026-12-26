@@ -1,0 +1,54 @@
+# End-to-end checks
+
+These scripts drive the real app in Chromium with [Playwright](https://playwright.dev/), the way a family would
+use it: from an empty browser, tap by tap, with the clock moved on for timers, evenings and the days after.
+They use made-up names ("Sam" and "Alex") and never touch real data.
+
+## Running them
+
+They need Node 20 or newer, Playwright with its Chromium, and the app served from the repository root:
+
+```sh
+python3 -m http.server 9331 --bind 127.0.0.1 &
+node tests/e2e/first-run.cjs
+```
+
+Each script takes the app's address as its first argument (default `http://127.0.0.1:9331/`), prints one
+`PASS` or `FAIL` line for every check, and exits with a non-zero code if anything failed. Each takes well under
+a minute. To run them all:
+
+```sh
+for t in first-run school-day timers shop grown-ups next-days offline backup; do
+  node tests/e2e/$t.cjs http://127.0.0.1:9331/ || echo "$t failed"
+done
+```
+
+Set `LT_SHOTS` to a folder to keep screenshots of the screens as the scripts pass them:
+
+```sh
+LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
+```
+
+## What each one covers
+
+| Script | What it walks through |
+|---|---|
+| `first-run.cjs` | Setup's four steps with their refusals, the PIN kept only as a hash, the hand-over, the child's welcome; first opened during Goodnight; a name typed with markup |
+| `school-day.cjs` | A whole school day on Today: the brush timer, homework on its way, the third star, Captain, a mini session, the Fun shelf, a focus session, "Not today", "Oops, undo", All done and the hammock |
+| `timers.cjs` | Brush, music and focus timers to the end and stopped early, across a reload, the 10-minute rule and the daily cap, and what Goodnight does to a running timer |
+| `shop.cjs` | The goal bar, the swap sheet, a ticket and its refund, a hat and its undo, wishes, hatching an egg, My Week, shop hours and "A grown-up is here" |
+| `grown-ups.cjs` | The PIN pad and recovery word, approve and "not yet", tickets, wishes, bonus coins, day repair and corrections, tasks (the 10-coin floor), rewards, settings, the locks and the delivery he sees afterwards |
+| `next-days.cjs` | Goodnight, the Last night strip, the morning delivery, automatic approval, the Sun chest on the 5th sunny day, floors and eggs, a missed day, a long gap, the clock put back |
+| `offline.cjs` | The service worker's file list against the repository, the manifest and icon sizes, `index.html`, then every screen with the network cut |
+| `backup.cjs` | Export (no PIN in the file), wrong files, import with repairs reported, undo, "Start fresh", and import into an empty browser |
+
+Every script also checks that nothing is wider than the screen at phone size (390 x 844) and tablet size
+(1024 x 768), that the balance equals the sum of the ledger, that no task pays under 10 coins, and that the page
+logs no errors and asks for nothing outside its own address.
+
+## How they are written
+
+`lib.cjs` holds the shared helpers: opening a page with outside requests blocked, building a finished-setup
+state with the real engine (`seed`), playing days through the engine (`kit`), moving the clock (`forward`,
+`jumpTo`), and the checks. The scripts block the service worker except `offline.cjs`, which is there to test it.
+The rules themselves are tested without a browser in `tests/*.test.mjs` (`node --test tests/`).

@@ -1,0 +1,1458 @@
+/* Louis Task: Today, the task sheet, the timer, Goodnight and the coin moment (child-core).
+   Prefixes: td- Today and the task sheet, tm- timer, gn- Goodnight, fx- the coin moment.
+   Colours come from the tokens in base.css. Fixed colours are used only inside drawings,
+   for coin gold details, and on the dark full-screen moment (which is the same in every theme). */
+
+/* ---------- 1. Today: the top ---------- */
+
+.td-art {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+.td-art > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.td-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.td-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.td-hero__says .bubble {
+  font-size: var(--fs-l);
+  overflow-wrap: anywhere;
+}
+.td-solo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: var(--s-2);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+.td-solo__star {
+  width: 22px;
+  height: 22px;
+}
+.td-solo__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.td-trackers {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+
+.td-stars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.td-slots {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.td-slot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.td-slot__art {
+  width: 38px;
+  height: 38px;
+}
+/* Homework that is waiting for a grown-up fills its slot inside a dashed ring. */
+.td-slot--pending {
+  outline: 2px dashed var(--gold-line);
+  outline-offset: 0;
+}
+.td-slot--pending .td-slot__art {
+  width: 30px;
+  height: 30px;
+}
+.td-slot__eye {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  background: var(--tint);
+  border: 2px solid var(--ok);
+  border-radius: 50%;
+}
+.td-slots__more {
+  font-size: var(--fs-m);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.td-stars__caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+.td-stars[data-sunny="true"] .td-stars__caption {
+  color: var(--ink);
+}
+.td-stars__sun {
+  width: 30px;
+  height: 30px;
+}
+
+.td-week {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.td-week__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.td-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.td-day__dot {
+  display: block;
+  width: 34px;
+  height: 34px;
+  background: var(--surface-2);
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+.td-day.is-future .td-day__dot {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+}
+.td-day.is-sunny .td-day__dot {
+  background: transparent;
+  border-color: transparent;
+}
+.td-day.is-today .td-day__dot {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.td-day__letter {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+.td-day.is-today .td-day__letter {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.td-week__caption {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.td-clock {
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  color: var(--on-tint);
+  background: var(--tint);
+  border-radius: var(--r-m);
+}
+
+/* A timer that is running, and the delivery that is waiting to be opened. */
+.td-running,
+.td-delivery {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  padding: var(--s-3) var(--s-4);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.td-delivery {
+  background: var(--gold-soft);
+  border: 3px dashed var(--gold-line);
+  box-shadow: none;
+}
+.td-running__icon,
+.td-delivery__icon {
+  flex: none;
+  font-size: 30px;
+}
+.td-running__text,
+.td-delivery__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.td-running__go {
+  flex: none;
+  padding: 8px 16px;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  color: var(--on-brand);
+  background: var(--brand);
+  border-radius: var(--r-pill);
+}
+
+.td-goal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  color: var(--ink);
+}
+.td-goal__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.td-goal__icon {
+  flex: none;
+  font-size: 28px;
+}
+/* On a phone the goal's name keeps to one line, so the cards stay near the top. */
+.td-goal__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 2. Today: Last night ---------- */
+
+.td-ln {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s-3);
+  padding: var(--s-3);
+  color: var(--on-tint);
+  background: var(--tint);
+  border-radius: var(--r-l);
+}
+.td-ln__title {
+  grid-column: 1 / -1;
+  padding: 2px var(--s-1) 0;
+  font-size: var(--fs-l);
+}
+.td-ln__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-3);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--r-m);
+}
+.td-ln__q {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.td-ln__icon {
+  flex: none;
+  font-size: 32px;
+}
+.td-ln__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.td-ln__btns {
+  display: flex;
+  gap: var(--s-2);
+}
+.td-ln__btns > .td-ln__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 8px;
+  font-size: var(--fs-m);
+}
+.td-ln__item > .td-ln__no {
+  align-self: center;
+}
+
+/* The white disc that carries the star or the tick on a button. */
+.td-stamp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  line-height: 0;
+  background: #FFFFFF;
+  border-radius: 50%;
+}
+.td-stamp > svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- 3. Today: cards ---------- */
+
+.td-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.td-list__empty {
+  padding: var(--s-4);
+  text-align: center;
+  color: var(--ink-soft);
+}
+.td-cardwrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.td-cardwrap > .td-undo,
+.td-fun__item > .td-undo {
+  align-self: flex-end;
+  font-size: var(--fs-m);
+  text-decoration: none;
+}
+.td-undo > .btn__label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.td-fun__item > .td-undo {
+  align-self: center;
+  padding: 0 var(--s-1);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+/* A fun tile is narrow: the words alone fit on one line, so the little arrow is left out here. */
+.td-fun__item > .td-undo > .btn__icon {
+  display: none;
+}
+/* "In bed on time": answered tomorrow morning, so it sits flat and dashed today. */
+.td-cards .td-card--morning {
+  background: transparent;
+  border: 2px dashed var(--line-strong);
+  box-shadow: none;
+}
+.td-cards .td-card--morning .task-card__icon {
+  background: var(--surface-2);
+}
+.td-fresh .task-card__stamp {
+  animation: td-pop var(--t-slow) var(--ease) both;
+}
+@keyframes td-pop {
+  from { transform: scale(.2) rotate(-30deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.td-list > .td-more,
+.td-alldone > .td-more {
+  align-self: center;
+}
+
+.td-alldone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.td-alldone__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  text-align: center;
+}
+.td-alldone__art {
+  width: min(100%, 340px);
+  line-height: 0;
+}
+.td-alldone__art > svg {
+  width: 100%;
+  height: auto;
+}
+.td-alldone__title {
+  font-size: var(--fs-xl);
+}
+.td-alldone__note {
+  font-size: var(--fs-m);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* ---------- 4. Today: Fun shelf and Focus timer ---------- */
+
+.td-extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.td-fun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.td-sub {
+  font-size: var(--fs-l);
+  font-weight: 600;
+}
+.td-fun__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+.td-fun__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 106px;
+}
+.td-fun__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 4px 2px;
+  color: var(--ink);
+  border-radius: var(--r-m);
+}
+.td-fun__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  font-size: 36px;
+  line-height: 1;
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--line);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.td-fun__tile:active .td-fun__disc {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.td-fun__tile.is-done .td-fun__disc {
+  background: var(--surface-2);
+  border: 3px solid var(--ok);
+  box-shadow: none;
+}
+.td-fun__tile.is-folded .td-fun__disc {
+  background: transparent;
+  border-style: dotted;
+  box-shadow: none;
+}
+.td-fun__stamp {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 30px;
+  height: 30px;
+}
+.td-fun__name {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.td-fun__done {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.td-focus {
+  display: flex;
+  justify-content: center;
+}
+.td-focus__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 132px;
+  min-height: var(--tap);
+  padding: var(--s-2);
+  color: var(--ink);
+  border-radius: var(--r-l);
+}
+.td-focus__disc {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  font-size: 44px;
+  line-height: 1;
+  background: var(--brand);
+  border-radius: 50%;
+  box-shadow: 0 5px 0 var(--brand-edge);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.td-focus__btn:active .td-focus__disc {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--brand-edge);
+}
+.td-focus__label {
+  font-size: var(--fs-m);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.td-eyes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.td-eye {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ok);
+  border-radius: 50%;
+}
+.td-eye.is-on {
+  background: var(--ok);
+}
+.td-eye--extra {
+  width: 9px;
+  height: 9px;
+  background: var(--ok);
+  border: 0;
+}
+
+/* ---------- 5. The task sheet ---------- */
+
+.td-sheet__top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.td-sheet__pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 88px;
+  height: 88px;
+  font-size: 52px;
+  background: var(--tint);
+  border-radius: var(--r-l);
+}
+.td-sheet__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.td-sheet__mini {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.td-sheet__status {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.td-sheet__status .emoji {
+  font-size: 24px;
+}
+.td-sheet__status > .td-sheet__stamp {
+  width: 30px;
+  height: 30px;
+  background: transparent;
+}
+.td-sheet__stamp > svg {
+  width: 30px;
+  height: 30px;
+}
+.td-sheet__lead {
+  font-weight: 600;
+}
+.td-sheet__quiet {
+  font-size: var(--fs-m);
+  color: var(--ink-soft);
+}
+.td-sheet .td-sheet__focus {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.td-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  border-radius: var(--r-m);
+}
+.td-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.td-fact__icon {
+  flex: none;
+  width: 28px;
+  font-size: 22px;
+  line-height: 1.3;
+  text-align: center;
+}
+.td-fact__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.td-fact__label {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+.td-fact__text {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.td-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.td-block__title {
+  font-size: var(--fs-m);
+  font-weight: 600;
+}
+.td-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.td-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 4px 16px 4px 8px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-pill);
+}
+.td-step__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 50%;
+}
+.td-step__box > svg {
+  width: 22px;
+  height: 22px;
+}
+.td-step.is-on {
+  background: var(--surface-2);
+  border-color: var(--ok);
+}
+.td-step.is-on .td-step__box {
+  color: var(--on-brand);
+  background: var(--brand);
+  border: 0;
+}
+
+.td-acts {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.td-acts__hint {
+  font-size: var(--fs-m);
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.td-acts__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.td-acts__foot > :only-child {
+  margin: 0 auto;
+}
+/* Jobs to pick from, two across; what he is doing, three across. Each is a whole tappable box. */
+.td-jobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.td-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.td-jobs > .chip,
+.td-kinds > .chip {
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: var(--fs-m);
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: var(--r-m);
+}
+.td-kinds > .chip {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 68px;
+}
+.td-kinds > .chip .emoji {
+  font-size: 26px;
+}
+.td-kinds > .chip[aria-pressed="true"] {
+  position: relative;
+}
+.td-kinds > .chip[aria-pressed="true"]::before {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  margin: 0;
+}
+.td-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-weight: 600;
+}
+.td-help {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--ink);
+  border-radius: 50%;
+}
+.td-help__face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--on-tint);
+  background: var(--tint);
+  border-radius: 50%;
+}
+.td-help__face > svg {
+  width: 26px;
+  height: 26px;
+}
+/* The two answers are the same size, side by side. Both pay the same. */
+.td-done {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-3);
+}
+.td-done > .td-done__btn {
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-height: 100px;
+  padding: 10px 8px;
+}
+
+.td-faces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.td-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 108px;
+  padding: var(--s-2);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-l);
+  box-shadow: 0 4px 0 var(--line);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.td-face:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.td-face__icon {
+  font-size: 44px;
+}
+
+.td-rule__pics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.td-rule__pic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-3) var(--s-1);
+  text-align: center;
+  background: var(--surface);
+  border-radius: var(--r-m);
+}
+.td-rule__icon {
+  font-size: 44px;
+}
+.td-rule__words {
+  flex: 1 1 auto;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.td-rule__means {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink-soft);
+}
+.td-rule__means > .td-rule__stamp {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+}
+.td-rule__stamp > svg {
+  width: 24px;
+  height: 24px;
+}
+.td-rule__text {
+  line-height: 1.35;
+}
+.td-rule__same {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 600;
+}
+.td-rule__same > .td-rule__coin {
+  width: 28px;
+  height: 28px;
+}
+
+/* ---------- 6. The timer ---------- */
+
+.tm-page > .page__body {
+  align-items: center;
+  max-width: 560px;
+  text-align: center;
+}
+/* The focus countdown and the far-look are calm and dim: the same dark teal in every theme. */
+.tm-page--calm {
+  color-scheme: dark;
+  --bg: var(--night-bg);
+  --surface: #0A4F55;
+  --surface-2: #0E5E65;
+  --tint: #116A70;
+  --on-tint: #E3F9F4;
+  --ink: var(--night-ink);
+  --ink-soft: var(--night-ink-soft);
+  --line: #1C6A70;
+  --line-strong: #6DB5B1;
+  --brand: #3FD0BF;
+  --brand-edge: #1B8F84;
+  --on-brand: #04282C;
+  --track: #0E5E65;
+  --focus: #FFF8E7;
+  --focus-halo: #04262B;
+  color: var(--night-ink);
+  background: var(--night-bg);
+}
+
+.tm-ring {
+  position: relative;
+  flex: none;
+  width: min(74vw, 300px, 40vh);
+  aspect-ratio: 1;
+}
+.tm-ring__art,
+.tm-ring__art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tm-ring__track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 16;
+}
+.tm-ring__go {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 16;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 260ms linear;
+}
+.tm-ring__mark {
+  stroke: var(--ink-soft);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 3 7;
+}
+.tm-ring__mark.is-on {
+  stroke: var(--ink);
+  stroke-dasharray: none;
+}
+.tm-ring__inner {
+  position: absolute;
+  inset: 13%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.tm-ring__icon {
+  font-size: 40px;
+}
+.tm-time {
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tm-time--in {
+  font-size: clamp(2rem, 11vw, 3.25rem);
+}
+.tm-time--big {
+  font-size: clamp(3rem, 18vw, 5rem);
+}
+
+.tm-mouth {
+  width: 80%;
+  line-height: 0;
+}
+.tm-mouth > svg {
+  width: 100%;
+  height: auto;
+}
+.tm-tooth {
+  fill: #8FC2BC;
+  stroke: #0A4F55;
+  stroke-width: 2;
+}
+.tm-q.is-done .tm-tooth {
+  fill: #EAF9F5;
+}
+.tm-q.is-lit .tm-tooth {
+  fill: #FFFFFF;
+}
+.tm-q__glow {
+  fill: #CFF3EC;
+  fill-opacity: 0;
+  stroke: #FFF8E7;
+  stroke-width: 2.5;
+  stroke-dasharray: 5 4;
+  stroke-opacity: 0;
+}
+.tm-q.is-lit .tm-q__glow {
+  fill-opacity: .32;
+  stroke-opacity: 1;
+  animation: tm-glow 1s ease-in-out infinite alternate;
+}
+@keyframes tm-glow {
+  from { fill-opacity: .16; }
+  to { fill-opacity: .42; }
+}
+.tm-q__spark {
+  fill: #FFCF5C;
+  stroke: #0A4F55;
+  stroke-width: 1;
+  opacity: 0;
+}
+.tm-q.is-done .tm-q__spark {
+  opacity: 1;
+}
+.tm-corner {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+.tm-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tm-steps__dot {
+  width: 26px;
+  height: 12px;
+  background: var(--track);
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+}
+.tm-steps__dot.is-done {
+  background: var(--surface-2);
+  border-color: var(--ok);
+}
+.tm-steps__dot.is-on {
+  width: 44px;
+  background: var(--brand);
+}
+
+.tm-title {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+}
+.tm-lead {
+  max-width: 26rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.tm-note {
+  max-width: 26rem;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+.tm-spot {
+  padding: var(--s-3) var(--s-5);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--on-tint);
+  background: var(--tint);
+  border-radius: var(--r-l);
+}
+.tm-far {
+  display: flex;
+  gap: var(--s-3);
+  font-size: 68px;
+  line-height: 1;
+}
+.tm-page .tm-btns,
+.tm-page .tm-answer {
+  width: 100%;
+}
+.tm-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  text-align: left;
+}
+.tm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2) var(--s-4);
+  font-size: var(--fs-m);
+  font-weight: 600;
+}
+.tm-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+.tm-legend__mark {
+  width: 6px;
+  height: 20px;
+  border: 2px dotted var(--ink-soft);
+  border-width: 0 0 0 6px;
+}
+.tm-legend__item.is-on {
+  color: var(--ink);
+}
+.tm-legend__item.is-on .tm-legend__mark {
+  border-left-style: solid;
+  border-left-color: var(--ink);
+}
+.tm-weekly {
+  display: flex;
+  gap: var(--s-2);
+  max-width: 100%;
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--fs-m);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border-radius: var(--r-m);
+}
+.tm-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+}
+.tm-result__pic {
+  font-size: 84px;
+  line-height: 1;
+}
+
+/* ---------- 7. Goodnight ---------- */
+
+.gn-page > .page__body {
+  gap: var(--s-5);
+}
+.gn-pic {
+  width: min(86vw, 400px, 60vh);
+  line-height: 0;
+}
+.gn-pic > svg {
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-l);
+}
+.gn-line {
+  max-width: 22rem;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--night-ink);
+}
+
+/* ---------- 8. The coin moment ---------- */
+
+.fx-fly {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 1);
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx-fly > .fx-coin {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  will-change: transform;
+}
+.fx-bump > .wallet-chip__pill {
+  animation: fx-bump 420ms var(--ease) 2;
+}
+@keyframes fx-bump {
+  0% { transform: none; }
+  45% { transform: scale(1.14); }
+  100% { transform: none; }
+}
+@keyframes fx-rise {
+  from { transform: translateY(26px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* The small moment: the page stays in view, the card sits above the bottom bar. */
+.fx-moment--light {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--s-4));
+  background: transparent;
+}
+.fx-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: min(100%, 460px);
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 3px solid var(--gold-line);
+  border-radius: var(--r-l);
+  box-shadow: 0 10px 30px var(--shade-strong);
+  animation: fx-rise var(--t-slow) var(--ease) both;
+}
+.fx-card--pending {
+  background: var(--gold-soft);
+  border-style: dashed;
+}
+.fx-card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.fx-card__words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fx-card__line {
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.fx-card__honest {
+  margin-top: 2px;
+  font-size: var(--fs-m);
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+.fx-card__top > .fx-card__monster {
+  width: 72px;
+  height: 84px;
+}
+.fx-card__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.fx-card__coins {
+  flex: none;
+}
+.fx-card__foot > .fx-tower {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fx-tower {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.fx-tower__icon {
+  flex: none;
+  color: var(--ink-soft);
+}
+.fx-tower__icon > svg {
+  width: 24px;
+  height: 24px;
+}
+.fx-tower__bar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fx-tower__bar > .progress {
+  height: 12px;
+}
+.fx-tower__text {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.fx-quiet {
+  padding: 8px 20px;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: 0 6px 18px var(--shade);
+  animation: fx-rise var(--t-slow) var(--ease) both;
+}
+
+/* The bigger moment: full screen, dark teal in every theme. */
+.fx-moment--big {
+  justify-content: flex-start;
+  overflow-y: auto;
+  background: rgba(6, 47, 53, .95);
+  cursor: pointer;
+}
+.fx-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  width: min(100%, 460px);
+  margin: auto;
+}
+.fx-big__art {
+  display: grid;
+  place-items: center;
+  animation: fx-rise var(--t-slow) var(--ease) both;
+}
+.fx-art {
+  display: block;
+  width: 132px;
+  height: auto;
+}
+.fx-art--chest {
+  width: 150px;
+}
+.fx-art--medal {
+  width: 92px;
+}
+.fx-art--hammock {
+  width: min(70vw, 280px);
+}
+.fx-art--tower {
+  width: auto;
+  height: min(30vh, 250px);
+}
+.fx-art--emoji {
+  width: auto;
+  font-size: 84px;
+  line-height: 1;
+}
+.fx-big__title {
+  max-width: 100%;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: #FFFFFF;
+}
+.fx-big__sub {
+  margin-top: calc(var(--s-2) * -1);
+  font-weight: 600;
+  color: #CFF3EC;
+}
+.fx-big__line {
+  max-width: min(100%, 24rem);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.fx-big__honest {
+  max-width: min(100%, 24rem);
+  font-size: var(--fs-m);
+  line-height: 1.3;
+  color: #CFF3EC;
+}
+.fx-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+  text-align: left;
+}
+.fx-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  background: rgba(255, 255, 255, .13);
+  border-radius: var(--r-m);
+}
+.fx-row__icon {
+  flex: none;
+  width: 36px;
+  font-size: 28px;
+  text-align: center;
+}
+.fx-row__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.fx-row__title {
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fx-row__text {
+  font-size: var(--fs-m);
+  line-height: 1.25;
+  color: #CFF3EC;
+}
+.fx-row__end {
+  flex: none;
+}
+.fx-big__tap {
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: #CFF3EC;
+}
+.fx-big > .fx-big__ok {
+  min-width: 11rem;
+}
+
+/* ---------- 9. Wider screens ---------- */
+
+@media (min-width: 720px) {
+  .td-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: stretch;
+  }
+  .td-hero__says .bubble {
+    font-size: var(--fs-xl);
+  }
+  .td-stars__caption {
+    font-size: var(--fs-m);
+  }
+  .td-goal__name {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .td-extras {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .td-focus {
+    padding-top: var(--s-5);
+  }
+  .tm-page > .page__body {
+    justify-content: center;
+  }
+  /* The sheet is a centred box here and less tall: the two answers lie flat so that everything fits. */
+  .td-done > .td-done__btn {
+    flex-direction: row;
+    gap: var(--s-2);
+    min-height: 72px;
+  }
+  .td-sheet__pic {
+    width: 72px;
+    height: 72px;
+    font-size: 42px;
+  }
+  .td-facts {
+    gap: var(--s-2);
+  }
+  .fx-moment--light {
+    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--s-5));
+  }
+}

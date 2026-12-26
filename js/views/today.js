@@ -1,0 +1,496 @@
+// Louis Task: Today, the home screen (child-core).
+// Everything on it comes from rules.dayView(): this file never works out a rule itself.
+
+import * as ui from '../ui.js';
+import * as audio from '../audio.js';
+import * as rules from '../rules.js';
+import { levelView } from '../levels.js';
+import * as lines from '../lines.js';
+import * as fx from '../fx.js';
+import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
+
+const MAX_CARDS = 6;                 // cards shown per part of the day before the "More" fold
+const SAID_MS = 60000;               // how long the companion keeps saying what he just did
+const CARD_STATE = {
+  todo: 'todo', pending: 'pending', solo: 'star', reminded: 'tick', done: 'tick', skipped: 'folded', nextDay: 'todo',
+};
+
+function artSpan(name, className, ...args) {
+  return ui.h('span', { class: ['td-art', className], 'aria-hidden': 'true', html: ui.artMarkup(name, ...args) });
+}
+
+// ---------------------------------------------------------------------------
+// The top: companion, stars, week strip, goal
+// ---------------------------------------------------------------------------
+
+function heroNode(app, view, mem, now) {
+  const c = view.companion || {};
+  const recent = mem.said && now.getTime() - mem.said.at >= 0 && now.getTime() - mem.said.at < SAID_MS;
+  const greeting = lines.greeting({
+    part: view.tab, name: view.childName, left: view.left.inTab, leftAll: view.left.count,
+    cards: view.cards.length, nothingLeft: view.allDone.nothingLeft, seed: view.day,
+  });
+  const text = recent ? mem.said.text : greeting;
+  const says = ui.monsterSays(app, {
+    text, stage: c.stage, hat: c.hat === undefined ? undefined : c.hat,
+    mood: view.captain.hat || view.allDone.nothingLeft ? 'cheer' : 'happy', wrapClass: 'td-hero__says',
+  });
+  const bubble = says.querySelector('.bubble');
+  if (bubble) {
+    bubble.dataset.tdBubble = '';
+    bubble.setAttribute('aria-live', 'polite');
+  }
+  const hero = ui.h('div.td-hero', null, says);
+
+  let lv = null;
+  try {
+    lv = levelView(app.state, now);
+  } catch (err) { /* the line below is only a nicety */ }
+  if (lv && view.companion) {
+    // Lifetime stars by himself, and how far the companion is from growing.
+    const n = lv.soloStars;
+    const who = view.companion.name || 'your monster';
+    const grow = lv.nextGrow;
+    let words;
+    if (!grow) words = `${ui.plural(n, 'star')} by myself`;
+    else if (n <= 0) words = `${ui.plural(grow.toGo, 'star')} by myself and ${who} grows`;
+    else words = `${ui.plural(n, 'star')} by myself. ${ui.fmt(grow.toGo)} more and ${who} grows`;
+    hero.append(ui.h('p.td-solo', { id: 'td-solo', dataset: { stars: String(n) } },
+      artSpan('starSvg', 'td-solo__star'),
+      ui.h('span.td-solo__text', null, words)));
+  }
+  return hero;
+}
+
+function slotArt(slot) {
+  if (!slot.filled) return artSpan('starSvg', 'td-slot__art', { empty: true });
+  const how = slot.how === 'pending' ? slot.answer : slot.how;
+  if (how === 'solo') return artSpan('starSvg', 'td-slot__art');
+  if (how === 'focus') return ui.h('span.td-slot__eye.emoji', { 'aria-hidden': 'true' }, slot.icon || '👀');
+  return artSpan('tickSvg', 'td-slot__art', { badge: true });
+}
+
+function starsNode(view) {
+  const s = view.stars;
+  if (!s.threshold) return null;
+  const slots = ui.h('div.td-slots');
+  for (const slot of s.slots) {
+    slots.append(ui.h('span', {
+      class: ['td-slot', slot.filled && 'is-filled', slot.how && `td-slot--${slot.how}`],
+      dataset: { how: slot.how || 'empty' },
+    }, slotArt(slot)));
+  }
+  if (s.more > 0) slots.append(ui.h('span.td-slots__more', null, `+${s.more}`));
+  let caption;
+  if (view.sunny) caption = 'Sunny day!';
+  else caption = s.toGo === 1 ? '1 more for a sunny day' : `${s.toGo} more for a sunny day`;
+  const label = `${Math.min(s.filled, s.threshold)} of ${s.threshold} stars today. ${caption}`;
+  return ui.h('div.td-stars', { role: 'img', 'aria-label': label, dataset: { filled: String(s.filled), sunny: view.sunny ? 'true' : 'false' } },
+    slots,
+    ui.h('span.td-stars__caption', { 'aria-hidden': 'true' },
+      view.sunny ? artSpan('sunSvg', 'td-stars__sun') : null, caption));
+}
+
+function weekNode(view) {
+  const row = ui.h('ol.td-week__days');
+  for (const d of view.week.days) {
+    const name = ui.weekdayName(d.weekday, true);
+    row.append(ui.h('li', {
+      class: ['td-day', d.sunny && 'is-sunny', d.isToday && 'is-today', d.isFuture && 'is-future'],
+      'aria-label': name + (d.sunny ? ', a sunny day' : '') + (d.isToday ? ', today' : ''),
+      dataset: { day: d.day, sunny: d.sunny ? 'true' : 'false' },
+    },
+    ui.h('span.td-day__dot.td-art', { 'aria-hidden': 'true', html: d.sunny ? ui.artMarkup('sunSvg') : '' }),
+    ui.h('span.td-day__letter', { 'aria-hidden': 'true' }, d.letter)));
+  }
+  return ui.h('div.td-week', null, row,
+    view.week.caption ? ui.h('p.td-week__caption', null, view.week.caption) : null);
+}
+
+function goalNode(view) {
+  const g = view.goal;
+  if (!g) return null;
+  return ui.h('a.card.card--tap.td-goal', { href: '#/shop', id: 'td-goal', 'aria-label': `My goal: ${g.name}. ${g.text} Open the Shop` },
+    ui.h('span.td-goal__head', null,
+      ui.h('span.td-goal__icon.emoji', { 'aria-hidden': 'true' }, g.icon),
+      ui.h('span.td-goal__name', null, g.name),
+      g.ready ? ui.h('span.tag', null, 'Ready') : null),
+    ui.progress({ value: g.have, max: g.price, gold: true, text: g.text, label: 'My goal' }));
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+function cardNote(card) {
+  if (card.status === 'nextDay') return 'Tick this in the morning';
+  if (card.status === 'skipped') return card.skip ? card.skip.label : 'Not today';
+  if (card.status === 'pending') return 'On its way';
+  if (card.status !== 'todo') {
+    if (card.variant === 'mini') return 'Mini session';
+    return card.job || '';
+  }
+  if (card.timer) {
+    if (card.timer.running) return card.timer.finished && card.timer.type === 'brush' ? 'Timer finished' : 'Timer running';
+    return card.timer.type === 'brush' ? `${Math.round(card.timer.seconds / 60) || 2}-minute timer` : 'With a timer';
+  }
+  if (card.steps && card.steps.done > 0) return `${card.steps.done} of ${card.steps.total} steps`;
+  return '';
+}
+
+function undoButton(app, card) {
+  return ui.button('Oops, undo', {
+    kind: 'link', icon: '↩️', id: `td-undo-${card.taskId}`, class: 'td-undo',
+    onClick: () => {
+      const result = app.commit((s) => rules.undoTick(s, { tickId: card.undo.tickId, now: app.now() }));
+      app.toast(result.ok ? 'Undone. The card is back.' : result.message);
+    },
+  });
+}
+
+function cardNode(app, card, mem) {
+  const state = CARD_STATE[card.status] || 'todo';
+  let label = null;
+  if (card.status === 'done') label = `${card.name}. Done`;
+  if (card.status === 'nextDay') label = `${card.name}. Tick this in the morning`;
+  const el = ui.taskCard({
+    icon: card.icon, name: card.name, coins: card.paid || card.coins, state, note: cardNote(card), label,
+    id: `td-card-${card.taskId}`, dataset: { task: card.taskId, status: card.status },
+    class: card.status === 'nextDay' ? 'td-card--morning' : null,
+    onClick: () => openTaskSheet(app, card.taskId),
+  });
+  const wrap = ui.h('div.td-cardwrap', { class: mem.freshNow === card.taskId ? 'td-fresh' : null }, el);
+  if (card.undo && card.undo.offered) wrap.append(undoButton(app, card));
+  return wrap;
+}
+
+/** Which cards of a tab show before the "More" fold: the ones still to do first, in their own order. */
+function pickVisible(cards) {
+  if (cards.length <= MAX_CARDS) return { shown: cards, hidden: [] };
+  const open = (c) => c.status === 'todo' || c.status === 'pending' || !!(c.undo && c.undo.offered);
+  const ranked = cards.map((c, i) => ({ c, i, rank: open(c) ? 0 : 1 }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i);
+  const keep = new Set(ranked.slice(0, MAX_CARDS).map((x) => x.i));
+  return { shown: cards.filter((c, i) => keep.has(i)), hidden: cards.filter((c, i) => !keep.has(i)) };
+}
+
+function tabsNode(app, view, mem) {
+  const key = `${view.day}|${view.tab}`;
+  if (mem.tabKey !== key) {
+    mem.tabKey = key;
+    mem.tab = view.tab;
+  }
+  const tabId = view.tabs.some((t) => t.id === mem.tab) ? mem.tab : view.tab;
+  const tab = view.tabs.find((t) => t.id === tabId) || view.tabs[0];
+  const icons = { morning: '🌅', afternoon: view.schoolDay ? '🎒' : '☀️', evening: '🌙' };
+  const sec = ui.h('section.td-list', { 'aria-label': 'My cards' });
+  sec.append(ui.segmented({
+    label: 'Part of the day', value: tabId, class: 'td-tabs',
+    options: view.tabs.map((t) => ({ value: t.id, label: t.label, icon: icons[t.id] })),
+    onChange: (value) => {
+      mem.tab = value;
+      app.rerender();
+    },
+  }));
+  sec.dataset.tab = tabId;
+
+  if (!tab.cards.length) {
+    sec.append(ui.h('p.td-list__empty', null, 'No cards for this part of the day.'));
+    return sec;
+  }
+  const { shown, hidden } = pickVisible(tab.cards);
+  const open = !!mem.more[tabId];
+  const grid = ui.h('div.td-cards.grid-2');
+  for (const card of shown) grid.append(cardNode(app, card, mem));
+  if (open) for (const card of hidden) grid.append(cardNode(app, card, mem));
+  sec.append(grid);
+  if (hidden.length) {
+    sec.append(ui.button(open ? 'Show fewer' : `More (${hidden.length})`, {
+      kind: 'ghost', id: 'td-more', class: 'td-more', icon: ui.icon(open ? 'up' : 'down'),
+      onClick: () => {
+        mem.more[tabId] = !open;
+        app.rerender();
+      },
+    }));
+  }
+  return sec;
+}
+
+function allDoneNode(app, view, mem) {
+  const c = view.companion || {};
+  const sec = ui.h('section.td-alldone', { 'aria-label': 'All done', dataset: { allDone: 'true' } });
+  const markup = ui.artMarkup('hammockSvg', c.id, { stage: c.stage, hat: c.hat });
+  const scene = ui.h('div.card.td-alldone__scene', null,
+    markup ? ui.h('div.td-alldone__art', { 'aria-hidden': 'true', html: markup }) : ui.monster(app, { size: 'lg' }),
+    ui.h('h2.td-alldone__title', null, "That's everything. Go and play."));
+  sec.append(scene);
+
+  if (view.allDone.forMorning.length) {
+    const morning = ui.h('div.td-cards.grid-2');
+    for (const card of view.cards.filter((x) => x.status === 'nextDay')) morning.append(cardNode(app, card, mem));
+    sec.append(ui.h('p.td-alldone__note', null, ui.emoji('🌙'), ' Tick these in the morning'), morning);
+  }
+
+  const rest = view.cards.filter((x) => x.status !== 'nextDay');
+  const mustShow = rest.some((x) => x.undo && x.undo.offered);
+  const open = mustShow || !!mem.showCards;
+  if (open) {
+    const grid = ui.h('div.td-cards.grid-2');
+    for (const card of rest) grid.append(cardNode(app, card, mem));
+    sec.append(grid);
+  }
+  if (!mustShow && rest.length) {
+    sec.append(ui.button(open ? "Hide today's cards" : "See today's cards", {
+      kind: 'ghost', id: 'td-show-cards', class: 'td-more', icon: ui.icon(open ? 'up' : 'down'),
+      onClick: () => {
+        mem.showCards = !open;
+        app.rerender();
+      },
+    }));
+  }
+  return sec;
+}
+
+// ---------------------------------------------------------------------------
+// Last night, Fun shelf, Focus
+// ---------------------------------------------------------------------------
+
+function lastNightNode(app, strip) {
+  if (!strip || !strip.open || !strip.cards.length) return null;
+  const sec = ui.h('section.td-ln', { 'aria-label': 'Last night' },
+    ui.h('h2.td-ln__title', null, ui.emoji('🌙'), ' Last night'));
+  for (const c of strip.cards) {
+    const item = ui.h('div.td-ln__item', { dataset: { lastNight: c.taskId } });
+    const answer = (how) => {
+      const from = item.getBoundingClientRect();
+      const result = app.commit((s) => rules.completeTask(s, { taskId: c.taskId, day: strip.day, how, now: app.now() }));
+      if (result.ok) app.celebrate(result.events, { from });
+      else app.toast(result.message);
+    };
+    const no = () => {
+      const result = app.commit((s) => rules.skipTask(s, { taskId: c.taskId, day: strip.day, reason: c.no.reason, now: app.now() }));
+      if (!result.ok) app.toast(result.message);
+      else if (result.events && result.events.length) app.celebrate(result.events);
+    };
+    item.append(ui.h('div.td-ln__q', null,
+      ui.h('span.td-ln__icon.emoji', { 'aria-hidden': 'true' }, c.icon),
+      ui.h('span.td-ln__text', null, c.question),
+      ui.coins(c.coins, { size: 'sm', quiet: c.kind === 'fun' })));
+    const row = ui.h('div.td-ln__btns');
+    for (const a of c.answers) {
+      const kind = a.how === 'solo' ? 'gold' : 'primary';
+      const b = ui.h('button', {
+        type: 'button', class: ['btn', `btn--${kind}`, 'td-ln__btn'], id: `td-ln-${c.taskId}-${a.how || 'yes'}`,
+        dataset: { how: a.how || 'yes' },
+      },
+      a.how ? artSpan(a.how === 'solo' ? 'starSvg' : 'tickSvg', 'td-stamp td-ln__stamp') : null,
+      ui.h('span.btn__label', null, a.label));
+      b.addEventListener('click', () => answer(a.how));
+      row.append(b);
+    }
+    item.append(row, ui.button(c.no.label, { kind: 'link', id: `td-ln-${c.taskId}-no`, class: 'td-ln__no', onClick: no }));
+    sec.append(item);
+  }
+  return sec;
+}
+
+function funNode(app, view) {
+  if (!view.fun.length) return null;
+  const row = ui.h('div.td-fun__row');
+  for (const card of view.fun) {
+    const done = card.status !== 'todo' && card.status !== 'skipped';
+    const folded = card.status === 'skipped';
+    const tile = ui.h('button.td-fun__tile', {
+      type: 'button', id: `td-fun-${card.taskId}`, dataset: { task: card.taskId, status: card.status },
+      class: [done && 'is-done', folded && 'is-folded'],
+      'aria-label': `${card.name}. ${done ? 'Done' : folded ? 'Not today' : ui.coinsText(card.coins)}`,
+    },
+    ui.h('span.td-fun__disc', { 'aria-hidden': 'true' },
+      ui.h('span.emoji', null, card.icon),
+      done ? artSpan('tickSvg', 'td-fun__stamp', { badge: true }) : null),
+    ui.h('span.td-fun__name', { 'aria-hidden': 'true' }, card.name),
+    done
+      ? ui.h('span.td-fun__done', { 'aria-hidden': 'true' }, 'Done')
+      : ui.coins(card.coins, { quiet: true, size: 'sm' }));
+    tile.addEventListener('click', () => openTaskSheet(app, card.taskId));
+    const wrap = ui.h('div.td-fun__item', null, tile);
+    if (card.undo && card.undo.offered) wrap.append(undoButton(app, card));
+    row.append(wrap);
+  }
+  return ui.h('section.td-fun', { 'aria-label': 'Fun shelf' }, ui.h('h2.td-sub', null, 'Fun shelf'), row);
+}
+
+function focusNode(app, view) {
+  const f = view.focus;
+  if (!f || !f.scheduled) return null;
+  const btn = ui.h('button.td-focus__btn', {
+    type: 'button', id: 'td-focus', dataset: { paid: String(f.paid), extra: String(f.extra), running: f.running ? 'true' : 'false' },
+    'aria-label': `Focus timer. ${f.paid} of ${f.cap} eye breaks today${f.extra ? `, and ${f.extra} more` : ''}${f.running ? '. Running' : ''}`,
+  },
+  ui.h('span.td-focus__disc', { 'aria-hidden': 'true' }, ui.h('span.emoji', null, f.icon || '👀')),
+  ui.h('span.td-focus__label', { 'aria-hidden': 'true' }, f.running ? 'Timer running' : 'Focus timer'),
+  eyeDots(f));
+  btn.addEventListener('click', () => {
+    if (f.running) app.go('#/timer');
+    else openFocusSheet(app);
+  });
+  return ui.h('section.td-focus', { 'aria-label': 'Focus timer' }, btn);
+}
+
+/** What Today shows about a running timer; when this changes, Today is drawn again. */
+function runningKey(t) {
+  if (!t) return '';
+  if (t.type === 'brush') return `brush|${t.done}`;
+  if (t.type === 'music') return `music|${t.miniReached}|${t.fullReached}`;
+  return `focus|${t.phase}`;
+}
+
+function runningNode(app, t) {
+  if (!t) return null;
+  let words = 'timer running';
+  if (t.type === 'brush' && t.done) words = 'timer finished';
+  if (t.type === 'focus' && t.phase !== 'focus' && t.phase !== 'look') words = 'time to look far away';
+  return ui.h('a.card.card--tap.td-running', { href: '#/timer', id: 'td-running' },
+    ui.h('span.td-running__icon.emoji', { 'aria-hidden': 'true' }, '⏱️'),
+    ui.h('span.td-running__text', null, `${t.type === 'focus' ? 'Focus timer' : t.name}: ${words}`),
+    ui.h('span.td-running__go', null, 'Open'));
+}
+
+// ---------------------------------------------------------------------------
+// The view
+// ---------------------------------------------------------------------------
+
+export function render(app, root) {
+  const now = app.now();
+  const view = rules.dayView(app.state, null, now);
+  const strip = rules.lastNight(app.state, now);
+  const mem = app.mem.today || (app.mem.today = { more: {} });
+  if (!mem.more) mem.more = {};
+  const timers = [];
+  let alive = true;
+  const later = (fn, ms) => {
+    timers.push(setTimeout(() => {
+      if (alive) fn();
+    }, ms));
+  };
+
+  // Coins from a timer that has just been answered on the timer screen land here.
+  let arriving = null;
+  if (app.mem.pendingFx) {
+    const pf = app.mem.pendingFx;
+    app.mem.pendingFx = null;
+    if (Array.isArray(pf.events) && pf.events.length && Math.abs(Date.now() - pf.at) < 20000) arriving = pf;
+  }
+  mem.freshNow = (arriving && arriving.taskId) || mem.fresh || null;
+  mem.fresh = null;
+
+  const body = ui.page(app, root, { title: 'Today', tab: 'today', class: 'td-page' });
+
+  // Top: the companion and its line, then stars and the week.
+  const trackers = ui.h('div.card.td-trackers', null, starsNode(view), weekNode(view));
+  body.append(ui.h('div.td-top', null, heroNode(app, view, mem, now), trackers));
+
+  if (view.clockOdd) {
+    const odd = ui.h('p.td-clock', { role: 'status', id: 'td-clock' }, ui.emoji('🕰️'), ' The clock looks odd. Ask a grown-up.');
+    body.append(odd);
+    // The shell shows the same words in a banner: one of the two is enough.
+    Promise.resolve().then(() => {
+      if (document.querySelector('[data-banner="clock"]')) odd.hidden = true;
+    });
+  }
+
+  // A timer can be running while he looks at Today: say so, and still chime when it is time.
+  const timer = rules.timerView(app.state, now);
+  const running = runningNode(app, timer);
+  if (running) body.append(running);
+  let watch = null;
+  if (timer) {
+    const key = runningKey(timer);
+    watch = setInterval(() => {
+      const cur = rules.timerView(app.state, app.now());
+      if (runningKey(cur) === key) return;
+      if (cur && cur.type === 'focus' && timer.phase === 'focus' && cur.phase === 'chime') {
+        const tm = app.mem.timer || (app.mem.timer = {});
+        tm.chimes = { key: cur.startedAt, n: 1 };        // the timer screen will not chime again for this one
+        audio.chime();
+        audio.buzz([200, 120, 200]);
+      } else if (cur && ((cur.type === 'brush' && cur.done) || (cur.type === 'music' && cur.fullReached && !timer.fullReached))) {
+        audio.done();
+      }
+      app.rerender();
+    }, 1000);
+  }
+
+  // What arrived while he was away: shown once, by itself, unless a grown-up has the device.
+  const waiting = rules.delivery(app.state);
+  const hasDelivery = waiting.count > 0 || waiting.events.length > 0;
+  const showDelivery = () => {
+    const d = rules.delivery(app.state);
+    if (!(d.count > 0 || d.events.length > 0)) return;
+    mem.held = false;
+    fx.deliver(app, d);
+    app.commit((s) => rules.markDelivered(s));      // draws Today again; the moment stays on top
+  };
+  if (hasDelivery) {
+    // Held back only for the day a grown-up handed the device over: the next morning it arrives by itself.
+    if (fx.cameFromGrownups()) mem.held = view.day;
+    const auto = mem.held !== view.day && !app.parent.preview;
+    if (auto) {
+      const attempt = () => {
+        if (fx.cameFromGrownups()) {
+          // A grown-up has just handed the device back: leave it as a card for him to open.
+          mem.held = view.day;
+          app.rerender();
+        } else if (ui.hasOpenLayer()) later(attempt, 1500);
+        else showDelivery();
+      };
+      later(attempt, 400);
+    } else {
+      const open = ui.h('button.card.card--tap.td-delivery', { type: 'button', id: 'td-delivery' },
+        ui.h('span.td-delivery__icon.emoji', { 'aria-hidden': 'true' }, '📬'),
+        ui.h('span.td-delivery__text', null, 'Something arrived while you were away'),
+        ui.h('span.td-running__go', null, 'Open'));
+      open.addEventListener('click', showDelivery);
+      body.append(open);
+    }
+  } else {
+    mem.held = false;
+  }
+
+  const lastNight = lastNightNode(app, strip);
+  if (lastNight) body.append(lastNight);
+
+  const goal = goalNode(view);
+  if (goal) body.append(goal);
+
+  if (!view.cards.length) {
+    body.append(ui.h('section.td-list', null, ui.empty({ icon: '🌤️', title: 'Nothing on the list today', text: 'Go and play.' })));
+  } else if (view.allDone.nothingLeft) {
+    body.append(allDoneNode(app, view, mem));
+  } else {
+    body.append(tabsNode(app, view, mem));
+  }
+
+  const fun = funNode(app, view);
+  const focus = focusNode(app, view);
+  if (fun || focus) body.append(ui.h('div.td-extras', null, fun, focus));
+
+  if (arriving) {
+    Promise.resolve().then(() => {
+      if (alive) app.celebrate(arriving.events, { from: rectOfTask(arriving.taskId) });
+    });
+  }
+
+  // "Oops, undo" leaves the card when its 10 minutes are up.
+  let nextEnd = Infinity;
+  for (const card of view.cards.concat(view.fun)) {
+    if (card.undo && card.undo.offered) nextEnd = Math.min(nextEnd, new Date(card.undo.until).getTime());
+  }
+  if (Number.isFinite(nextEnd)) later(() => app.rerender(), Math.max(1000, nextEnd - now.getTime() + 1500));
+
+  return () => {
+    alive = false;
+    for (const t of timers) clearTimeout(t);
+    if (watch) clearInterval(watch);
+  };
+}

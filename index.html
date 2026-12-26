@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-GB" data-theme="lagoon">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Louis Task</title>
+  <meta name="description" content="Tick off the day's tasks and earn gold coins. Everything stays on this device.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0B7A7A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Louis Task">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="application-name" content="Louis Task">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="referrer" content="no-referrer">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <script>
+    // Pick up the chosen theme before the first paint (read only; the app itself saves through js/store.js).
+    (function () {
+      try {
+        var raw = localStorage.getItem('louis-task:v1');
+        var m = raw && /"theme"\s*:\s*"(lagoon|mint|deepsea)"/.exec(raw);
+        if (m) document.documentElement.setAttribute('data-theme', m[1]);
+      } catch (e) { /* the default theme is fine */ }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/child.css">
+  <link rel="stylesheet" href="css/more.css">
+  <link rel="stylesheet" href="css/parent.css">
+</head>
+<body>
+  <div id="app-banners" class="banner-region"></div>
+
+  <div id="app">
+    <div class="boot">
+      <p class="boot__name">Louis Task</p>
+      <p class="boot__wait" id="boot-wait">Getting ready...</p>
+      <div class="boot__fail" id="boot-fail" hidden>
+        <p><strong>Louis Task could not start.</strong></p>
+        <p>Nothing has been lost. Check the internet is on, then try again. If it keeps happening, ask a grown-up to update the browser.</p>
+        <p><button type="button" class="btn btn--primary" onclick="location.reload()">Try again</button></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="layers"></div>
+
+  <noscript>
+    <div class="boot">
+      <div class="boot__fail">
+        <p><strong>Louis Task needs JavaScript.</strong></p>
+        <p>Please switch JavaScript on in the browser settings, then reload this page.</p>
+      </div>
+    </div>
+  </noscript>
+
+  <script>
+    // If the app has not started, show the plain message above instead of a blank page.
+    (function () {
+      function fail() {
+        if (document.documentElement.getAttribute('data-started')) return;
+        var box = document.getElementById('boot-fail');
+        var wait = document.getElementById('boot-wait');
+        if (box) box.hidden = false;
+        if (wait) wait.hidden = true;
+      }
+      window.__bootFail = fail;
+      window.addEventListener('error', fail);
+      window.addEventListener('unhandledrejection', fail);
+      setTimeout(fail, 8000);
+    })();
+  </script>
+  <script type="module" src="js/main.js" onerror="window.__bootFail && window.__bootFail()"></script>
+  <script nomodule>window.__bootFail && window.__bootFail();</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+// Louis Task: My coins (child-more).
+// The plain history from the engine, newest first, grouped by the day it happened,
+// with the balance and any coins "on their way" at the top. Nothing can be changed here.
+
+import * as ui from '../ui.js';
+import { history, today, wallet } from '../rules.js';
+import { dayKey } from '../time.js';
+
+const h = ui.h;
+const STEP = 60;      // lines shown at first, and added by "Show older ones"
+
+function safeDay(value, fallback) {
+  try {
+    return dayKey(value) || fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function amountNode(amount) {
+  if (amount > 0) return ui.coins(amount, { plus: true, size: 'sm', label: ui.coinsText(amount) + ' in' });
+  if (amount < 0) return ui.coins(amount, { size: 'sm', class: 'co-out', label: ui.coinsText(-amount) + ' out' });
+  return null;
+}
+
+function topCard(app, w) {
+  const card = ui.card({ class: 'co-top' },
+    h('div.co-top__main', null,
+      ui.coins(w.balance, { size: 'xl', label: ui.coinsText(w.balance) + ' in your wallet' }),
+      h('p.co-top__words', null, w.balance === 1 ? 'coin in your wallet' : 'coins in your wallet')));
+  if (w.pending > 0) {
+    card.append(h('div.co-top__pending', null,
+      ui.coins(w.pending, { pending: true, plus: true }),
+      h('p', null, 'on their way. A grown-up will take a look.')));
+  }
+  if (w.lifetime > 0) {
+    card.append(h('div.co-top__life', null,
+      h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far. They build your Tower.'),
+      ui.button('See my Tower', { kind: 'link', href: '#/tower', id: 'co-tower' })));
+  }
+  return card;
+}
+
+export function render(app, root) {
+  const mem = app.mem.coins || (app.mem.coins = { limit: STEP });
+  const body = ui.page(app, root, { title: 'My coins', back: '#/today' });
+  const todayKey = today(app.state, app.now());
+  const w = wallet(app.state);
+
+  body.append(topCard(app, w));
+
+  // One line more than we show, to know whether older ones exist.
+  const all = history(app.state, { limit: mem.limit + 1 });
+  const lines = all.slice(0, mem.limit);
+  if (!lines.length) {
+    body.append(ui.empty({
+      icon: ui.art('coinSvg'),
+      title: 'No coins yet',
+      text: 'Tick a task on Today and your first coins will show here.',
+      action: ui.button('Go to Today', { href: '#/today', id: 'co-today' }),
+    }));
+    return;
+  }
+
+  // Group lines that happened on the same day (the list is already newest first).
+  const groups = [];
+  for (const line of lines) {
+    const key = safeDay(line.at, line.day);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.lines.push(line);
+    else groups.push({ key, lines: [line] });
+  }
+
+  const listEl = h('div.co-days');
+  for (const group of groups) {
+    const rows = group.lines.map((line) => ui.row({
+      icon: line.icon,
+      title: line.text,
+      // A "last night" answer or a grown-up's added tick belongs to another day: say which.
+      sub: line.day && line.day !== group.key ? 'For ' + ui.fmtDay(line.day) : null,
+      end: amountNode(line.amount),
+      class: 'co-line',
+    }));
+    listEl.append(h('section.co-day', null,
+      h('h2.co-day__title', null, ui.relDay(group.key, todayKey)),
+      ui.list(rows)));
+  }
+  body.append(listEl);
+
+  if (all.length > mem.limit) {
+    body.append(h('div.co-more', null, ui.button('Show older ones', {
+      kind: 'ghost', id: 'co-more',
+      onClick: () => {
+        mem.limit += STEP;
+        app.rerender();
+      },
+    })));
+  }
+}

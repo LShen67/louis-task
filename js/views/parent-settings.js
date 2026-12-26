@@ -1,0 +1,611 @@
+// Louis Task: grown-ups' Settings (parent builder).
+// Times, school days, the switches, eye-break settings, names, backup (export, import, one-step undo), install help,
+// PIN and recovery word, "Use the device date", "Start fresh" and the three plain notes.
+// Also exports the pieces the setup wizard and Home use: timeFields, exportBackup, importBackup, installHelp, watchInstall.
+
+import * as ui from '../ui.js';
+import * as time from '../time.js';
+import * as install from '../install.js';
+import { THEMES, LIMITS } from '../defaults.js';
+import { saveSettings, startFresh, today } from '../rules.js';
+import { typicalDay } from '../shop.js';
+import { flags } from '../insight.js';
+import { exportData, readImport, summarise, keepPrevious, previousAvailable, restorePrevious } from '../backup.js';
+import { setPin, checkPin, hasPin } from '../pin.js';
+import { formError, pinInput, pinChooser, weekdayChips } from './pinpad.js';
+
+const { h } = ui;
+
+// ---------------------------------------------------------------------------
+// Pieces shared with the setup wizard and Home
+// ---------------------------------------------------------------------------
+
+/**
+ * Wake-up and lights-out boxes with the two lines worked out from them (the sleep window, and when Goodnight
+ * mode and the shop start and stop). timeFields({ wake, lightsOut, idPrefix, onChange(values) }) -> { el, get() }.
+ */
+export function timeFields(opts) {
+  const o = opts || {};
+  const p = o.idPrefix || 'times';
+  const values = { wake: o.wake || '07:00', lightsOut: o.lightsOut || '20:00' };
+  const sleep = h('p.pa-sleep', { id: p + '-sleep' });
+  const derived = h('p.muted.small', { id: p + '-derived' });
+  const refresh = () => {
+    const ok = !Number.isNaN(time.hm(values.wake)) && !Number.isNaN(time.hm(values.lightsOut));
+    if (!ok) {
+      sleep.textContent = 'Type both times to see the sleep window.';
+      derived.textContent = '';
+      return;
+    }
+    const win = time.sleepWindow(values);
+    const parts = time.parts(values);
+    sleep.textContent = 'Sleep window: ' + win.text + '.';
+    sleep.classList.toggle('is-outside', !win.ok);
+    derived.textContent = 'Goodnight mode runs from ' + ui.fmtTime(parts.goodnight) + ' to ' + ui.fmtTime(parts.morning)
+      + '. The shop is open from ' + ui.fmtTime(parts.shopOpen) + ' to ' + ui.fmtTime(parts.shopClose) + '.';
+  };
+  const change = (key) => (value) => {
+    values[key] = value;
+    refresh();
+    if (typeof o.onChange === 'function') o.onChange({ ...values });
+  };
+  const wake = ui.textInput({ type: 'time', id: p + '-wake', value: values.wake, onInput: change('wake') });
+  const lights = ui.textInput({ type: 'time', id: p + '-lights', value: values.lightsOut, onInput: change('lightsOut') });
+  refresh();
+  return {
+    el: h('div.stack', null,
+      h('div.pa-pair', null,
+        ui.field('Wake-up time', wake, { hint: 'Between 5 am and 10 am.' }),
+        ui.field('Lights-out', lights, { hint: 'Between 6 pm and 11 pm.' })),
+      sleep, derived),
+    get: () => ({ ...values }),
+  };
+}
+
+/** Makes the backup file and hands it to the browser as a download. Returns true when it worked. */
+export function exportBackup(app) {
+  const file = app.commit((state) => exportData(state, app.now()));
+  if (file && typeof file.text === 'string' && file.filename) {
+    ui.saveFile(file.filename, file.text);
+    app.toast('Backup saved as ' + file.filename);
+    return true;
+  }
+  app.toast('The backup could not be made. Please try again.');
+  return false;
+}
+
+/**
+ * Import: choose a file, read it, show what it holds and what the engine had to tidy, ask, then replace.
+ * What was on the device is kept for a one-step undo for 7 days (not when opts.fresh: a new device has nothing to keep).
+ * This device keeps its own PIN. Returns a promise of { ok, kept } or { ok: false, error }.
+ */
+export async function importBackup(app, opts) {
+  const fresh = !!(opts && opts.fresh);
+  const file = await ui.pickFile(app, { accept: '.json,application/json' });
+  if (!file) return { ok: false, error: 'cancelled' };
+  const read = readImport(file.text, app.now());
+  if (!read.ok) {
+    ui.sheet({
+      title: 'That file cannot be used',
+      parent: true,
+      body: [
+        h('p', { id: 'import-problem' }, read.message || 'That file is not a Louis Task backup.'),
+        h('p.muted', null, 'A backup file is named louis-task-backup, then a date, and ends in .json.'),
+      ],
+      actions: [{ label: 'OK' }],
+    });
+    return read;
+  }
+
+  const lines = [h('p.bold', { id: 'import-holds' }, read.summary.holdsText)];
+  if (read.summary.exportedAt) {
+    lines.push(h('p.muted', null, 'The file was saved on ' + ui.fmtDate(new Date(read.summary.exportedAt)) + '.'));
+  }
+  if (!fresh) {
+    lines.push(ui.note(summarise(app.state).replaceText + ' An import replaces. It never merges.', { icon: '⚠️', line: true, class: 'pa-import-replace' }));
+  }
+  if (read.notes && read.notes.length) {
+    lines.push(h('div.stack.stack--tight', { id: 'import-notes' },
+      h('p.bold', null, 'The app tidied a few things in the file:'),
+      h('ul.pa-bullets', null, read.notes.map((n) => h('li', null, n)))));
+  }
+  lines.push(h('p.muted.small', null, fresh
+    ? 'The PIN is not in a backup. You choose one for this device next.'
+    : 'The PIN is not in a backup, so this device keeps its own. What is here now is kept for 7 days, so the import can be undone once.'));
+
+  const yes = await ui.confirmBox({
+    title: 'Bring in this backup?', parent: true, class: 'pa-import-sheet',
+    body: h('div.stack', null, lines),
+    yes: fresh ? 'Bring it in' : 'Replace what is here', no: 'Cancel', danger: !fresh,
+  });
+  if (!yes) return { ok: false, error: 'cancelled' };
+
+  let kept = false;
+  if (!fresh) {
+    const k = keepPrevious(app.state, app.now());
+    kept = !!(k && k.ok);
+    if (!kept) {
+      const go = await ui.confirmBox({
+        title: 'No room to keep a copy', parent: true,
+        text: 'There is no room on this device to keep what is here now, so this import could not be undone. Export a backup first if you are not sure.',
+        yes: 'Import anyway', no: 'Stop', danger: true,
+      });
+      if (!go) return { ok: false, error: 'cancelled' };
+    }
+  }
+  const next = read.state;
+  next.pin = app.state.pin || null;
+  app.mem.setup = null;
+  const done = app.replaceState(next);
+  if (done && done.ok === false) app.toast('The backup is loaded, but this device could not save it.');
+  else app.toast(kept ? 'The backup is in. What was here is kept for 7 days.' : 'The backup is in.');
+  return { ok: true, kept, fresh };
+}
+
+function stepsBlock(s, mine) {
+  const title = mine && s.platform === 'other' ? 'On this device' : s.title;
+  return h('div.pa-steps', null,
+    h('h3.pa-steps__title', null, title + ' (' + s.browser + ')'),
+    h('ol.pa-steps__list', null, s.steps.map((step) => h('li', null,
+      h('span.emoji.pa-steps__icon', { 'aria-hidden': 'true' }, step.icon), h('span', null, step.text)))));
+}
+
+/** Install help: an Install button where the browser offers one, and plain steps (iPad and iPhone included). */
+export function installHelp(app) {
+  const box = h('div.stack.pa-install');
+  if (install.isStandalone()) {
+    box.append(ui.note('The app is installed on this device. It opens from the home screen.', { icon: '✅' }));
+    return box;
+  }
+  if (install.wasInstalled()) {
+    box.append(ui.note('Installed. Open it from the home screen from now on.', { icon: '✅' }));
+    return box;
+  }
+  box.append(h('p', null, 'Put the app on the home screen. It then opens like any other app, works without the internet, and the browser is less likely to clear its data.'));
+  if (install.canInstall()) {
+    box.append(h('div', null, ui.button('Install app', {
+      icon: '📲', id: 'install-app',
+      onClick: async () => {
+        const answer = await install.promptInstall();
+        if (answer === 'unavailable') app.toast('The browser did not offer to install. Use the steps below.');
+        app.rerender();
+      },
+    })));
+  }
+  const mine = install.installSteps();
+  box.append(stepsBlock(mine, true));
+  const others = install.allInstallSteps().filter((s) => s.platform !== mine.platform);
+  if (others.length) {
+    box.append(h('details.pa-fold', null, h('summary', null, 'Steps for other devices'), h('div.stack', null, others.map((o) => stepsBlock(o, false)))));
+  }
+  return box;
+}
+
+/** Draw the screen again when the browser's install offer arrives or goes. Returns a function that stops watching. */
+export function watchInstall(app) {
+  let watching = true;
+  const stop = install.onChange(() => {
+    // After the notice has gone round, not during it: drawing again swaps this listener for a new one.
+    Promise.resolve().then(() => { if (watching) app.rerender(); });
+  });
+  return () => {
+    watching = false;
+    stop();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The Settings screen
+// ---------------------------------------------------------------------------
+
+function save(app, patch, opts) {
+  const result = app.commit((state) => saveSettings(state, { patch, now: app.now() }), { silent: !(opts && opts.redraw) });
+  if (!result || !result.ok) {
+    app.toast((result && result.message) || 'That did not save. Please try again.');
+    app.rerender();
+    return false;
+  }
+  return true;
+}
+
+function link(href, text) {
+  return h('a.pa-link', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+}
+
+function fold(id, title, ...children) {
+  return h('details.pa-fold', { id }, h('summary', null, title), h('div.stack.pa-fold__body', null, children));
+}
+
+function bullets(items) {
+  return h('ul.pa-bullets', null, items.map((x) => h('li', null, x)));
+}
+
+function timesCard(app) {
+  const s = app.state.settings;
+  const btn = ui.button('Save times', { id: 'set-times-save', small: true, disabled: true });
+  const fields = timeFields({
+    wake: s.wake, lightsOut: s.lightsOut, idPrefix: 'set',
+    onChange: (v) => { btn.disabled = v.wake === s.wake && v.lightsOut === s.lightsOut; },
+  });
+  btn.addEventListener('click', () => {
+    if (save(app, fields.get(), { redraw: true })) app.toast('Times saved.');
+  });
+  return ui.card({ title: 'Times', id: 'set-times' }, fields.el, h('div', null, btn));
+}
+
+function schoolCard(app) {
+  const s = app.state.settings;
+  return ui.card({ title: 'School', id: 'set-school' },
+    h('div.stack.stack--tight', null,
+      h('p.bold.small', null, 'School days'),
+      weekdayChips({ value: s.schoolDays, idPrefix: 'set-school-day', label: 'School days', onChange: (days) => save(app, { schoolDays: days }) }),
+      h('p.muted.small', null, 'Tasks marked "school days only" show on these days.')),
+    ui.toggle({
+      label: 'School holiday', hint: 'Hides school-only tasks until you switch it off again.',
+      checked: s.schoolHoliday, id: 'set-holiday', onChange: (on) => save(app, { schoolHoliday: on }),
+    }));
+}
+
+function rulesCard(app) {
+  const s = app.state.settings;
+  return ui.card({ title: 'The day', id: 'set-day' },
+    ui.toggle({
+      label: 'Goodnight mode',
+      hint: 'From 1 hour before lights-out his screens show one still picture until morning. Anything from that evening is ticked the next day for full coins.',
+      checked: s.goodnight !== false, id: 'set-goodnight', onChange: (on) => save(app, { goodnight: on }),
+    }),
+    h('div.pa-setting', null,
+      h('div.pa-setting__text', null,
+        h('span.bold', null, 'Tasks for a sunny day'),
+        h('span.muted.small', null, 'Between 2 and 5. On a day with fewer tasks, the number drops to fit.')),
+      ui.stepper({ value: s.sunnyThreshold, min: 2, max: 5, label: 'Tasks for a sunny day', onChange: (n) => save(app, { sunnyThreshold: n }) })),
+    ui.toggle({
+      label: 'Homework coins land by themselves',
+      hint: 'At wake-up time the next morning, if no grown-up has checked. He never waits more than one night. Switch off to always check first.',
+      checked: s.autoApprove !== false, id: 'set-auto', onChange: (on) => save(app, { autoApprove: on }),
+    }));
+}
+
+function focusCard(app) {
+  const f = app.state.settings.focus || {};
+  return ui.card({ title: 'Eye breaks', id: 'set-focus' },
+    h('div.stack.stack--tight', null,
+      h('p.bold.small', null, 'Focus time'),
+      ui.segmented({
+        label: 'Focus time', value: Number(f.minutes) || 20, class: 'pa-seg-minutes',
+        options: [15, 20, 25, 30].map((n) => ({ value: n, label: n + ' min' })),
+        onChange: (n) => save(app, { focus: { minutes: n } }),
+      })),
+    h('div.stack.stack--tight', null,
+      h('p.bold.small', null, 'Far-look'),
+      ui.segmented({
+        label: 'Far-look', value: Number(f.lookSeconds) || 20, class: 'pa-seg-look',
+        options: [20, 30, 60].map((n) => ({ value: n, label: n + ' sec' })),
+        onChange: (n) => save(app, { focus: { lookSeconds: n } }),
+      }),
+      h('p.muted.small', null, 'Far away means about 6 metres or more.')),
+    h('div.pa-setting', null,
+      h('div.pa-setting__text', null,
+        h('span.bold', null, 'Paid sessions a day'),
+        h('span.muted.small', null, 'Later sessions still run. They are logged without coins.')),
+      ui.stepper({ value: Number(f.paidPerDay) || 3, min: 1, max: 4, label: 'Paid sessions a day', onChange: (n) => save(app, { focus: { paidPerDay: n } }) })));
+}
+
+function lookCard(app) {
+  const s = app.state.settings;
+  const themes = h('div.pa-themes', { role: 'group', 'aria-label': 'Theme' });
+  for (const th of THEMES) {
+    const on = (s.theme || 'lagoon') === th.id;
+    const b = h('button.pa-theme', { type: 'button', 'aria-pressed': on ? 'true' : 'false', id: 'set-theme-' + th.id, dataset: { theme: th.id } },
+      h('span.pa-theme__bar', { 'aria-hidden': 'true' }),
+      h('span.pa-theme__body', null,
+        ui.svg(ui.artMarkup('coinSvg'), 'pa-theme__coin'),
+        h('span.pa-theme__name', null, th.name)));
+    b.addEventListener('click', () => save(app, { theme: th.id }, { redraw: true }));
+    themes.append(b);
+  }
+  return ui.card({ title: 'Sound and look', id: 'set-look' },
+    ui.toggle({ label: 'Sound', hint: 'Coin clinks and timer chimes. Goodnight is always silent.', checked: s.sound !== false, id: 'set-sound', onChange: (on) => save(app, { sound: on }) }),
+    ui.toggle({ label: 'Less movement', hint: 'Keeps things still. The device\'s own "reduce motion" setting always counts too.', checked: !!s.reduceMotion, id: 'set-motion', onChange: (on) => save(app, { reduceMotion: on }) }),
+    h('div.stack.stack--tight', null,
+      h('p.bold.small', null, 'Theme'),
+      themes,
+      h('p.muted.small', null, 'He can pick his own in the welcome. All three are free.')));
+}
+
+function namesCard(app) {
+  const s = app.state.settings;
+  const draft = { childName: s.childName || '', friendName: s.friendName || '' };
+  const err = formError('set-names-error');
+  const btn = ui.button('Save names', { id: 'set-names-save', small: true, disabled: true });
+  const changed = () => { btn.disabled = draft.childName === (s.childName || '') && draft.friendName === (s.friendName || ''); };
+  btn.addEventListener('click', () => {
+    err.clear();
+    if (!draft.childName.trim()) return err.show("Type the child's first name.");
+    if (save(app, { childName: draft.childName, friendName: draft.friendName }, { redraw: true })) app.toast('Names saved.');
+    return undefined;
+  });
+  return ui.card({ title: 'Names', id: 'set-names' },
+    h('div.pa-pair', null,
+      ui.field("Child's first name", ui.textInput({
+        id: 'set-child', value: draft.childName, maxLength: LIMITS.childName, autocapitalize: 'words',
+        onInput: (v) => { draft.childName = v; changed(); },
+      })),
+      ui.field("Playmate's name", ui.textInput({
+        id: 'set-friend', value: draft.friendName, maxLength: LIMITS.friendName, autocapitalize: 'words',
+        onInput: (v) => { draft.friendName = v; changed(); },
+      }), { hint: 'Used for the card "Play with ...". Leave empty for "Play together".' })),
+    h('p.muted.small', null, 'Names stay on this device. They are in the backup file, so keep that file private.'),
+    err.el, h('div', null, btn));
+}
+
+function backupCard(app) {
+  const state = app.state;
+  const now = app.now();
+  const card = ui.card({ title: 'Backup', id: 'set-backup' });
+  const last = state.meta.lastExportAt;
+  if (last) {
+    const days = Math.max(0, Math.floor((now.getTime() - new Date(last).getTime()) / 86400000));
+    card.append(h('p', { id: 'set-backup-last' }, 'Last backup: ' + (days === 0 ? 'today' : ui.plural(days, 'day') + ' ago')
+      + ' (' + ui.fmtDate(new Date(last)) + ').'));
+  } else {
+    card.append(h('p', { id: 'set-backup-last' }, 'No backup has been saved from this device yet.'));
+  }
+  const reminder = flags(state, now).find((f) => f.kind === 'backup');
+  if (reminder) card.append(ui.note(reminder.text, { warn: true, icon: '💾', class: 'pa-backup-reminder' }));
+  if (app.storage && app.storage.saveError) {
+    card.append(ui.note('This device cannot save right now. Export a backup so nothing is lost.', { warn: true, icon: '⚠️' }));
+  }
+  card.append(h('div.btn-row', null,
+    ui.button('Export', { icon: ui.icon('download'), id: 'set-export', onClick: () => exportBackup(app) }),
+    ui.button('Import', { kind: 'ghost', icon: ui.icon('upload'), id: 'set-import', onClick: () => { importBackup(app); } })));
+  card.append(h('p.muted.small', null, 'Export saves one file with the whole history. Import replaces what is on this device with a file. There is no sync: pick one home device, and move with Export on the old device and Import on the new one.'));
+
+  const prev = previousAvailable(now);
+  if (prev) {
+    card.append(h('div.pa-undo', { id: 'set-undo' },
+      h('p', null, prev.text),
+      h('div', null, ui.button('Bring back what was here', {
+        kind: 'ghost', small: true, id: 'set-undo-import',
+        onClick: async () => {
+          const yes = await ui.confirmBox({
+            title: 'Undo the import?', parent: true,
+            text: 'This device goes back to how it was just before the import. What the import brought in is removed from this device. The backup file itself is not touched.',
+            yes: 'Yes, bring it back', no: 'Leave it',
+          });
+          if (!yes) return;
+          const back = restorePrevious();
+          if (!back.ok) {
+            app.toast(back.message || 'There is nothing to bring back.');
+            app.rerender();
+            return;
+          }
+          app.mem.setup = null;
+          app.replaceState(back.state);
+          app.toast('The data from before the import is back.');
+        },
+      }))));
+  }
+  return card;
+}
+
+function openChangePin(app) {
+  const err = formError('newpin-error');
+  const chooser = pinChooser({
+    idPrefix: 'newpin', wordOptional: true, pinLabel: 'New PIN (4 digits)', againLabel: 'The new PIN again',
+    wordLabel: 'New recovery word (optional)', wordHint: 'Leave empty to keep the word you have. If you change it, write it down.',
+  });
+  let busy = false;
+  ui.sheet({
+    title: 'Change the PIN', parent: true,
+    body: [chooser.el, ui.note('This is a child lock, not security.', { icon: '🔑' }), err.el],
+    actions: [
+      {
+        label: 'Save the new PIN', id: 'newpin-save',
+        onClick: async () => {
+          if (busy) return false;
+          err.clear();
+          const read = chooser.read();
+          if (!read.ok) {
+            err.show(read.message);
+            return false;
+          }
+          busy = true;
+          const result = await app.commit((state) => setPin(state, read.pin, read.word || undefined), { silent: true });
+          busy = false;
+          if (!result || !result.ok) {
+            err.show(result && result.message);
+            return false;
+          }
+          app.toast(read.word ? 'The new PIN and recovery word are set.' : 'The new PIN is set.');
+          return true;
+        },
+      },
+      { label: 'Cancel', kind: 'ghost' },
+    ],
+  });
+}
+
+function openStartFresh(app) {
+  const err = formError('fresh-error');
+  const first = pinInput({ id: 'fresh-pin', label: 'PIN' });
+  const again = pinInput({ id: 'fresh-pin-again', label: 'PIN again' });
+  const needPin = hasPin(app.state);
+  let busy = false;
+  ui.sheet({
+    title: 'Start fresh?', parent: true,
+    body: [
+      ui.note('Everything on this device is removed: tasks, coins, tickets, monsters and history. Only a backup file can bring it back.', { warn: true, icon: '⚠️' }),
+      h('div', null, ui.button('Export a backup first', { kind: 'ghost', icon: ui.icon('download'), id: 'fresh-export', onClick: () => exportBackup(app) })),
+      needPin ? h('p', null, 'To go ahead, type the PIN twice.') : null,
+      needPin ? h('div.pin-chooser__pair', null, ui.field('PIN', first), ui.field('PIN again', again)) : null,
+      err.el,
+    ],
+    actions: [
+      {
+        label: 'Start fresh', kind: 'danger', id: 'fresh-go',
+        onClick: async () => {
+          if (busy) return false;
+          err.clear();
+          if (needPin) {
+            if (!/^\d{4}$/.test(first.value) || first.value !== again.value) {
+              err.show('Type the same 4-digit PIN in both boxes.');
+              return false;
+            }
+            busy = true;
+            const check = await app.commit((state) => checkPin(state, first.value, app.now()), { silent: true });
+            busy = false;
+            if (!check || !check.ok) {
+              first.value = '';
+              again.value = '';
+              err.show(check && check.message);
+              return false;
+            }
+          }
+          // Nothing may be left behind: the copy kept for an import undo goes too (reading it back removes it).
+          if (previousAvailable(app.now())) restorePrevious();
+          app.mem.setup = null;
+          app.commit((state) => startFresh(state, { now: app.now() }));
+          app.toast('Everything was removed. Setup starts again.');
+          return true;
+        },
+      },
+      { label: 'Keep everything', kind: 'ghost' },
+    ],
+  });
+}
+
+function deviceCard(app) {
+  const card = ui.card({ title: 'This device', id: 'set-device' });
+  card.append(installHelp(app));
+  card.append(h('hr.divider'));
+  card.append(h('div.btn-row', null,
+    ui.button('Change the PIN', { kind: 'ghost', icon: ui.icon('key'), id: 'set-pin', onClick: () => openChangePin(app) }),
+    ui.button('Print week chart', {
+      kind: 'ghost', icon: ui.icon('print'), id: 'set-print',
+      onClick: () => {
+        import('./parent-week.js').then((mod) => mod.printWeekChart(app), () => app.toast('The chart could not be made.'));
+      },
+    })));
+  card.append(h('p.muted.small', null, 'The PIN opens the grown-up area. The recovery word sets a new PIN if it is forgotten. Without both, the grown-up area cannot be opened, so write the word down.'));
+  return card;
+}
+
+function clockCard(app) {
+  const state = app.state;
+  if (!state.meta.clockOdd) return null;
+  const now = app.now();
+  const appDay = today(state, now);
+  const device = time.dayKey(now);
+  return ui.card({ title: 'The clock looks odd', id: 'set-clock' },
+    ui.note('The app is on ' + ui.fmtDayLong(appDay) + ', but this device says ' + ui.fmtDayLong(device)
+      + '. The app never goes back a day by itself, so nothing can be earned twice.', { warn: true, icon: '🕰️' }),
+    h('p.muted.small', null, 'If the device date is wrong, fix it in the device settings and the app carries on. If the device date is right, use it.'),
+    h('div', null, ui.button('Use the device date', {
+      id: 'set-device-date',
+      onClick: async () => {
+        const yes = await ui.confirmBox({
+          title: 'Use the device date?', parent: true,
+          text: 'The app moves to ' + ui.fmtDayLong(device) + '. Do this only when the date on this device is right.',
+          yes: 'Yes, use it', no: 'Not now',
+        });
+        if (!yes) return;
+        if (save(app, { useDeviceDate: true }, { redraw: true })) app.toast('The app now follows the device date.');
+      },
+    })));
+}
+
+function freshCard(app) {
+  return ui.card({ title: 'Start fresh', id: 'set-fresh', flat: true },
+    h('p.muted.small', null, 'Removes everything on this device and runs setup again. An export is offered first, and the PIN is asked for twice.'),
+    h('div', null, ui.button('Start fresh', { kind: 'danger', small: true, id: 'set-start-fresh', onClick: () => openStartFresh(app) })));
+}
+
+function notesCard(app) {
+  const state = app.state;
+  const typical = typicalDay(state, app.now());
+  const name = (state.settings.childName || '').trim() || 'him';
+  const how = fold('note-how', 'How to use this well',
+    bullets([
+      'Coins come after the task, never before. A price cannot be raised on the day: a coin change starts tomorrow.',
+      'Be consistent. The same rules, every day, from every grown-up.',
+      'Praise the specific thing, in person. Home suggests one sentence to say out loud each day.',
+      'Remind once at most, calmly, then leave the list to him. The app itself never reminds him.',
+      '"I did it by myself" and "Someone reminded me" pay the same, so telling the truth is free. If a star looks wrong, ask about it. Do not fine it.',
+      'Honour tickets quickly. Give the reward soon after he shows the ticket, or hand it back with a reason.',
+      'Expect about ten weeks for a habit, not one.',
+      'Plan to graduate tasks. When one has become routine, retire it together to "Things I just do", and let him pick the next task.',
+      'A long list is never pass or fail. A sunny day needs only a few tasks, and one new task a week is plenty.',
+      'Tell ' + name + ': a good day is about ' + ui.fmt(typical) + ' coins.',
+      'Fun tasks pay 10 coins too. Watch for "how many coins?" before he agrees to play.',
+      'The eye-break timer cannot chime when the app is closed or the screen is off. Prop the device beside him for reading or paper homework. For a screen session on this same device, use a second device or a kitchen timer.',
+      'There is no sync. Pick one home device, export a backup now and then, and write the recovery word down.',
+    ]),
+    h('div.stack.stack--tight', null,
+      h('p.bold.small', null, 'More reading (each opens in a new tab)'),
+      h('ul.pa-linklist', null,
+        h('li', null, link('https://www.healthychildren.org/English/family-life/family-dynamics/Pages/Positive-Reinforcement-Through-Rewards.aspx', 'American Academy of Pediatrics on rewards')),
+        h('li', null, link('https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/', 'A short paper on how habits form')))));
+
+  const sure = fold('note-sure', 'How sure are we?',
+    h('div.stack.stack--tight', null,
+      h('h3.pa-note-h', null, 'Eye breaks'),
+      h('p', null, 'Eye-care bodies recommend this as a comfort break for tired, dry eyes. The studies are small and mixed, the benefit seems to last only while a reminder is prompting, and it is not proven to prevent short-sightedness. That is why it is a timer he starts himself, not an end-of-day tick. The app never tells him that screens damage eyes.'),
+      h('p.small', null, link('https://www.college-optometrists.org/category-landing-pages/clinical-topics/myopia/myopia-management-guidance-faqs', 'College of Optometrists on myopia and screen breaks'))),
+    h('div.stack.stack--tight', null,
+      h('h3.pa-note-h', null, 'Outside time'),
+      h('p', null, 'Time outdoors has the better evidence, which is why Outside time pays 15 coins.'),
+      h('p.small', null, link('https://www.cochrane.org/CD013549/EYES_interventions-increase-time-spent-outdoors-preventing-incidence-and-progression-myopia-children', 'Cochrane on time spent outdoors'))),
+    h('div.stack.stack--tight', null,
+      h('h3.pa-note-h', null, 'Sleep'),
+      h('p', null, 'Setup and Settings check the time between lights-out and wake-up against the 9 to 12 hours advised for ages 6 to 12. Goodnight mode starts 1 hour before lights-out, so nothing happens late in the evening.')),
+    h('div.stack.stack--tight', null,
+      h('h3.pa-note-h', null, 'Teeth'),
+      h('p', null, 'The brush timer runs for 2 minutes and ends on "Spit, don\'t rinse". The NHS page has the full advice.'),
+      h('p.small', null, link('https://www.nhs.uk/live-well/healthy-teeth-and-gums/taking-care-of-childrens-teeth/', "NHS on taking care of children's teeth"))),
+    h('div.stack.stack--tight', null,
+      h('h3.pa-note-h', null, 'What the app can and cannot check'),
+      bullets([
+        'Timers must really run: 2 minutes for brushing, at least 5 for an instrument, the full focus time and the far-look for an eye break.',
+        'Homework waits for a grown-up. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
+        'The "by myself" star is his own answer and cannot be checked. At most 10 coins a day depend on it.',
+        'No photo proof is asked for, ever.',
+      ])));
+
+  const never = fold('note-never', 'What this app will never do',
+    bullets([
+      'Pay less than 10 coins for a task. The floor is checked when a task is saved, every time the app loads, and when a backup is imported.',
+      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
+      'Pay before the task, or raise a price on the day.',
+      'Ask anything of him late in the evening while Goodnight mode is on. Anything done after it starts is ticked the next day for full coins.',
+      'Send notifications or reminders, or ask him to come back.',
+      'Show a monster that begs, sulks, gets hungry or looks sad. Monsters only celebrate.',
+      'Use countdown offers, random prizes, streak warnings or a visible zero. A missed day produces no message and removes nothing.',
+      'Compare him with anyone else. Only with his own past weeks.',
+      'Ask for photo proof.',
+      'Send anything anywhere. All data stays on this device: no accounts, no sync, no analytics. The app only ever fetches its own files.',
+    ]));
+
+  return ui.card({ title: 'Three plain notes', id: 'set-notes' }, how, sure, never);
+}
+
+export function render(app, root) {
+  const body = ui.page(app, root, { kind: 'parent', title: 'Settings', tab: 'settings' });
+  const cols = h('div.pa-columns');
+  const cards = [
+    clockCard(app),
+    timesCard(app),
+    schoolCard(app),
+    rulesCard(app),
+    focusCard(app),
+    lookCard(app),
+    namesCard(app),
+    backupCard(app),
+    deviceCard(app),
+    notesCard(app),
+    freshCard(app),
+  ];
+  for (const card of cards) if (card) cols.append(card);
+  body.append(cols);
+  return watchInstall(app);
+}

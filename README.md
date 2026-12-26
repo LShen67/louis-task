@@ -1,2 +1,115 @@
-# louis-task
-Daily tasks and gold coins: a small task tracker that runs on your own device
+# Louis Task
+
+A small web app for one child on one device. The child ticks off the day's tasks on a picture checklist, gold coins land
+the moment a card is tapped, and the coins can be swapped for rewards the family chose together. A grown-up sets it up
+once behind a PIN and then needs about a minute a day.
+
+It is a plain, static web page: no accounts, no server, no adverts, no tracking. It works offline and can be installed
+to the home screen of a tablet, phone or Chromebook.
+
+## What it does
+
+- **Today.** Picture cards for the morning, the afternoon and the evening. Tap a card when the job is done. Cards with a
+  timer (teeth, music practice, the "look far away" eye break) run the timer first.
+- **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
+  Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
+- **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
+  without a reminder earns gold stars, and stars help the companion monster grow.
+- **Tower.** Coins earned over time build a tower floor by floor. New floors bring eggs that hatch into new monsters.
+- **Shop.** Coins swap for a golden ticket for a reward, to show to a grown-up. A ticket can be handed back for a
+  full refund until it has been used. A wish list lets the child suggest new rewards.
+- **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
+- **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. Anything done
+  that evening can be ticked the next day for full coins.
+- **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add a surprise bonus, edit tasks and
+  rewards, see the week, change settings, and export or import a backup.
+
+It never sends notifications, never asks anyone to come back, and has no countdown offers.
+
+## Using it
+
+1. Open the app. The first time, a grown-up goes through a short setup: the child's name, a PIN and a recovery word,
+   wake-up and lights-out times, the list of tasks and the starter shop. Write the recovery word down: it is the only
+   way to reset a forgotten PIN.
+2. Hand the device over. The child picks a starter monster, names it and chooses a colour theme.
+3. Each day the child opens the app and taps cards as things get done.
+4. About once a day a grown-up taps the key (top right), enters the PIN, approves anything waiting and marks any
+   ticket that has been used.
+
+Pick one home device. There is no sync between devices. To move to another device, export a backup on the old one and
+import it on the new one.
+
+## Installing it
+
+The app works in the browser, but installing it gives it its own icon and window, and makes the browser less likely to
+clear its data.
+
+- **Android phone or tablet, or Chromebook (Chrome):** open the page, then choose "Install app" (in the app's own
+  install help, in the Chrome menu, or at the end of the address bar).
+- **iPad or iPhone (Safari):** open the page in Safari, tap the Share button, then "Add to Home Screen".
+
+After the first visit the app opens without the internet.
+
+## Your data stays on the device
+
+- Everything is kept in the browser's own storage on the device, in one entry. Nothing is sent anywhere. The app makes
+  no network requests except for its own files.
+- The names typed during setup are stored only on the device. They are not in this repository.
+- Clearing the browser's data, or removing the installed app, removes the data. Use **Grown-ups, Settings, Backup**
+  to export a file now and then, and keep it somewhere safe. Import replaces what is on the device, and the app keeps
+  the replaced data for a week so one import can be undone.
+- The PIN is a child lock, not security.
+
+## Running it yourself
+
+There is no build step and there are no dependencies. Serve the folder with any static web server:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+# then open http://127.0.0.1:8000/
+```
+
+Add `?nosw` to the address (for example `http://127.0.0.1:8000/?nosw`) to run without the service worker while
+changing files. On GitHub Pages the site is served from the repository root; every address in the app is relative, so
+it works under any path.
+
+## Tests
+
+The rules (coins, bonuses, sunny days, the shop, levels, backup) are plain modules with no browser code, tested with
+Node's built-in test runner (Node 20 or newer, nothing to install):
+
+```sh
+node --test tests/
+```
+
+End-to-end checks live in `tests/e2e/` as `.cjs` scripts that drive the real app in Chromium with
+[Playwright](https://playwright.dev/). They need Playwright installed and the app served locally; each takes the
+app's address as its first argument (default `http://127.0.0.1:9331/`). For example:
+
+```sh
+python3 -m http.server 9331 --bind 127.0.0.1 &
+node tests/e2e/first-run.cjs
+```
+
+[tests/e2e/README.md](tests/e2e/README.md) lists the scripts and what each one walks through.
+
+## How it is put together
+
+| Path | What it holds |
+|---|---|
+| `index.html`, `manifest.webmanifest`, `sw.js` | the page, the install manifest and the offline service worker |
+| `css/base.css` | the design system: colours, three themes, the page frame and shared components |
+| `css/child.css`, `css/more.css`, `css/parent.css` | styles for the child's screens and the grown-up screens |
+| `js/main.js` | starts the app: routing, the once-a-minute tick, the PIN lock, themes |
+| `js/ui.js`, `js/audio.js`, `js/install.js` | shared interface helpers, sounds made in the browser, install help |
+| `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
+| `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
+| `js/art.js`, `icons/` | the drawings (coin, tower, monsters, hats) and the app icons |
+| `js/views/` | one file per screen |
+| `fonts/` | the Fredoka typeface, served from here |
+| `tests/` | rule tests and end-to-end scripts |
+
+## Licences
+
+The Fredoka typeface in `fonts/` is under the SIL Open Font License 1.1 (see `fonts/OFL.txt`). Everything else was made
+for this project. Details are in [LICENSES.md](LICENSES.md).
