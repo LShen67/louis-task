@@ -302,7 +302,7 @@ test('shop: the pinned goal\'s price is frozen until he buys it or picks another
   assert.equal(state.shop.goalRewardId, null);
 });
 
-test('shop: the shelf editor: add, change, at most 4 real rewards on a shelf and 8 big goals, prices of 10 or more', () => {
+test('shop: the shelf editor: add, change, at most 4 real rewards on a shelf and 10 big goals, prices of 10 or more', () => {
   const state = setup();
   bad(shop.saveReward(state, { reward: { name: 'Fifth treat', shelf: 'today', price: 20 } }), 'shelf-full');
   ok(shop.setRewardActive(state, { rewardId: 'r-show', active: false }));
@@ -311,8 +311,8 @@ test('shop: the shelf editor: add, change, at most 4 real rewards on a shelf and
   assert.deepEqual({ ...made.reward, id: 'R' }, { id: 'R', name: 'Pick the pudding', icon: '🍮', shelf: 'today', price: 20, active: true, hatId: null, custom: true, perDay: null });
   bad(shop.setRewardActive(state, { rewardId: 'r-show', active: true }), 'shelf-full');
   bad(shop.saveReward(state, { reward: { id: 'r-film', shelf: 'today' } }), 'shelf-full');
-  // The Big goal shelf has three: five more fit, a ninth does not.
-  for (let i = 0; i < 5; i += 1) ok(shop.saveReward(state, { reward: { name: `Day out ${i}`, shelf: 'big', price: 1000 + i * 10 } }));
+  // The Big goal shelf has three: seven more fit, an eleventh does not.
+  for (let i = 0; i < 7; i += 1) ok(shop.saveReward(state, { reward: { name: `Day out ${i}`, shelf: 'big', price: 1000 + i * 10 } }));
   bad(shop.saveReward(state, { reward: { name: 'One too many', shelf: 'big', price: 1000 } }), 'shelf-full');
   const prices = shop.shopView(state, at(MON, '09:00')).shelves[2].items.map((x) => x.price);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b), 'cheapest first');

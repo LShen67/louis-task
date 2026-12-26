@@ -42,7 +42,7 @@ export const REST_DAYS_BACK = 14;
 export const MAX_OPEN_WISHES = 5;
 export const MAX_PER_SHELF = 4;
 /** The most rewards that can be on a shelf at once. The Big goal shelf holds more: near ones and far-off dreams. */
-export const shelfRoom = (shelf) => (shelf === 'big' ? 8 : MAX_PER_SHELF);
+export const shelfRoom = (shelf) => (shelf === 'big' ? 10 : MAX_PER_SHELF);
 
 /** Longest text kept for things people type (the screens escape it; the engine only trims and limits it). */
 export const LIMITS = {
@@ -444,23 +444,34 @@ const REWARD_BASE = [
   ['r-chess-night', 'Chess night where you set the rules', '♟️', 'week', 400],
   ['r-food', 'Food you choose (KFC, hot chocolate or your own idea)', '🍗', 'big', 600],        // about a week of saving
   ['r-swim', 'Go swimming together', '🏊', 'big', 800],
-  ['r-parkrun', 'Junior parkrun together', '👟', 'big', 1250],                                    // about two weeks
-  ['r-outing', 'Family outing you choose', '🎟️', 'big', 1500],
+  ['r-parkrun', 'Junior parkrun together', '👟', 'big', 1000],
+  ['r-outing', 'Family outing you choose', '🎟️', 'big', 1800],
   ['r-museum', 'Museum you choose (Natural History, Science, Transport)', '🦖', 'big', 1800],    // about three weeks
-  ['r-day', 'A whole day for just us two, planned by you', '🗺️', 'big', 5000],                   // about two months
+  ['r-logo', 'Design your own logo for this app', '🎨', 'big', 2500],
+  ['r-day', 'A whole day for just us two, planned by you', '🗺️', 'big', 4000],
   ['r-seaside', 'A trip to the seaside', '🏖️', 'big', 7500],                                     // about three months
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 4;
+export const REWARD_SET = 5;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
   'r-music': 0, 'r-story': 0, 'r-game': 0, 'r-show': 0, 'r-make': 0, 'r-book': 0, 'r-set': 0,      // off the shelves
 };
 
+// Prices in the lists before the fifth that are different now.
+const EARLIER_PRICES = { 'r-parkrun': 1250, 'r-day': 5000, 'r-outing': 1500 };
+
+/** How a saved shop's prices compare with the usual ones: 1.1 for a family with a typical day of 110. The middle one counts. */
+function shopScale(shop, fresh) {
+  const usual = fresh.filter((x) => x.shelf !== 'hat' && !EARLIER_PRICES[x.id] && x.id !== 'r-screen');
+  const all = usual.map((x) => [shop.rewards.find((r) => r.id === x.id), x.price]).filter(([r]) => r).map(([r, price]) => r.price / price).sort((a, b) => a - b);
+  return all.length ? all[Math.floor(all.length / 2)] : 1;
+}
+
 /**
- * Brings a shop made with the first list of rewards up to date, in place. Rewards the family added or renamed are left
+ * Brings a shop made with an earlier list of rewards up to date, in place. Rewards the family added or renamed are left
  * alone, tickets he already has stay good, and a goal he is saving for keeps its price.
  */
 export function newerShop(shop, setupDone) {
@@ -507,6 +518,17 @@ export function newerShop(shop, setupDone) {
     for (const id of ['r-walk', 'r-run', 'r-swim']) put(id, false);
   }
   if (from < 4) for (const id of ['r-food', 'r-parkrun', 'r-museum', 'r-day', 'r-seaside']) put(id, false);
+  if (from < 5) {
+    const scale = shopScale(shop, fresh);
+    for (const r of shop.rewards) {
+      const was = EARLIER_PRICES[r.id];
+      if (!was || r.custom || Math.abs(r.price / was / scale - 1) > 0.05) continue;       // a grown-up chose this price
+      const price = Math.max(MIN_COINS, Math.round((fresh.find((x) => x.id === r.id).price * scale) / 10) * 10);
+      if (price > r.price && shop.goalRewardId === r.id) continue;                          // never dearer while he saves for it
+      r.price = price;
+    }
+    put('r-logo', false);
+  }
   shop.set = REWARD_SET;
 }
 

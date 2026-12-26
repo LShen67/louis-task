@@ -183,8 +183,8 @@ test('economy: finishing setup prices the starter shop for the list that was cho
   const named = setup({ fresh: true });
   const gentle = setup({ fresh: true, gentle: true });
   const price = (state, id) => state.shop.rewards.find((r) => r.id === id).price;
-  assert.deepEqual(['r-screen', 'r-film', 'r-outing', 'hat-crown'].map((id) => price(named, id)), [60, 440, 1650, 30]);
-  assert.deepEqual(['r-screen', 'r-film', 'r-outing', 'hat-crown'].map((id) => price(gentle, id)), [30, 240, 900, 30]);
+  assert.deepEqual(['r-screen', 'r-film', 'r-outing', 'hat-crown'].map((id) => price(named, id)), [60, 440, 1980, 30]);
+  assert.deepEqual(['r-screen', 'r-film', 'r-outing', 'hat-crown'].map((id) => price(gentle, id)), [30, 240, 1080, 30]);
   assert.deepEqual(shop.economyWarnings(named, at(MON, '09:00')), []);
   assert.deepEqual(shop.economyWarnings(gentle, at(MON, '09:00')), [], 'the scaled shop needs no warning');
   // A price the grown-up set during setup is left alone, and rewards can be left off.
@@ -193,7 +193,7 @@ test('economy: finishing setup prices the starter shop for the list that was cho
   ok(shop.saveReward(custom, { reward: { id: 'r-film', price: 300 } }));
   ok(rules.finishSetup(custom, { childName: 'Sam', gentle: true, rewardsOff: ['r-screen', 'r-friend'], now }));
   assert.equal(price(custom, 'r-film'), 300);
-  assert.equal(price(custom, 'r-outing'), 900);
+  assert.equal(price(custom, 'r-outing'), 1080);
   assert.equal(custom.shop.rewards.find((r) => r.id === 'r-screen').active, false);
   assert.equal(custom.shop.rewards.find((r) => r.id === 'r-friend').active, false);
 });
@@ -272,9 +272,9 @@ test('economy: the setup wizard can preview the starter shop for either list wit
   assert.equal(named.tasksOn.length, 11);
   assert.deepEqual([...gentle.tasksOn].sort(), ['brush-am', 'brush-pm', 'chess', 'english', 'maths', 'play']);
   const price = (p, id) => p.rewards.find((r) => r.id === id).price;
-  assert.deepEqual(['r-screen', 'r-outing', 'hat-crown'].map((id) => price(named, id)), [60, 1650, 30]);
-  assert.deepEqual(['r-screen', 'r-outing', 'hat-crown'].map((id) => price(gentle, id)), [30, 900, 30]);
-  assert.match(gentle.rewards.find((r) => r.id === 'r-outing').estimate.text, /^At about 60 coins a day: about 15 days/);
+  assert.deepEqual(['r-screen', 'r-outing', 'hat-crown'].map((id) => price(named, id)), [60, 1980, 30]);
+  assert.deepEqual(['r-screen', 'r-outing', 'hat-crown'].map((id) => price(gentle, id)), [30, 1080, 30]);
+  assert.match(gentle.rewards.find((r) => r.id === 'r-outing').estimate.text, /^At about 60 coins a day: about 18 days/);
   // The preview is what finishSetup then does.
   ok(rules.finishSetup(state, { childName: 'Sam', gentle: true, now }));
   assert.deepEqual(state.shop.rewards.map((r) => r.price), gentle.rewards.map((r) => r.price));

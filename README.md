@@ -21,7 +21,7 @@ to the home screen of a tablet, phone or Chromebook.
 - **Tower.** Coins earned over time build a tower floor by floor. New floors bring eggs that hatch into new monsters.
 - **Shop.** Coins swap for a golden ticket for a treat, to show to a grown-up: 10 minutes of screen time (at most twice a
   day, set by a grown-up) or, later, something to do together, such as a walk, a run or a swim, a meal he
-  picks, a museum, a day he plans or a trip to the seaside. Nothing in it is a toy or a thing to keep. A ticket can be handed back for a
+  picks, a museum, a logo he designs, a day he plans or a trip to the seaside. Nothing in it is a toy or a thing to keep. A ticket can be handed back for a
   full refund until it has been used. A wish list lets the child suggest new rewards.
 - **My Week.** A calm grid of the week: stars, ticks and sunny days. No crosses, no red marks.
 - **Goodnight.** From an hour before lights-out the child's screens show one still picture until morning. The evening

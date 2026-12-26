@@ -228,8 +228,9 @@ test('older data: the pet, the knife-and-fork card and the present rewards are b
   assert.deepEqual(notes, [], 'nothing was wrong, so nothing is reported as repaired');
   const by = Object.fromEntries(state.shop.rewards.map((r) => [r.id, r]));
   assert.deepEqual(state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id.replace(/^R\d+$/, 'theirs'), r.shelf, r.price]), [
-    ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-outing', 'big', 1500], ['theirs', 'week', 100],
-    ['r-walk', 'week', 200], ['r-swim', 'big', 800], ['r-food', 'big', 600], ['r-parkrun', 'big', 1250], ['r-museum', 'big', 1800], ['r-day', 'big', 5000], ['r-seaside', 'big', 7500],
+    ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-outing', 'big', 1800], ['theirs', 'week', 100],
+    ['r-walk', 'week', 200], ['r-swim', 'big', 800], ['r-food', 'big', 600], ['r-parkrun', 'big', 1000], ['r-museum', 'big', 1800], ['r-day', 'big', 4000], ['r-seaside', 'big', 7500],
+    ['r-logo', 'big', 2500],
   ]);
   assert.equal(by['r-run'].active, false, 'the shelf already holds four, one of them theirs: this one waits, switched off');
   for (const id of ['r-friend', 'r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
@@ -272,7 +273,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 4);
+  assert.equal(read.state.shop.set, 5);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -285,13 +286,21 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   }
 });
 
-const DREAMS = ['r-food', 'r-parkrun', 'r-museum', 'r-day', 'r-seaside'];
+const DREAMS = ['r-food', 'r-parkrun', 'r-museum', 'r-day', 'r-seaside', 'r-logo'];
+/** Puts the prices back that the lists before the fifth had, for a typical day of 110. */
+const earlierPrices = (state) => {
+  for (const [id, price] of [['r-parkrun', 1380], ['r-day', 5500], ['r-outing', 1650]]) {
+    const r = state.shop.rewards.find((x) => x.id === id);
+    if (r) r.price = price;
+  }
+};
 
 test('older data: from the second list, only the friend goes and the newer ones come', () => {
   const second = (change) => {
     const state = setup({ fresh: true });
     state.shop.rewards = state.shop.rewards.filter((r) => !['r-walk', 'r-run', 'r-swim', ...DREAMS].includes(r.id));
     ok(shop.setRewardActive(state, { rewardId: 'r-friend', active: true }));
+    earlierPrices(state);
     if (change) change(state);
     const doc = JSON.parse(JSON.stringify(state));
     doc.shop.set = 2;
@@ -300,8 +309,8 @@ test('older data: from the second list, only the friend goes and the newer ones 
   const plain = second();
   assert.deepEqual(plain.notes, []);
   const on = plain.state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id, r.price]);
-  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1650], ['r-walk', 220], ['r-run', 220], ['r-swim', 880],
-    ['r-food', 660], ['r-parkrun', 1380], ['r-museum', 1980], ['r-day', 5500], ['r-seaside', 8250]]);
+  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1980], ['r-walk', 220], ['r-run', 220], ['r-swim', 880],
+    ['r-food', 660], ['r-parkrun', 1100], ['r-museum', 1980], ['r-day', 4400], ['r-seaside', 8250], ['r-logo', 2750]]);
   checkInvariants(plain.state, at(MON, '08:00'));
   // What he is saving for stays, at its price. What a grown-up switched off or repriced stays as it is.
   const saving = second((s) => ok(shop.setGoal(s, { rewardId: 'r-friend' })));
@@ -318,11 +327,12 @@ test('older data: from the second list, only the friend goes and the newer ones 
   assert.equal(rules.sanitize(JSON.parse(JSON.stringify(plain.state)), at(TUE, '08:00')).state.shop.rewards.find((r) => r.id === 'r-friend').active, true);
 });
 
-test('older data: from the third list, the food, the parkrun, the museum, the day and the seaside come, and nothing else changes', () => {
+test('older data: from the third list, the food, the parkrun, the museum, the day and the seaside come, and nothing else changes while he saves for the outing', () => {
   const state = setup({ fresh: true });
   state.shop.rewards = state.shop.rewards.filter((r) => !DREAMS.includes(r.id));
   ok(shop.setRewardActive(state, { rewardId: 'r-friend', active: true }));          // a grown-up wanted this one back
   ok(shop.setRewardActive(state, { rewardId: 'r-walk', active: false }));
+  earlierPrices(state);
   ok(shop.setGoal(state, { rewardId: 'r-outing' }));
   const before = JSON.parse(JSON.stringify(state));
   before.shop.set = 3;
@@ -330,8 +340,34 @@ test('older data: from the third list, the food, the parkrun, the museum, the da
   assert.deepEqual(notes, []);
   assert.deepEqual(now.shop.rewards.slice(0, before.shop.rewards.length), before.shop.rewards, 'the others stay exactly as they were');
   assert.deepEqual(now.shop.rewards.slice(before.shop.rewards.length).map((r) => [r.id, r.price, r.active]), [
-    ['r-food', 660, true], ['r-parkrun', 1380, true], ['r-museum', 1980, true], ['r-day', 5500, true], ['r-seaside', 8250, true],
+    ['r-food', 660, true], ['r-parkrun', 1100, true], ['r-museum', 1980, true], ['r-day', 4400, true], ['r-seaside', 8250, true],
+    ['r-logo', 2750, true],
   ]);
   assert.equal(now.shop.goalRewardId, 'r-outing');
   assert.deepEqual(shop.economyWarnings(now, at(MON, '09:00')), [], 'a far-off dream is not called too dear');
+});
+
+test('older data: from the fourth list, three prices change and the logo comes', () => {
+  const fourth = (change, typical) => {
+    const state = setup({ fresh: true });
+    state.shop.rewards = state.shop.rewards.filter((r) => r.id !== 'r-logo');
+    earlierPrices(state);
+    if (typical) for (const r of state.shop.rewards) if (r.shelf !== 'hat') r.price = Math.round((r.price * typical) / 110 / 10) * 10;
+    if (change) change(state);
+    const doc = JSON.parse(JSON.stringify(state));
+    doc.shop.set = 4;
+    const out = rules.sanitize(doc, at(MON, '08:00'));
+    assert.deepEqual(out.notes, []);
+    checkInvariants(out.state, at(MON, '08:00'));
+    return Object.fromEntries(out.state.shop.rewards.map((r) => [r.id, r]));
+  };
+  const prices = (by) => ['r-parkrun', 'r-outing', 'r-day', 'r-logo', 'r-museum', 'r-film'].map((id) => by[id].price);
+  assert.deepEqual(prices(fourth()), [1100, 1980, 4400, 2750, 1980, 440]);
+  assert.deepEqual(prices(fourth(null, 100)), [1000, 1800, 4000, 2500, 1800, 400], 'a shop at the usual prices');
+  assert.equal(fourth()['r-logo'].active, true);
+  // A price a grown-up chose stays. A goal he is saving for gets cheaper, never dearer.
+  const own = fourth((s) => ok(shop.saveReward(s, { reward: { id: 'r-parkrun', price: 400 } })));
+  assert.equal(own['r-parkrun'].price, 400);
+  assert.equal(fourth((s) => ok(shop.setGoal(s, { rewardId: 'r-outing' })))['r-outing'].price, 1650);
+  assert.equal(fourth((s) => ok(shop.setGoal(s, { rewardId: 'r-day' })))['r-day'].price, 4400);
 });

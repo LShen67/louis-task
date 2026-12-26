@@ -125,7 +125,7 @@ async function screenTime(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start: L.at(MON, '06:45'), fresh: true, hash: '#/shop', build: COINS(600) });
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
-  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Food you choose (KFC, hot chocolate or your own idea)|Go swimming together|Junior parkrun together|Family outing you choose|Museum you choose (Natural History, Science, Transport)|A whole day for just us two, planned by you|A trip to the seaside', names.join('|'));
+  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Food you choose (KFC, hot chocolate or your own idea)|Go swimming together|Junior parkrun together|Family outing you choose|Museum you choose (Natural History, Science, Transport)|Design your own logo for this app|A whole day for just us two, planned by you|A trip to the seaside', names.join('|'));
   check('it says how often', /Up to 2 a day/.test(await L.text(page, '[data-reward="r-screen"]')));
   for (let i = 0; i < 2; i += 1) {
     await page.click('#sh-get-r-screen');

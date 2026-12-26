@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '6aff47e9cf4c';
+const VERSION = 'b58157e64746';
 const FILES = {
   'css/base.css': 'e8dd11e32b66c06d35998180f67bb45f32616aad4729396973522bd2485579ea',
   'css/child.css': 'fd1e6fdd81a65d0862259615546b1b8909898541f53bb455e0e53902bedc6cb5',
@@ -27,7 +27,7 @@ const FILES = {
   'js/art.js': 'fe85563f2124adb76d1ca07eac6f00a2480f315d4d7a45aac8b8ffe9828f22b7',
   'js/audio.js': '9964a08faada8492b45966d1599295a4e42dfa0b13c0823371ac3aeffda61a6a',
   'js/backup.js': 'fb92be3cbc64ccef39147f65a67438af14be62cd13ad73796e6d7648555407f2',
-  'js/defaults.js': '3b679982d706da7ab6ecc44385e5b0777418bb11d98e6b61497c16b794bee034',
+  'js/defaults.js': '7fc64aa8737b979ae2a571a9199cd1454650ee7843bb18862d23157cdb2186b0',
   'js/fx.js': '1c0b35405f5c13dd9c7175af67f7fe08bc4c344281785fec1b9c253ed5fc491d',
   'js/insight.js': '4683c40e0db66a22ee4781fe109793e3751301f996860080fe4ab96d9b0e6c99',
   'js/install.js': '2015fe31df5ed220f6d47e05a1001fbc7596515040ec87aaa931b0325e56a94a',

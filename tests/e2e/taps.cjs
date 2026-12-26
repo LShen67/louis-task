@@ -22,7 +22,11 @@ async function device(browser, o) {
   return { context, page, problems };
 }
 
-/** Two taps on the same spot, `gap` milliseconds apart. */
+/** The app takes two taps further apart than this for two separate ones (TAP_SETTLE_MS in js/ui.js). */
+const APART_MS = 400;
+class TooSlow extends Error {}
+
+/** Two taps on the same spot, `gap` milliseconds apart. A busy computer can stretch the gap: then the try does not count. */
 async function twice(page, selector, o) {
   await page.locator(selector).scrollIntoViewIfNeeded();
   await page.waitForTimeout(o.settle === undefined ? 500 : o.settle);
@@ -30,9 +34,18 @@ async function twice(page, selector, o) {
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const tap = () => (o.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await page.evaluate(() => {
+    window.tapTimes = [];
+    const note = (ev) => window.tapTimes.push(ev.timeStamp);
+    window.addEventListener('pointerdown', note, { capture: true });
+    window.stopNoting = () => window.removeEventListener('pointerdown', note, { capture: true });
+  });
   await tap();
   await page.waitForTimeout(o.gap);
   await tap();
+  const times = await page.evaluate(() => { window.stopNoting(); return window.tapTimes; });
+  if (times.length !== 2) throw new Error('two taps were made, the page saw ' + times.length);
+  if (times[1] - times[0] >= APART_MS - 20) throw new TooSlow('the taps were ' + Math.round(times[1] - times[0]) + ' ms apart');
 }
 
 const EVENING = ['brush-am', 'maths', 'english', 'piano', 'violin', 'focus', 'chess', 'play', 'brush-pm', 'read', 'help', 'bed'];
@@ -172,7 +185,18 @@ L.run(async (browser) => {
   ];
   const problems = [];
   const next = async () => {
-    while (jobs.length) problems.push(...await jobs.shift()());
+    while (jobs.length) {
+      const job = jobs.shift();
+      for (let go = 1; ; go += 1) {
+        try {
+          problems.push(...await job());
+          break;
+        } catch (err) {
+          if (!(err instanceof TooSlow) || go >= 6) throw err;
+          console.log('again: ' + err.message);
+        }
+      }
+    }
   };
   await Promise.all([next(), next(), next(), next()]);
   await L.finish(browser, problems);
