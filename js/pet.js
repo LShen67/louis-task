@@ -7,7 +7,7 @@
 
 import { toDate, addDays, dayKey, diffDays, atTime, parts } from './time.js';
 import {
-  TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES, TRIPS, TRIP_MINUTES,
+  TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES, TRIPS, TRIP_MINUTES, LESSONS,
   oneEach, appDay, addEntry, fmtCoins, fail, done,
 } from './defaults.js';
 import { balanceOf, levelView, refreshLevels } from './levels.js';
@@ -171,7 +171,7 @@ export function tripNow(state, now) {
   return t >= from - 60000 && t < until ? { id: trip.id, name: trip.name, icon: trip.icon, at: out.at, until: new Date(until).toISOString() } : null;
 }
 
-/** Sends the pet out for an hour. -> { ok, events: [], trip, ledgerId } */
+/** Sends the pet out for an hour. At the nursery it learns the next trick at once. -> { ok, events: [], trip, trick, ledgerId } */
 export function goTrip(state, { tripId, now } = {}) {
   const at = toDate(now);
   const trip = TRIPS.find((x) => x.id === tripId);
@@ -185,7 +185,9 @@ export function goTrip(state, { tripId, now } = {}) {
     at: at.toISOString(), day: appDay(state, at), type: 'spend', amount: -trip.price, by: 'child', name: trip.name, tripId: trip.id,
   });
   state.pet.trip = { id: trip.id, at: at.toISOString() };
-  return done([], { trip, ledgerId: entry.id });
+  const trick = trip.id === 'school' ? LESSONS[state.pet.lessons] || null : null;
+  if (trip.id === 'school') state.pet.lessons += 1;
+  return done([], { trip, trick, ledgerId: entry.id });
 }
 
 /** Home before the hour is over. */
@@ -263,7 +265,9 @@ export function petView(state, now) {
       canBuy: full.n + f.bites <= TUMMY && balance >= f.price,
     })),
     bites: pet.bites,
-    tricks, nextTrick: level.nextGrow ? tricks[level.stage + 1] || null : null,       // the one that comes with the next size
+    tricks: tricks.concat(LESSONS.map((t, i) => ({ ...t, known: i < pet.lessons }))),
+    lesson: LESSONS[pet.lessons] || null,                    // what it learns at its next visit to the nursery
+    nextTrick: level.nextGrow ? tricks[level.stage + 1] || null : null,       // the one that comes with the next size
     room: pet.room, out: [...pet.out],
     paints: [own, ...of('paint')], extras: of('extra'), clothes: of('wear'), rooms: [first, ...of('room')], toys: of('toy'),
     freePaint: pet.freePaint,

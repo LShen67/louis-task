@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, TRIPS, oneEach, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -1565,7 +1565,8 @@ function entryLine(state, e) {
   if (e.type === 'spend') {
     if (e.hatId) return { icon: '🎩', kind: 'hat', text: `Hat: ${name}` };
     if (e.foodId) return { icon: (FOODS.find((f) => f.id === e.foodId) || FOODS[0]).icon, kind: 'food', text: `Food: ${name}` };
-    if (e.tripId) return { icon: (TRIPS.find((x) => x.id === e.tripId) || TRIPS[0]).icon, kind: 'pet', text: `A trip for my pet: ${name}` };
+    const trip = TRIPS.find((x) => x.id === tripOf(e));
+    if (trip) return { icon: trip.icon, kind: 'pet', text: `A trip for my pet: ${trip.name}` };
     if (e.itemId) return { icon: '🐾', kind: 'pet', text: `For my pet: ${name}` };
     return { icon: '🎟️', kind: 'ticket', text: `Ticket: ${name}` };
   }
@@ -2663,9 +2664,11 @@ export function sanitize(input, now) {
     freePaint: pet.freePaint === true,
     // Tricks used to be learned by bites alone: what it knew then, it still knows.
     tricks: clampInt(pet.tricks, 0, TRICKS_BY_BITES.length, TRICKS_BY_BITES.filter((n) => (Number(pet.bites) || 0) >= n).length),
+    // Visits from before they taught a trick count too.
+    lessons: clampInt(pet.lessons, 0, 1e6, (Array.isArray(s.ledger) ? s.ledger : []).filter((e) => isObj(e) && tripOf(e) === 'school').length),
     trip: isObj(pet.trip) && TRIPS.some((x) => x.id === pet.trip.id) && isIso(pet.trip.at) ? { id: pet.trip.id, at: pet.trip.at } : null,
   };
-  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, wear: pet.wear || [], items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks, trip: pet.trip || null })) {
+  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, wear: pet.wear || [], items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks, lessons: pet.lessons === undefined ? tidy.lessons : pet.lessons, trip: pet.trip || null })) {
     note('Something about the pet was not valid and was put right.');
   }
   s.pet = tidy;

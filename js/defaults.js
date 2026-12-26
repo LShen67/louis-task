@@ -94,8 +94,17 @@ export const FOODS = [
 /** Places to send the pet. It is there for TRIP_MINUTES and then comes home by itself. */
 export const TRIP_MINUTES = 60;
 export const TRIPS = [
-  { id: 'playground', name: 'Playground', icon: '🛝', price: 20 },
-  { id: 'school', name: 'School', icon: '🏫', price: 30 },
+  { id: 'playground', name: 'Playground', icon: '🎠', price: 20 },
+  { id: 'school', name: 'Nursery', icon: '🧸', price: 30 },              // the id is from when it was called School
+];
+/** Tricks it learns at the nursery, one at each visit, in this order. They come on top of the ones it learns by growing. */
+export const LESSONS = [
+  { id: 'bow', name: 'Take a bow', icon: '🎩' },
+  { id: 'hop', name: 'Bunny hop', icon: '🐇' },
+  { id: 'roll', name: 'Roll over', icon: '🔄' },
+  { id: 'peek', name: 'Peekaboo', icon: '🙈' },
+  { id: 'robot', name: 'Robot dance', icon: '🤖' },
+  { id: 'puff', name: 'Puff up', icon: '🎈' },
 ];
 /**
  * Things for the pet. They are his for good. kind: paint (its colour), extra (glasses, a bow tie or a cape: one at a time),
@@ -597,7 +606,7 @@ export function defaultSettings() {
 
 /** A new pet: a tummy that is not quite full, its own colour and the first room. One colour is free to pick. */
 export function newPet(now) {
-  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, wear: [], items: [], out: [], freePaint: true, tricks: 0, trip: null };
+  return { food: 3, at: toDate(now).toISOString(), bites: 0, room: FIRST_ROOM, extra: null, wear: [], items: [], out: [], freePaint: true, tricks: 0, lessons: 0, trip: null };
 }
 
 /** Clothes that go together: one for each slot, and the one put on last stays. */
@@ -655,6 +664,14 @@ export function appDay(state, now) {
 export function nextId(state, prefix, width) {
   state.meta.seq = (Number(state.meta.seq) || 0) + 1;
   return prefix + String(state.meta.seq).padStart(width, '0') + (state.meta.tag || '');
+}
+
+/** The trip an entry paid for, or null. For a short time trips were saved with their name only. */
+export function tripOf(e) {
+  if (!e || e.type !== 'spend') return null;
+  if (e.tripId) return e.tripId;
+  if (e.rewardId || e.ticketId || e.itemId || e.hatId || e.foodId) return null;
+  return { School: 'school', Playground: 'playground' }[e.name] || null;
 }
 
 /** Does this entry count when his earnings are added up? A correction does when it takes back a task, not coins that were a gift. */
@@ -777,6 +794,7 @@ export function addEntry(state, entry) {
   if (entry.hatId) full.hatId = entry.hatId;
   if (entry.foodId) full.foodId = entry.foodId;
   if (entry.itemId) full.itemId = entry.itemId;
+  if (entry.tripId) full.tripId = entry.tripId;
   if (entry.rewardId) full.rewardId = entry.rewardId;
   if (entry.variant) full.variant = entry.variant;
   state.ledger.push(full);

@@ -92,6 +92,18 @@
 .pt-do--dance { animation: pt-dance 2000ms ease-in-out; }
 .pt-do--flip { animation: pt-flip 1100ms ease-in-out; }
 .pt-do--moonwalk { animation: pt-moonwalk 2600ms ease-in-out; }
+.pt-do--bow { animation: pt-bow 1400ms ease-in-out; }
+.pt-do--hop { animation: pt-hop 2000ms ease-in-out; }
+.pt-do--roll { animation: pt-roll 2200ms ease-in-out; }
+.pt-do--peek { animation: pt-peek 1900ms ease-in-out; }
+.pt-do--robot { animation: pt-robot 2200ms steps(1, end); }
+.pt-do--puff { animation: pt-puff 1700ms ease-in-out; }
+@keyframes pt-bow { 30%, 60% { transform: perspective(500px) rotateX(-48deg) scale(1.02, .86); } 85% { transform: scale(.98, 1.03); } }
+@keyframes pt-hop { 12% { transform: translate(-20%, -20%); } 24% { transform: translateX(-42%) scale(1.08, .88); } 37% { transform: translate(-20%, -20%); } 50% { transform: scale(1.08, .88); } 62% { transform: translate(20%, -20%); } 74% { transform: translateX(42%) scale(1.08, .88); } 87% { transform: translate(20%, -20%); } }
+@keyframes pt-roll { 0% { transform: none; } 45% { transform: translate(55%, -18%) rotate(360deg); } 55% { transform: translate(55%, -18%) rotate(360deg); } 100% { transform: rotate(0); } }
+@keyframes pt-peek { 25%, 55% { transform: translateY(115%); } 70% { transform: translateY(-14%) scale(1.06); } }
+@keyframes pt-robot { 0% { transform: rotate(-9deg); } 12% { transform: translateX(-14%) rotate(-9deg); } 25% { transform: translateX(-14%) rotate(9deg); } 37% { transform: rotate(9deg) scale(1, .92); } 50% { transform: translateX(14%) rotate(9deg); } 62% { transform: translateX(14%) rotate(-9deg); } 75% { transform: scale(1, .9); } 88% { transform: scale(1, 1.05); } }
+@keyframes pt-puff { 20% { transform: scale(1.12, 1.08); } 35% { transform: scale(1.2); } 50% { transform: scale(1.36); } 65% { transform: scale(1.4); } 80% { transform: scale(.88); } }
 @keyframes pt-wobble { 20% { transform: rotate(-4deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(3deg); } }
 @keyframes pt-wave { 15%, 55% { transform: rotate(-12deg); } 35%, 75% { transform: rotate(12deg); } }
 @keyframes pt-jump { 15% { transform: scale(1.08, .88); } 45% { transform: translateY(-34%) scale(.95, 1.06); } 78% { transform: scale(1.07, .9); } }

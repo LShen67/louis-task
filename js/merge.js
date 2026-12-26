@@ -5,7 +5,7 @@
 // taken back. Pure: no clock, no storage, no page.
 
 import { dayKey, toDate } from './time.js';
-import { oneEach, REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
+import { oneEach, tripOf, REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf } from './levels.js';
 import { sanitize, settleDays } from './rules.js';
 
@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 4];
+export const FORMAT = [SCHEMA, REWARD_SET, 5];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -236,6 +236,8 @@ function joinPet(b, m, t) {
   const out = fields(b, m, t);
   const was = b ? b.bites : Math.min(m.bites, t.bites);
   out.bites = b ? Math.max(0, was + (m.bites - was) + (t.bites - was)) : Math.max(m.bites, t.bites);
+  const taught = b ? b.lessons || 0 : 0;                   // two visits on two devices are two lessons
+  out.lessons = b ? Math.max(0, (m.lessons || 0) + (t.lessons || 0) - taught) : Math.max(m.lessons || 0, t.lessons || 0);
   const eaten = (x) => same([x.food, x.at], b ? [b.food, b.at] : null);
   if (eaten(m)) [out.food, out.at] = [t.food, t.at];
   else if (eaten(t)) [out.food, out.at] = [m.food, m.at];
@@ -345,8 +347,9 @@ function takeBack(s, entry) {
     if (pet.extra === entry.itemId) pet.extra = null;
     if (pet.room === entry.itemId) pet.room = FIRST_ROOM;
     for (const o of s.monsters.owned) if (o.paint === entry.itemId) o.paint = OWN_PAINT;
-  } else if (entry.tripId) {
+  } else if (tripOf(entry)) {
     if (pet.trip && pet.trip.at === entry.at) pet.trip = null;
+    if (tripOf(entry) === 'school') pet.lessons = Math.max(0, (pet.lessons || 0) - 1);
   } else if (entry.foodId) {
     const food = FOODS.find((f) => f.id === entry.foodId);
     const bites = food ? food.bites : 0;

@@ -154,16 +154,18 @@ function tricksNode(v) {
 }
 
 // ---------------------------------------------------------------------------
-// Trips: an hour at the playground or at school
+// Trips: an hour at the playground or at the nursery, where it learns a trick
 // ---------------------------------------------------------------------------
 
 function askTrip(app, v, trip) {
-  let gone = false;
+  let gone = null;
+  const lesson = trip.id === 'school' ? v.lesson : null;
   const sheet = ui.sheet({
     title: 'Swap coins?', class: 'sh-sheet',
     body: [
       h('div.sh-sheet__pic', { 'aria-hidden': 'true' }, h('span.pt-tile__pic.pt-tile__pic--room', { html: placeSvg(trip.id) })),
-      h('p.sh-sheet__ask', { id: 'pt-ask' }, 'Send ' + v.name + ' to ' + (trip.id === 'school' ? 'school' : 'the playground') + ' for ' + ui.fmt(trip.price) + ' coins?'),
+      h('p.sh-sheet__ask', { id: 'pt-ask' }, 'Send ' + v.name + ' to ' + (trip.id === 'school' ? 'nursery' : 'the playground') + ' for ' + ui.fmt(trip.price) + ' coins?'),
+      lesson ? h('p.sh-sheet__ask', { id: 'pt-lesson' }, 'It will learn a new trick: ' + lesson.name.toLowerCase() + '!') : null,
       h('p.sh-sheet__after', null, 'It stays for an hour. ' + afterWords(app, trip.price)),
     ],
     actions: [
@@ -172,7 +174,7 @@ function askTrip(app, v, trip) {
         onClick: () => {
           if (gone) return;
           const result = app.commit((state) => goTrip(state, { tripId: trip.id, now: app.now() }), { silent: true });
-          if (result.ok) gone = true;
+          if (result.ok) gone = result;
           else app.toast(result.message);
         },
       },
@@ -184,25 +186,27 @@ function askTrip(app, v, trip) {
     audio.done();
     const mem = petMem(app);
     mem.said = null;
-    mem.act = { trick: 'jump' };
+    if (gone.trick) say(mem, 'I can do a new trick: ' + gone.trick.name.toLowerCase() + '!', { trick: gone.trick.id });
+    else mem.act = { trick: 'jump' };
     show(app);
   });
 }
 
 /** The two places, as tiles. While the pet is out: where it is, and the way home. */
 export function tripsNode(app, v) {
-  const where = v.trip && (v.trip.id === 'school' ? 'at school' : 'at the playground');
+  const where = v.trip && (v.trip.id === 'school' ? 'at nursery' : 'at the playground');
   if (v.trip) {
     return ui.section('Trips', h('p.pt-hint', { id: 'pt-out' }, v.name + ' is ' + where + ' until ' + ui.fmtTime(new Date(v.trip.until)) + '.'),
       h('div', null, ui.button('Come home now', { kind: 'ghost', id: 'pt-home', icon: '🏠', onClick: () => { app.commit((state) => comeHome(state)); } })));
   }
   return ui.section('Trips for ' + v.name, h('div.pt-tiles.pt-tiles--rooms', { id: 'pt-trips' }, v.trips.map((t) => h('button', {
     class: ['pt-tile', 'pt-tile--room', !t.canBuy && 'is-far'], type: 'button', disabled: !t.canBuy, id: 'pt-trip-' + t.id,
-    'aria-label': t.name + ', ' + ui.coinsText(t.price) + (t.toGo ? '. ' + ui.fmt(t.toGo) + ' to go' : ''),
+    'aria-label': t.name + ', ' + ui.coinsText(t.price) + (t.id === 'school' && v.lesson ? '. A new trick: ' + v.lesson.name : '') + (t.toGo ? '. ' + ui.fmt(t.toGo) + ' to go' : ''),
     onclick: () => askTrip(app, v, t),
   },
   h('span.pt-tile__pic.pt-tile__pic--room', { 'aria-hidden': 'true', html: placeSvg(t.id) }),
   h('span.pt-tile__name', null, t.name),
+  t.id === 'school' && v.lesson ? h('span.pt-tile__far', null, 'Learn: ' + v.lesson.name) : null,
   t.canBuy ? ui.coins(t.price, { size: 'sm' }) : h('span.pt-tile__far', null, ui.fmt(t.toGo) + ' to go')))));
 }
 

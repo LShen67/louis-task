@@ -169,7 +169,7 @@ async function screenTime(browser) {
 
 /** Clothes and trips from the Shop. */
 async function shopping(browser, size, tag) {
-  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00'), motion: 'no-preference' }));
   await L.seed(page, { start: L.at(MON, '06:45'), build: "kit.must(rules.addCoins(state, { amount: 300, now }));" });
   await L.clearMoment(page);
   const balance = async () => (await L.wallet(page)).balance;
@@ -200,12 +200,21 @@ async function shopping(browser, size, tag) {
   await L.checkLayout(page, tag + 'the playground');
   await L.forward(page, 61 * 60000, 400);
   check(tag + 'home again after an hour, by itself', (await page.getAttribute('#pt-scene', 'data-room')) === 'meadow');
+  check(tag + 'the nursery says which trick comes next', /Nursery/.test(await L.text(page, '#pt-trip-school')) && /Learn: Take a bow/.test(await L.text(page, '#pt-trip-school')) && !/school/i.test(await L.text(page, '#pt-trips')));
   await page.click('#pt-trip-school');
+  check(tag + 'and so does the question', /to nursery for 30 coins\?/.test(await L.text(page, '.sheet')) && /take a bow/.test(await L.text(page, '.sheet')));
+  await L.shot(page, tag + 'nursery-ask');
   await page.click('#pt-yes');
   await page.waitForFunction(() => document.querySelector('#pt-scene').dataset.room === 'school');
-  await page.waitForTimeout(1200);
-  await L.shot(page, tag + 'pet-school');
-  check(tag + 'at school it says what it learned', /I learned that/.test(await L.text(page, '#pt-says')), await L.text(page, '#pt-says'));
+  check(tag + 'at the nursery it learns the trick at once', /new trick: take a bow/.test(await L.text(page, '#pt-says')) && (await page.locator('#pt-trick-bow').count()) === 1);
+  await page.waitForTimeout(1600);
+  await L.shot(page, tag + 'pet-nursery');
+  await L.checkLayout(page, tag + 'the nursery');
+  await page.click('#pt-trick-bow');
+  check(tag + 'and does it when asked', (await page.locator('.pt-pet.pt-do--bow').count()) === 1);
+  await page.reload();
+  await L.ready(page);
+  check(tag + 'later it says what else it learned', /I learned that/.test(await L.text(page, '#pt-says')), await L.text(page, '#pt-says'));
   await page.click('#pt-home');
   await page.waitForTimeout(200);
   check(tag + '"Come home now" brings it home', (await page.getAttribute('#pt-scene', 'data-room')) === 'meadow' && (await balance()) === 120);

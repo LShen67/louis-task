@@ -380,7 +380,7 @@ export function focusLine(n, seed) {
   return `${start} That was your ${ordinal(Math.max(1, n || 1))} far-look today.`;
 }
 
-// What the pet says while it is out. What it learns at school is true.
+// What the pet says while it is out. What it learns at the nursery is true.
 const OUT = {
   playground: ['Wheee! The slide is so fast!', 'Look how high I can swing!', 'I made a sandcastle!', 'Push me again, please!', 'I made a new friend here!'],
   school: [

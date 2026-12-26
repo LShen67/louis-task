@@ -191,7 +191,7 @@ function petRow(app) {
     ui.icon('chevron'));
 }
 
-/** For his monster: something to wear, and a trip to the playground or to school. */
+/** For his monster: something to wear, and a trip to the playground or to the nursery. */
 function monsterSection(app, mem) {
   const v = petView(app.state, app.now());
   if (!v) return null;

@@ -7,7 +7,7 @@ import * as shop from '../js/shop.js';
 import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import * as petRules from '../js/pet.js';
-import { FOODS, PET_ITEMS, TRICKS, TRIPS, TUMMY, SOLO_STEPS } from '../js/defaults.js';
+import { FOODS, LESSONS, PET_ITEMS, TRICKS, TRIPS, TUMMY, SOLO_STEPS } from '../js/defaults.js';
 import { monsterSvg, MONSTER_IDS, MOODS, WEAR_IDS } from '../js/art.js';
 import { PLACE_IDS } from '../js/petart.js';
 import { addDays } from '../js/time.js';
@@ -93,7 +93,7 @@ test('pet: with "gets hungry" switched off it never does', () => {
 
 test('pet: food makes it grow, and every new size brings a trick, told once', () => {
   const state = rich(3000);
-  assert.deepEqual(petRules.petView(state, at(MON, '07:00')).tricks.map((t) => t.known), [true, false, false, false, false, false], 'it can wave from the start');
+  assert.deepEqual(petRules.petView(state, at(MON, '07:00')).tricks.map((t) => t.known), TRICKS.concat(LESSONS).map((t, i) => i === 0), 'it can wave from the start');
   const learned = [];
   for (let i = 0; i < 110; i += 1) {
     const now = at(addDays(MON, i), '18:00');
@@ -107,7 +107,7 @@ test('pet: food makes it grow, and every new size brings a trick, told once', ()
   }
   assert.deepEqual(learned, TRICKS.slice(1).map((t, i) => [t.id, SOLO_STEPS[i]]));
   const v = petRules.petView(state, at(addDays(MON, 110), '12:00'));
-  assert.ok(v.tricks.every((t) => t.known));
+  assert.ok(v.tricks.slice(0, TRICKS.length).every((t) => t.known));
   assert.equal(v.nextTrick, null);
 });
 
@@ -512,7 +512,7 @@ test('clothes: every one is drawn, on every monster, in every mood', () => {
   }
 });
 
-test('trips: an hour at the playground or at school, one at a time', () => {
+test('trips: an hour at the playground or at the nursery, one at a time', () => {
   assert.deepEqual(TRIPS.map((x) => x.id), PLACE_IDS);
   const state = setup();
   const go = (tripId, time) => petRules.goTrip(state, { tripId, now: at(MON, time) });
@@ -528,4 +528,32 @@ test('trips: an hour at the playground or at school, one at a time', () => {
   assert.equal(petRules.petView(state, at(MON, '11:06')).trip, null);
   assert.equal(rules.wallet(state).balance, 10);
   checkInvariants(state, at(MON, '11:10'));
+});
+
+test('nursery: every visit teaches the next trick, on top of the ones that come with growing', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 500, now: at(MON, '07:00') }));
+  const known = () => petRules.petView(state, at(MON, '18:00')).tricks.filter((t) => t.known).map((t) => t.id);
+  assert.deepEqual(known(), ['wave']);
+  ok(petRules.goTrip(state, { tripId: 'playground', now: at(MON, '08:00') }));
+  assert.deepEqual(known(), ['wave'], 'the playground is only for fun');
+  LESSONS.forEach((lesson, i) => {
+    assert.equal(ok(petRules.goTrip(state, { tripId: 'school', now: at(MON, `${String(10 + i)}:00`) })).trick.id, lesson.id);
+  });
+  assert.deepEqual(known(), ['wave', ...LESSONS.map((t) => t.id)]);
+  assert.equal(petRules.petView(state, at(MON, '18:00')).lesson, null);
+  assert.equal(ok(petRules.goTrip(state, { tripId: 'school', now: at(MON, '17:00') })).trick, null, 'later visits are still fine');
+  assert.equal(new Set([...TRICKS, ...LESSONS].map((t) => t.id)).size, TRICKS.length + LESSONS.length);
+  // A visit from before the nursery taught tricks counts.
+  const old = JSON.parse(JSON.stringify(state));
+  delete old.pet.lessons;
+  const first = old.ledger.find((e) => e.tripId === 'school');
+  delete first.tripId;
+  first.name = 'School';
+  const { state: now, notes } = rules.sanitize(old, at(MON, '18:00'));
+  assert.deepEqual(notes, []);
+  assert.equal(now.pet.lessons, LESSONS.length + 1);
+  const lines = rules.history(now, { now: at(MON, '18:00') });
+  assert.match(JSON.stringify(lines), /A trip for my pet: Nursery/);
+  assert.doesNotMatch(JSON.stringify(lines), /: School/);
 });

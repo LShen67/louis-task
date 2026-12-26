@@ -262,3 +262,11 @@ test('merge: a card that came on with an update and was switched off stays off w
   const both = mergeInto(b, sharedOf(old), sharedOf(a), at(TUE, '18:00')).state;
   assert.equal(both.tasks.find((t) => t.id === 'bed').active, false);
 });
+
+test('merge: a visit to the nursery on each of two devices teaches two tricks', () => {
+  const { cloud, devices: [a, b] } = family(coins(setup(), 90));
+  ok(pet.goTrip(a.state, { tripId: 'school', now: at(MON, '10:00') }));
+  ok(pet.goTrip(b.state, { tripId: 'school', now: at(MON, '10:05') }));
+  settle(cloud, [a, b], at(MON, '12:00'));
+  assert.deepEqual([a.state.pet.lessons, balance(a.state)], [2, 30]);
+});
