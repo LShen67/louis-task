@@ -6,14 +6,14 @@
 
 import { dayKey, toDate } from './time.js';
 import { oneEach, tripOf, REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
-import { balanceOf } from './levels.js';
+import { balanceOf, potOf } from './levels.js';
 import { sanitize, settleDays } from './rules.js';
 
 /**
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 10];
+export const FORMAT = [SCHEMA, REWARD_SET, 11];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -325,6 +325,7 @@ function countOnce(s, mineNew, swapped) {
   oneOf((e) => (e.type === 'refund' && (e.ref || e.ticketId)) || null);
   const undone = new Set(live().filter((e) => e.type === 'undo').map((e) => e.ref));
   oneOf((e) => (e.type === 'bonus' && e.key && !undone.has(e.id) ? e.key : null));
+  oneOf((e) => (e.type === 'pot' && e.key ? e.key : null));           // a week grows once
   const back = new Set(live().filter((e) => e.type === 'refund' && e.ref).map((e) => e.ref));
   oneOf((e) => (e.type === 'spend' && (e.hatId || e.itemId) && !back.has(e.id) ? e.hatId || e.itemId : null));
   const tickets = byId(s.shop.tickets);
@@ -377,7 +378,18 @@ function takeBack(s, entry) {
 }
 
 /** The wallet and the daily limits hold for all his devices together. */
+/** Moves out of the savings pot (1) or into it (-1), newest first, become smaller by as much as `short` says. */
+function lessMoved(s, sign, short, which) {
+  for (const e of s.ledger.filter((x) => x.type === 'pot' && x.amount * sign > 0 && which(x)).reverse()) {
+    const by = Math.min(short(), Math.abs(e.amount));
+    if (by <= 0) return;
+    e.amount -= sign * by;
+    e.pot = -e.amount;
+  }
+}
+
 function spendOnce(s, mineNew) {
+  lessMoved(s, 1, () => -potOf(s), (e) => mineNew.has(e.id));             // the same coins taken out on two devices
   const back = new Set(s.ledger.filter((e) => e.type === 'refund').map((e) => e.ref || e.ticketId));
   const swaps = s.ledger.filter((e) => e.type === 'spend' && e.sub !== 'open' && mineNew.has(e.id) && !back.has(e.id) && !back.has(e.ticketId)).reverse();
   for (const reward of s.shop.rewards) {
@@ -401,6 +413,9 @@ function spendOnce(s, mineNew) {
     if (balanceOf(s) >= 0) break;
     s.ledger = s.ledger.filter((x) => x !== e);
   }
+  // Put aside on one and spent on the other: he keeps what he bought, and less went into the pot.
+  lessMoved(s, -1, () => Math.min(-balanceOf(s), potOf(s)), () => true);
+  s.ledger = s.ledger.filter((e) => e.type !== 'pot' || e.pot);
   for (const e of swaps) {
     if (balanceOf(s) >= 0) break;
     takeBack(s, e);

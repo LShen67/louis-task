@@ -174,7 +174,7 @@ function openUndoEntry(app, entry) {
     body: [
       h('div.pa-wishline', null, h('span.emoji', { 'aria-hidden': 'true' }, entry.icon), h('span.bold', null, entry.name),
         ui.coins(entry.amount, { size: 'sm' })),
-      h('p', null, 'This takes back the coins for this one task, never more than his wallet holds. Bonuses, suns, eggs and his pet are not touched. '
+      h('p', null, 'This takes back the coins for this one task, never more than he has in his wallet and his savings pot. Bonuses, suns, eggs and his pet are not touched. '
         + (again ? 'The card goes back to to-do.' : 'He cannot tick that day again himself, but you can add the tick again here for 7 days.')),
       h('p.muted.small', null, 'He sees it in his coin history with your reason. A mistaken tap is not a fine.'),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Why? (needed)'), reason.el),

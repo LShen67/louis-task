@@ -12,6 +12,8 @@ to the home screen of a tablet, phone or Chromebook.
 - **Today.** Picture cards for the morning, the afternoon and the evening. Tap a card when the job is done. Cards with a
   timer (teeth, music practice, the "look far away" eye break) run the timer first,
   or he taps "I have already done it" and the coins land at once.
+- **Savings pot.** In My coins he can put coins aside and take them out again at any time. For every 50 that stay in for a
+  whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal.
 - **In bed on time.** The card says the lights-out time from Settings. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
@@ -162,7 +164,7 @@ node tests/e2e/first-run.cjs
 | `css/child.css`, `css/more.css`, `css/pet.css`, `css/parent.css` | styles for the child's screens and the grown-up screens |
 | `js/main.js` | starts the app: routing, the once-a-minute tick, the PIN lock, themes |
 | `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
-| `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
+| `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/pot.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
 | `js/opens.js` | whether an opening of the app is his or a grown-up's |
 | `js/kids.js` | the children on this device, each with a document of their own |

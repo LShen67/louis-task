@@ -1,0 +1,104 @@
+// His savings pot in My coins, from the first coins he puts aside to what grew on Monday; the way there from the Shop;
+// and a device in use when the pot, outside time and reading something he chose came in.
+//   node tests/e2e/pot.cjs [http://127.0.0.1:8123/]
+
+const L = require('./lib.cjs');
+const { check } = L;
+
+const MON = '2027-01-04';
+
+async function pot(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
+  const go = async (hash) => { await page.evaluate((x) => window.ltApp.go(x), hash); await page.waitForTimeout(150); };
+  const inPot = () => L.read(page, 'return levels.potOf(state);');
+  const balance = async () => (await L.wallet(page)).balance;
+  await L.seed(page, { start: L.at(MON, '06:45') });
+
+  await go('#/coins');
+  check(tag + 'with no coins at all there is no pot to talk about', (await page.locator('#co-pot').count()) === 0);
+  await L.engine(page, "const r = rules.addCoins(state, { amount: 340, now }); rules.markDelivered(state); return r;");
+  await go('#/shop');
+  await page.click('#sh-to-pot');
+  await page.waitForTimeout(200);
+  check(tag + 'the Shop leads to it', (await L.route(page)) === 'coins' && /My savings pot/.test(await L.text(page, '#co-pot')));
+  check(tag + 'an empty pot says what it is for, and shows no zero', /Put coins aside here, and more grow\./.test(await L.text(page, '#co-pot')) && !/\b0\b/.test(await L.text(page, '#co-pot'))
+    && (await page.locator('#co-pot-out').count()) === 0);
+
+  await page.click('#co-pot-in');
+  await page.waitForTimeout(300);
+  check(tag + 'he picks how many go in', (await page.locator('[id^="co-move-"]').allInnerTexts()).join('|') === '50|100|200|All 340|Leave them');
+  await L.checkLayout(page, tag + 'how many coins');
+  await L.shot(page, tag + 'pot-amounts');
+  await page.click('#co-move-200');
+  await page.waitForTimeout(500);
+  check(tag + 'one tap moves them', (await inPot()) === 200 && (await balance()) === 140 && (await page.locator('.sheet').count()) === 0);
+  const words = await L.text(page, '#co-pot');
+  check(tag + 'and it says what grows, and when', /Leave them in, and 20 coins more grow on Monday 11 January\./.test(words) && /5 coins grow for every 50 that stay in for a whole week, Monday to Sunday\. 50 a week at most\./.test(words), words);
+  check(tag + 'his history says where they went', /Into my savings pot/.test(await L.text(page, '.co-days')));
+  check(tag + 'no zero is shown for looking', /You can open the app just to look\. 10 times a day are free\./.test(await L.text(page, '#co-opens')));
+  await L.checkLayout(page, tag + 'My coins with a pot');
+  await L.shot(page, tag + 'pot', true);
+
+  await page.click('#co-pot-out');
+  await page.waitForTimeout(300);
+  await page.click('#co-move-50');
+  await page.waitForTimeout(500);
+  check(tag + 'coins come out again', (await inPot()) === 150 && (await balance()) === 190);
+  await page.click('#co-pot-out');
+  await page.waitForTimeout(300);
+  await page.click('#co-move-no');
+  await page.waitForTimeout(300);
+  check(tag + '"Leave them" changes nothing', (await inPot()) === 150);
+  await go('#/shop');
+  check(tag + 'the Shop says what is in it', /150 coins in it/.test(await L.text(page, '#sh-to-pot')));
+  await L.checkLayout(page, tag + 'the Shop with the pot');
+  await L.shot(page, tag + 'pot-shop', true);
+
+  await L.jumpTo(page, L.at('2027-01-11', '07:30'));
+  await page.waitForTimeout(600);
+  const news = await page.locator('body').innerText();
+  check(tag + 'on Monday it has grown, and he is told', (await inPot()) === 165 && (await balance()) === 190 && /My savings pot grew by 15 coins/.test(news), news.slice(0, 200));
+  await L.shot(page, tag + 'pot-grew');
+  await L.clearMoment(page);
+
+  await L.unlock(page, '#/parent');
+  await page.waitForTimeout(300);
+  check(tag + 'a grown-up sees it on Home', /In his savings pot: 165 coins\./.test(await L.text(page, '#home-pot')));
+  await L.checkInvariants(page, tag + 'the pot');
+  await context.close();
+  return problems;
+}
+
+/** A device in use when these came in: both cards come on from that day, and nothing else on it changes. */
+async function cards(browser) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45') });
+  const list = () => L.read(page, 'return state.tasks.filter((t) => t.active).map((t) => t.id);');
+  const was = await list();
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('louis-task:v1'));
+    s.shop.set = 11;
+    localStorage.setItem('louis-task:v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await L.ready(page);
+  await L.clearMoment(page);
+  const now = await list();
+  check('the update: "Outside time" and "Read something I chose" are on, and the rest is as it was', now.filter((id) => !was.includes(id)).sort().join(',') === 'outside,read' && was.every((id) => now.includes(id)), now.join(','));
+  check('the update: nothing had to be repaired', (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0);
+  const today = await L.words(page);
+  check('the update: both are on Today', /Outside time/.test(today) && /Read something I chose/.test(today));
+  await L.shot(page, 'two-cards', true);
+  await L.unlock(page, '#/parent/tasks');
+  await page.waitForTimeout(300);
+  await page.locator('#task-list').getByText('Outside time').first().scrollIntoViewIfNeeded();
+  await L.shot(page, 'two-cards-parent');
+  await L.checkInvariants(page, 'the two cards');
+  await context.close();
+  return problems;
+}
+
+L.run(async (browser) => {
+  const problems = (await Promise.all([pot(browser, L.PHONE, 'phone: '), pot(browser, L.TABLET, 'tablet: '), cards(browser)])).flat();
+  await L.finish(browser, problems);
+});

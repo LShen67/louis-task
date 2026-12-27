@@ -24,6 +24,13 @@ export function balanceOf(state) {
   return sum;
 }
 
+/** The coins in his savings pot (pot.js). They are not in the wallet. */
+export function potOf(state) {
+  let sum = carried(state, 'pot');
+  for (const e of state.ledger) if (e.pot) sum += e.pot;
+  return sum;
+}
+
 /** Lifetime coins, which bring the eggs: earn + bonus, less those reversed by the child's own undo. Corrections do not count. */
 export function lifetimeOf(state) {
   let sum = carried(state, 'lifetime');
@@ -188,7 +195,7 @@ function madeOn(entry) {
  * No total changes: not the wallet, lifetime coins, sunny days, stars or runs. Days are counted, not dates, so a long
  * break or a wrong clock never folds recent days away. Homework still waiting for a grown-up, and coins he has not
  * been shown yet, are kept until they are dealt with.
- * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run }
+ * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run, pot (once he has used it) }
  * -> true when something was folded.
  */
 export function foldHistory(state) {
@@ -218,6 +225,7 @@ export function foldHistory(state) {
   }
   for (const e of oldEntries) {
     a.balance += e.amount;
+    if (e.pot) a.pot = (a.pot || 0) + e.pot;
     if (e.type === 'earn' || e.type === 'bonus' || e.type === 'undo') a.lifetime += e.amount;
   }
   if (oldEntries.length) {

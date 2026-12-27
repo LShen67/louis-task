@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { atTime, hm, addDays, weekdayOf, dayKey } from '../js/time.js';
 import {
-  createState, defaultRewards, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, isScheduled, seqOf,
+  createState, defaultRewards, FLOORS, MONSTERS, SUN_MEDALS, MIN_COINS, NAMED_TASKS, isScheduled, seqOf,
 } from '../js/defaults.js';
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
@@ -71,7 +71,7 @@ export function bad(result, code) {
 /**
  * A state with setup and the welcome finished, on `day` at `time`.
  * It plays with the TEN cards, music of 10 and 5 minutes, 10 coins for chess and for playing, and the example rewards
- * above. before: true, with fresh, is a family that started when chess and playing paid 10 (a typical day of 110). gentle: true for the six Gentle start cards; tasksOn: [ids]
+ * above. before: true, with fresh, is a family that started when chess and playing paid 10, without outside time and reading (a typical day of 110). gentle: true for the six Gentle start cards; tasksOn: [ids]
  * for an exact list; all: true for the 16 older ones; fresh: true for exactly what the app gives a new family.
  */
 export function setup(opts = {}) {
@@ -85,6 +85,7 @@ export function setup(opts = {}) {
   if (!opts.fresh || opts.before) for (const t of state.tasks) if (['chess', 'play'].includes(t.id)) t.coins = 10;
   if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
+  else if (opts.before) args.tasksOn = NAMED_TASKS.filter((id) => !['outside', 'read'].includes(id));
   else if (opts.gentle || opts.fresh) args.gentle = !!opts.gentle;
   else args.tasksOn = TEN;
   if (opts.schoolDays) args.schoolDays = opts.schoolDays;
@@ -240,7 +241,7 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
   for (const e of state.ledger) {
     assert.ok(Number.isInteger(e.amount), `entry ${e.id} is whole coins`);
     // Opening the app costs single coins, so a correction that stops at an empty wallet can be any number.
-    if (e.sub !== 'open' && e.type !== 'correction') assert.equal(Math.abs(e.amount) % 5, 0, `entry ${e.id} is a multiple of 5`);
+    if (e.sub !== 'open' && e.type !== 'correction' && e.type !== 'pot') assert.equal(Math.abs(e.amount) % 5, 0, `entry ${e.id} is a multiple of 5`);
     running += e.amount;
     if (!shared) assert.ok(running >= 0, `the balance went below zero at ${e.id}`);
     assert.ok(!ids.has(e.id), `ledger id ${e.id} is used twice`);
@@ -252,10 +253,12 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
       assert.ok(e.amount >= MIN_COINS, `${e.type} ${e.id} is at least 10`);
     }
     if (e.amount < 0) {
-      assert.ok(['spend', 'undo', 'correction'].includes(e.type), `only a spend, an undo or a correction lowers the balance (${e.id} ${e.type})`);
+      assert.ok(['spend', 'undo', 'correction', 'pot'].includes(e.type), `only a spend, an undo, a correction or the savings pot lowers the balance (${e.id} ${e.type})`);
     }
     if (e.type === 'correction') assert.ok(e.reason && e.reason.length > 0, 'a correction always has a reason');
     if (e.type === 'note') assert.equal(e.amount, 0);
+    if (e.type === 'pot') assert.ok(e.pot > 0 && e.amount === 0 && ['grow', 'fix'].includes(e.sub) || (e.pot && e.pot === -e.amount), 'the pot gets what the wallet gives');
+    else assert.equal(e.pot, undefined);
     if (e.type === 'refund') assert.ok(e.amount > 0);
     if (e.type === 'undo') assert.ok(e.ref && e.hidden, 'an undo points at its entry and is hidden');
   }
@@ -324,6 +327,11 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
     assert.ok(!keys.has(e.key), `bonus ${e.key} is paid twice`);
     keys.add(e.key);
   }
+
+  // The savings pot is never below nothing, and a week grows once.
+  assert.ok(levels.potOf(state) >= 0, 'the savings pot');
+  const grown = state.ledger.filter((e) => e.type === 'pot' && e.key).map((e) => e.key);
+  assert.equal(new Set(grown).size, grown.length, 'a week grew twice');
 
   // 6. Marks that never fall are at least what the totals say.
   const life = w.lifetime;

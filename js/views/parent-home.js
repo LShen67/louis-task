@@ -9,6 +9,7 @@ import {
   addCoins, lastAdded, takeBackAdded,
 } from '../rules.js';
 import { shopView } from '../shop.js';
+import { potOf } from '../levels.js';
 import { digest, flags } from '../insight.js';
 import { addDays, isGoodnight } from '../time.js';
 import { formError, reasonPicker, item, priceControl } from './pinpad.js';
@@ -286,7 +287,7 @@ function openAddCoins(app) {
 async function takeBack(app, last) {
   const yes = await ui.confirmBox({
     title: 'Take back ' + ui.coinsText(last.amount) + '?', parent: true,
-    text: 'For coins that were added by mistake. Never more than his wallet holds.',
+    text: 'For coins that were added by mistake. Never more than he has in his wallet and his savings pot.',
     yes: 'Take them back', no: 'Leave them',
   });
   if (!yes) return;
@@ -297,7 +298,9 @@ async function takeBack(app, last) {
 function coinsCard(app) {
   const name = (app.state.settings.childName || '').trim();
   const last = lastAdded(app.state, app.now());
+  const pot = potOf(app.state);
   return ui.card({ title: name ? 'Coins for ' + name : 'Give him coins', id: 'home-bonus' },
+    pot ? h('p', { id: 'home-pot' }, '🐷 In his savings pot: ' + ui.coinsText(pot) + '.') : null,
     h('p.muted', null, 'Add any amount straight to his wallet, or give a small bonus with a reason he will see.'),
     h('div.btn-row', null,
       ui.button('Add coins', { icon: ui.icon('plus'), id: 'home-add-open', onClick: () => openAddCoins(app) }),

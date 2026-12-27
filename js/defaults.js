@@ -29,6 +29,8 @@ export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 export const FREE_OPENS = 10;
 export const OPEN_PRICE = 1;
 export const OPEN_DAYS = 400;         // how many days the numbers are kept: longer than the days in Week
+/** His savings pot: for every `each` coins that stay in for a whole week `grow` more, and never more than `most` a week. */
+export const POT = { each: 50, grow: 5, most: 50 };
 export const ALL_DONE_BONUS = 10;
 export const SUN_CHEST_BONUS = 30;
 export const SUN_CHEST_EVERY = 5;
@@ -424,6 +426,7 @@ export function taskLibrary() {
       doneMeans: '30 minutes outdoors.',
       why: 'Daylight and far-away views are good for growing eyes.',
       past: 'spent time outside',
+      active: true,
     }),
     task('help', 'Help at home', '🧹', 'must', 'evening', 10, {
       jobs: ['Lay the table', 'Water the plants', 'Tidy the shoes', 'Sort the washing'],
@@ -445,6 +448,7 @@ export function taskLibrary() {
       why: 'Things you pick yourself are the best things to read.',
       ask: 'Read something you chose last night?',
       past: 'read something you chose',
+      active: true,
     }),
     // On the Fun shelf, so a late night costs no star and no "All done": there are only coins to collect the next day.
     task('bed', 'In bed by {bedtime}', '🌙', 'fun', 'evening', 10, {
@@ -472,12 +476,12 @@ export const BED_FIXED = { name: 'In bed by 8:30', ask: 'In bed by 8:30 last nig
 export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
 /** The twelve cards that are on at first run, and the smaller "Gentle start" set. */
-export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'bed'];
+export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'outside', 'read', 'bed'];
 export const GENTLE_TASKS = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
 /** After a Gentle start, add one a week in this order. */
 export const GENTLE_NEXT = ['cutlery', 'piano', 'violin', 'focus', 'puzzles', 'bed'];
 /** Suggested order for the five extras, one a week. */
-export const EXTRAS_ORDER = ['outside', 'read', 'ready', 'help', 'bag'];
+export const EXTRAS_ORDER = ['ready', 'help', 'bag'];
 
 /** A blank task with every field, for the add-task form. */
 export function blankTask() {
@@ -508,7 +512,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 11;
+export const REWARD_SET = 12;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -821,6 +825,7 @@ export function addEntry(state, entry) {
   if (entry.tripId) full.tripId = entry.tripId;
   if (entry.rewardId) full.rewardId = entry.rewardId;
   if (entry.variant) full.variant = entry.variant;
+  if (entry.pot) full.pot = entry.pot;
   state.ledger.push(full);
   return full;
 }

@@ -6,6 +6,7 @@
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import { petView } from '../pet.js';
+import { potView } from '../pot.js';
 import { clothesNode, tripsNode } from './pet.js';
 import { shopView, buy, handBack, setGoal, addWish } from '../shop.js';
 import { EMOJI, LIMITS } from '../defaults.js';
@@ -95,6 +96,17 @@ function rewardRow(app, item) {
 
 function rows(app, items, shelf) {
   return h('div.sh-rows', { dataset: shelf ? { shelf } : null }, items.map((item) => rewardRow(app, item)));
+}
+
+/** The way to his savings pot, which is in My coins. */
+function potRow(app) {
+  const v = potView(app.state, app.now());
+  if (!v.coins && !app.wallet().balance) return null;
+  return h('a.sh-row.sh-row--can', { href: '#/coins', id: 'sh-to-pot' },
+    h('span.sh-row__icon.emoji', { 'aria-hidden': 'true' }, '🐷'),
+    h('span.sh-row__main', null, h('span.sh-row__name', null, 'My savings pot'),
+      h('span.sh-row__sub', null, v.coins ? ui.coinsText(v.coins) + ' in it' : 'Coins you put aside grow')),
+    ui.icon('chevron'));
 }
 
 /** What he can have now: his goal first when it is ready, then the smaller things. */
@@ -352,6 +364,7 @@ export function render(app, root) {
   }
 
   add(goalCard(app, v, mem));
+  add(potRow(app));
   add(pocketSection(app, v, true));
   const shelves = v.shelves.filter((s) => s.items.length);
   const total = shelves.reduce((n, s) => n + s.items.length, 0);

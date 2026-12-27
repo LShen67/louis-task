@@ -10,7 +10,7 @@ import {
   goodnightStart, lastGoodnightStart, weekdayName, dayLabel, laterDay,
 } from './time.js';
 import {
-  SCHEMA, MIN_COINS, FLOORS, FLOORS_BEFORE, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
+  POT, SCHEMA, MIN_COINS, FLOORS, FLOORS_BEFORE, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
@@ -19,7 +19,8 @@ import {
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
-import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart } from './levels.js';
+import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
+import { growPot, coverFromPot } from './pot.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -78,7 +79,7 @@ const iso = (d) => d.toISOString();
 const EMPTY_DAY = Object.freeze({ ticks: Object.freeze({}), skips: Object.freeze({}), steps: Object.freeze({}), sunny: false, restDay: false });
 const KIND_IDS = ['must', 'fun', 'focus'];
 const BLOCK_IDS = ['morning', 'afternoon', 'evening', 'any'];
-const LEDGER_TYPES = ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note'];
+const LEDGER_TYPES = ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note', 'pot'];
 
 // ---------------------------------------------------------------------------------------------------------------
 // The app day
@@ -446,9 +447,10 @@ export function undoTick(state, { tickId, now } = {}) {
   if (tick.by !== 'child' || tick.auto) return no('not-yours');
   if (!undoWindow(tick, at)) return fail('too-late', 'Undo is only for the first 10 minutes.');
   const cost = undoCost(state, found);
-  if (balanceOf(state) + openCoins(state, tick.at) < cost.total) return no('spent');
+  if (balanceOf(state) + openCoins(state, tick.at) + potOf(state) < cost.total) return no('spent');
   // A coin that opening the app took since then does not stand in the way: it goes back.
   for (const e of openCharges(state, tick.at)) if (balanceOf(state) < cost.total) giveBackOpen(state, e, at);
+  coverFromPot(state, cost.total, 'child', at);
 
   const task = findTask(state, taskId);
   const name = nameOf(state, task);
@@ -1006,7 +1008,7 @@ export function lastAdded(state, now) {
 }
 
 /**
- * Takes back coins that were added by mistake, never more than his wallet holds. If he has not been shown them yet
+ * Takes back coins that were added by mistake, never more than he has in his wallet and his pot. If he has not been shown them yet
  * and all of them come back, neither line is in his history. With sync on he may have seen them on another device, so both lines stay.
  */
 export function takeBackAdded(state, { ledgerId, now } = {}) {
@@ -1016,6 +1018,7 @@ export function takeBackAdded(state, { ledgerId, now } = {}) {
   if (isReversed(state, entry.id)) return no('already-corrected');
   const t = appDay(state, at);
   if (diffDays(t, entry.day) > PARENT_DAYS) return no('too-old');
+  coverFromPot(state, entry.amount, 'parent', at);
   const amount = Math.max(0, Math.min(entry.amount, balanceOf(state)));
   const seen = !!state.meta.tag || amount < entry.amount || (seqOf(entry.id) <= (Number(state.meta.deliveredSeq) || 0) && !(state.meta.late || []).includes(entry.id));
   if (!seen) entry.hidden = true;
@@ -1097,7 +1100,7 @@ function loggedDay(entry) {
 
 /**
  * "Undo this entry" by a grown-up, within 7 days, with a reason (the id of one of CORRECTION_REASONS, or typed words).
- * Takes back that task's coins only, never more than the wallet holds, and removes the tick so the card is to-do
+ * Takes back that task's coins only, never more than he has in his wallet and his pot, and removes the tick so the card is to-do
  * again. It never touches bonuses, suns or lifetime coins, and it shows in his history with the reason.
  */
 export function correctEntry(state, { ledgerId, reason, now } = {}) {
@@ -1111,6 +1114,7 @@ export function correctEntry(state, { ledgerId, reason, now } = {}) {
   const chip = CORRECTION_REASONS.find((r) => r.id === reason);
   const text = chip ? chip.text : cleanText(reason, LIMITS.reason);
   if (!text) return no('need-reason');
+  coverFromPot(state, entry.amount, 'parent', at);
   const amount = Math.max(0, Math.min(entry.amount, balanceOf(state)));
   const made = addEntry(state, {
     at: iso(at), day: entry.day, type: 'correction', amount: -amount, taskId: entry.taskId, tickId: entry.tickId,
@@ -1638,6 +1642,10 @@ function entryLine(state, e) {
     if (e.sub === 'graduation') return { icon: '🏅', kind: 'bonus', text: `Graduation gift: ${e.reason || name}` };
     return { icon: '🎁', kind: 'bonus', text: `Surprise from a grown-up: ${e.reason || 'well done'}` };
   }
+  if (e.type === 'pot') {
+    if (e.sub === 'grow') return { icon: '🌱', kind: 'pot', text: `My savings pot grew by ${fmtCoins(e.pot)} coins` };
+    return { icon: '🐷', kind: 'pot', text: e.amount < 0 ? 'Into my savings pot' : 'Out of my savings pot' };
+  }
   if (e.type === 'gift') return { icon: '🎁', kind: 'gift', text: `Coins from a grown-up${e.reason ? `: ${e.reason}` : ''}` };
   if (e.type === 'spend') {
     if (e.sub === 'open') return { icon: '📱', kind: 'open', text: `Opened the app (number ${e.reason || ''} that day)` };
@@ -1809,7 +1817,7 @@ export function dayView(state, day, now, { open } = {}) {
       undo = {
         tickId: tick.id, amount: cost,
         until: iso(new Date(new Date(tick.at).getTime() + UNDO_MINUTES * 60000)),
-        offered: undoWindow(tick, at) && balance + openCoins(state, tick.at) >= cost,
+        offered: undoWindow(tick, at) && balance + openCoins(state, tick.at) + potOf(state) >= cost,
       };
     }
     return {
@@ -2038,6 +2046,7 @@ export function tick(state, now) {
   }
 
   if (endTimers(state, at)) changed = true;
+  if (growPot(state, at)) changed = true;
   if (!state.meta.tag && foldHistory(state)) changed = true;      // with sync on, sync.js does this just before it shares
   // Fed while the device date was wrong: the pet's day starts again from now.
   if (new Date(state.pet.at).getTime() > at.getTime() + 60000) {
@@ -2373,6 +2382,12 @@ export function sanitize(input, now) {
     for (const k of ['name', 'ask', 'doneMeans']) if (fixed[k] === BED_FIXED[k]) fixed[k] = libById.get('bed')[k];
     if (fixed.active && st.lightsOut === ds.lightsOut) st.lightsOut = BED_FIXED.lightsOut;
   }
+  // Outside time and reading something he chose are on from the start now, and come on here too.
+  for (const x of from < 12 ? tasks : []) {
+    if (!['outside', 'read'].includes(x.id) || x.active || x.stage !== 'earning') continue;
+    delete x.offOn;
+    Object.assign(x, { active: true, activeFrom: m.lastSeenDay });
+  }
   for (const x of from < 8 ? tasks : []) {
     if (x.coins === COINS_BEFORE[x.id] && !x.coinsNext) x.coins = libById.get(x.id).coins;
   }
@@ -2499,6 +2514,19 @@ export function sanitize(input, now) {
     }
     let amount = Math.round(Number(e.amount));
     if (!Number.isFinite(amount)) amount = 0;
+    if (e.type === 'pot') {
+      const still = e.sub === 'grow' || e.sub === 'fix';          // these never were in the wallet
+      const pot = still ? clampInt(e.pot, 0, e.sub === 'grow' ? POT.most : 1e7, 0) : -amount;
+      if (!pot) {
+        note('A coin entry that could not be read was left out.');
+        continue;
+      }
+      if (still) amount = 0;
+      else e.sub = amount < 0 ? 'in' : 'out';
+      if (pot !== e.pot || amount !== e.amount) note('A coin entry had an amount that was not valid. It was put right.');
+      e.pot = pot;
+      e.amount = amount;
+    } else delete e.pot;
     if (e.type === 'earn' || e.type === 'bonus' || e.type === 'gift') {
       const raised = fixCoins(amount, 0);
       if (raised !== e.amount) note(`A coin entry of ${show(e.amount)} was changed to ${raised}. Every coin entry is 10 or more, in steps of 5.`);
@@ -2548,6 +2576,10 @@ export function sanitize(input, now) {
       const n = Number(a[k]);
       kept[k] = typeof a[k] === 'number' && Number.isInteger(n) && n >= 0 && n <= 1e7 ? n : 0;
       if (kept[k] !== a[k]) fine = false;
+    }
+    if (a.pot !== undefined) {
+      kept.pot = Number.isInteger(a.pot) && a.pot >= 0 && a.pot <= 1e7 ? a.pot : 0;
+      if (kept.pot !== a.pot) fine = false;
     }
     if (!fine) note('The totals of the older days had something that was not valid. It was put right.');
     s.archive = kept;
@@ -2830,7 +2862,15 @@ export function sanitize(input, now) {
   if (needed > 0) note(`${needed} ${needed === 1 ? 'item had' : 'items had'} a missing or repeated id and got a new one.`);
   if (m.deliveredSeq > m.seq) m.deliveredSeq = m.seq;
 
-  // ---- the wallet can never be below zero ----
+  // ---- the savings pot and the wallet can never be below zero ----
+  const inPot = potOf(s);
+  if (inPot < 0) {
+    addEntry(s, {
+      at: ledger.length ? ledger[ledger.length - 1].at : m.createdAt, day: m.lastSeenDay, type: 'pot', sub: 'fix', amount: 0, pot: -inPot,
+      by: 'app', hidden: true,
+    });
+    note('The savings pot added up to less than nothing. It was put right.');
+  }
   const balance = balanceOf(s);
   if (balance < 0) {
     addEntry(s, {

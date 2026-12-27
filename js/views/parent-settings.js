@@ -7,7 +7,7 @@
 import * as ui from '../ui.js';
 import * as time from '../time.js';
 import * as install from '../install.js';
-import { THEMES, LIMITS, bedtime } from '../defaults.js';
+import { THEMES, LIMITS, POT, bedtime } from '../defaults.js';
 import { saveSettings, startFresh, today } from '../rules.js';
 import { typicalDay } from '../shop.js';
 import { flags } from '../insight.js';
@@ -643,6 +643,7 @@ function notesCard(app) {
         'Homework waits for a grown-up. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'The app counts how often he opens it. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
+        'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs.',
         'No photo proof is asked for, ever.',
       ])));
 

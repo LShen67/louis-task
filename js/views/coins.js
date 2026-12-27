@@ -1,10 +1,13 @@
 // Louis Task: My coins.
 // The plain history from the engine, newest first, grouped by the day it happened,
-// with the balance and any coins "on their way" at the top. Nothing can be changed here.
+// with the balance and any coins "on their way" at the top, and his savings pot. Only the pot can be changed here.
 
 import * as ui from '../ui.js';
 import { history, earlierCoins, today, wallet, opensOn } from '../rules.js';
 import { levelView } from '../levels.js';
+import { potView, putIn, takeOut } from '../pot.js';
+import { POT } from '../defaults.js';
+import * as audio from '../audio.js';
 import { dayKey } from '../time.js';
 
 const h = ui.h;
@@ -36,12 +39,60 @@ function topCard(app, w) {
   }
   const o = opensOn(app.state, today(app.state, app.now()));
   card.append(h('div.co-top__life', { id: 'co-opens' },
-    h('p', null, 'You opened the app ' + (o.n === 1 ? 'once' : ui.fmt(o.n) + ' times') + ' today just to look. ' + o.free + ' times a day are free. After that each time costs ' + ui.coinsText(o.price) + '. When you do a task or feed your monster, it is always free.')));
+    h('p', null, (o.n ? 'You opened the app ' + (o.n === 1 ? 'once' : ui.fmt(o.n) + ' times') + ' today just to look. ' : 'You can open the app just to look. ') + o.free + ' times a day are free. After that each time costs ' + ui.coinsText(o.price) + '. When you do a task or feed your monster, it is always free.')));
   if (w.lifetime > 0) {
     card.append(h('div.co-top__life', null,
       h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far.')));
   }
   return card;
+}
+
+const AMOUNTS = [50, 100, 200, 500];
+
+/** Which coins? One tap moves them, and they can always go back the other way. */
+function openMove(app, into) {
+  const all = into ? wallet(app.state).balance : potView(app.state, app.now()).coins;
+  const sheet = ui.sheet({
+    title: into ? 'How many coins go in?' : 'How many coins come out?',
+    class: 'co-move',
+    body: [
+      h('p', null, into
+        ? 'You have ' + ui.coinsText(all) + ' in your wallet. You can take coins out of your pot at any time.'
+        : 'You have ' + ui.coinsText(all) + ' in your pot. Coins you take out do not help it grow this week.'),
+      h('div.co-move__amounts', null, [...AMOUNTS.filter((n) => n < all), all].map((n) => ui.button(n === all ? 'All ' + ui.fmt(n) : ui.fmt(n), {
+        kind: n === all ? 'ghost' : 'primary', id: 'co-move-' + (n === all ? 'all' : n),
+        label: (n === all ? 'All ' : '') + ui.coinsText(n),
+        onClick: () => {
+          if (moved) return;                                   // a second tap on the same button moves nothing more
+          const result = app.commit((state) => (into ? putIn : takeOut)(state, { coins: n, now: app.now() }));
+          moved = !!result.ok;
+          if (moved) audio.done();
+          app.toast(result.ok ? ui.coinsText(n) + (into ? ' are in your pot.' : ' are back in your wallet.') : result.message);
+          sheet.close();
+        },
+      }))),
+    ],
+    actions: [{ label: 'Leave them', kind: 'ghost', id: 'co-move-no' }],
+  });
+  let moved = false;
+}
+
+function potCard(app, w) {
+  const v = potView(app.state, app.now());
+  if (!v.coins && !w.balance) return null;
+  const rule = POT.grow + ' coins grow for every ' + POT.each + ' that stay in for a whole week, Monday to Sunday. ' + POT.most + ' a week at most.';
+  return ui.card({ class: 'co-pot', id: 'co-pot' },
+    h('div.co-pot__head', null,
+      h('span.co-pot__icon.emoji', { 'aria-hidden': 'true' }, '🐷'),
+      h('h2.co-pot__title', null, 'My savings pot'),
+      v.coins ? ui.coins(v.coins, { label: ui.coinsText(v.coins) + ' in your savings pot' }) : null),
+    h('p', { id: 'co-pot-next' }, v.next
+      ? '🌱 Leave them in, and ' + ui.coinsText(v.next.coins) + ' more grow on ' + ui.fmtDayLong(v.next.day) + '.'
+      : v.coins ? 'With ' + POT.each + ' coins or more in it, your pot grows.' : 'Put coins aside here, and more grow.'),
+    h('p.muted.small', null, rule),
+    h('div.btn-row', null,
+      w.balance ? ui.button('Put coins in', { id: 'co-pot-in', kind: v.coins ? 'ghost' : 'primary', onClick: () => openMove(app, true) }) : null,
+      v.coins ? ui.button('Take coins out', { id: 'co-pot-out', kind: 'ghost', onClick: () => openMove(app, false) }) : null));
 }
 
 /** Tasks that have become a habit. They pay no coins now, and he can be proud of them. */
@@ -63,6 +114,8 @@ export function render(app, root) {
   const w = wallet(app.state);
 
   body.append(topCard(app, w));
+  const pot = potCard(app, w);
+  if (pot) body.append(pot);
   const habits = graduatedSection(app);
   if (habits) body.append(habits);
 

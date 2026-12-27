@@ -480,6 +480,26 @@
   font-size: var(--fs-m);
   color: var(--ink-soft);
 }
+.co-pot__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.co-pot__icon {
+  font-size: var(--fs-xl);
+}
+.co-pot__title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-l);
+  font-weight: 600;
+}
+.co-move__amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
 .co-days {
   display: flex;
   flex-direction: column;

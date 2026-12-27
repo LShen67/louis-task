@@ -6,7 +6,7 @@ import {
   MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, shelfRoom, UNDO_MINUTES,
   appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn, countsAsEarned, oneScarf,
 } from './defaults.js';
-import { balanceOf } from './levels.js';
+import { balanceOf, potOf } from './levels.js';
 
 const REAL_SHELVES = ['today', 'week', 'big'];
 const MAX_PRICE = 100000;
@@ -167,15 +167,17 @@ export function goalView(state) {
   const reward = state.shop.goalRewardId ? findReward(state, state.shop.goalRewardId) : null;
   if (!reward) return null;
   const balance = balanceOf(state);
-  const have = Math.min(balance, reward.price);
-  const toGo = Math.max(0, reward.price - balance);
+  // What he puts aside counts too: saving never sets his goal back.
+  const all = balance + potOf(state);
+  const have = Math.min(all, reward.price);
+  const toGo = Math.max(0, reward.price - all);
   return {
     rewardId: reward.id, name: reward.name, icon: reward.icon, price: reward.price,
-    have, toGo, ready: toGo === 0,
+    have, toGo, ready: balance >= reward.price,
     percent: Math.round((have / Math.max(1, reward.price)) * 100),
     text: toGo === 0
-      ? `${fmtCoins(reward.price)} of ${fmtCoins(reward.price)}. You can get it now.`
-      : `${fmtCoins(balance)} of ${fmtCoins(reward.price)}. ${fmtCoins(toGo)} to go.`,
+      ? `${fmtCoins(reward.price)} of ${fmtCoins(reward.price)}. ${balance >= reward.price ? 'You can get it now.' : 'Take coins out of your pot to get it.'}`
+      : `${fmtCoins(all)} of ${fmtCoins(reward.price)}. ${fmtCoins(toGo)} to go.`,
   };
 }
 

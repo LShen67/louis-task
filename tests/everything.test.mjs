@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import * as rules from '../js/rules.js';
 import * as shop from '../js/shop.js';
 import * as pet from '../js/pet.js';
+import { putIn, takeOut, potView } from '../js/pot.js';
 import * as levels from '../js/levels.js';
 import * as insight from '../js/insight.js';
 import { FOODS, PET_ITEMS } from '../js/defaults.js';
@@ -48,6 +49,9 @@ function something(s, r, now) {
     () => shop.buy(s, { rewardId: any(s.shop.rewards).id, now, preview: r.chance(0.8) }),
     () => shop.handBack(s, { ticketId: any(s.shop.tickets).id, by: 'child', now }),
     () => shop.markGiven(s, { ticketId: any(s.shop.tickets).id, now }),
+    () => putIn(s, { coins: r.chance(0.3) ? balance(s) : r.pick([50, 100]), now }),
+    () => putIn(s, { coins: r.pick([50, 200]), now }),
+    () => takeOut(s, { coins: r.chance(0.3) ? levels.potOf(s) : r.pick([50, 100]), now }),
     () => rules.addCoins(s, { amount: r.pick([10, 50, 200]), now }),
     () => rules.takeBackAdded(s, { ledgerId: (rules.lastAdded(s, now) || {}).ledgerId, now }),
     () => rules.approveAll(s, { now }),
@@ -67,7 +71,7 @@ function something(s, r, now) {
 function look(s, now) {
   const seen = [
     rules.dayView(s, null, now), rules.history(s), rules.delivery(s), pet.petView(s, now), shop.shopView(s, now),
-    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now),
+    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now), potView(s, now),
   ];
   assert.doesNotMatch(JSON.stringify(seen), /NaN|undefined/);
 }
@@ -94,7 +98,8 @@ function play(seed, count) {
   if (count === 1) return;
   for (let i = 0; i < 4; i += 1) for (const d of devices) sync(cloud, d, now);
   const [a, b] = devices;
-  assert.deepEqual([balance(a.state), a.state.pet, a.state.opens, a.state.useful], [balance(b.state), b.state.pet, b.state.opens, b.state.useful]);
+  assert.deepEqual([balance(a.state), a.state.pet, a.state.opens, a.state.useful, levels.potOf(a.state)],
+    [balance(b.state), b.state.pet, b.state.opens, b.state.useful, levels.potOf(b.state)]);
 }
 
 test('everything: random days on one device keep the document sound', () => {

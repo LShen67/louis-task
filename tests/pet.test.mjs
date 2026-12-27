@@ -289,7 +289,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 11);
+  assert.equal(read.state.shop.set, 12);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -605,4 +605,21 @@ test('older data: a bedtime card with a time of its own follows lights-out, whic
   assert.deepEqual(load('19:30', 'In bed by 8:30'), ['19:30', 'In bed by {bedtime}', 'In bed by {bedtime} last night?'], 'a time a grown-up chose stays');
   assert.deepEqual(load('20:00', 'In bed by 8:30', false)[0], '20:00', 'nor does a card that is off change it');
   assert.deepEqual(load('20:00', 'Lights out')[1], 'Lights out');
+});
+
+test('older data: outside time and reading come on, once, and what is on, off or graduated otherwise stays', () => {
+  const load = (set, change) => {
+    const d = JSON.parse(JSON.stringify(setup()));
+    d.shop.set = set;
+    if (change) change((id) => d.tasks.find((t) => t.id === id));
+    const { state, notes } = rules.sanitize(d, at(MON, '09:00'));
+    assert.deepEqual(notes, []);
+    checkInvariants(state, at(MON, '09:00'));
+    return Object.fromEntries(state.tasks.map((t) => [t.id, t]));
+  };
+  const by = load(11);
+  assert.deepEqual([by.outside.active, by.outside.activeFrom, by.read.active, by.help.active, by.bag.active], [true, MON, true, false, false]);
+  assert.deepEqual([load(12).outside.active, load(12).read.active], [false, false], 'after that a grown-up decides');
+  const done = load(11, (t) => { Object.assign(t('read'), { stage: 'graduated', graduatedOn: MON }); t('outside').coins = 25; });
+  assert.deepEqual([done.read.active, done.outside.active, done.outside.coins], [false, true, 25]);
 });

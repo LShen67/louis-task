@@ -45,13 +45,13 @@ async function setupSteps(page, o) {
   await page.waitForSelector('#su-list-mine');
   check(o.tag + '"My list" is preselected', (await page.getAttribute('#su-list-mine', 'aria-pressed')) === 'true');
   const three = await L.words(page);
-  check(o.tag + 'step 3 names both lists with their typical day', /About 140 coins on a typical day/.test(three) && /About 90 coins on a typical day/.test(three));
+  check(o.tag + 'step 3 names both lists with their typical day', /About 160 coins on a typical day/.test(three) && /About 90 coins on a typical day/.test(three));
   if (o.gentle) {
     await page.click('#su-list-gentle');
     await page.waitForFunction(() => document.querySelector('#su-list-gentle').getAttribute('aria-pressed') === 'true');
     check(o.tag + 'Gentle start: six cards on, typical day about 90', /On from day one \(6\)/.test(await L.words(page)) && /about 90 coins/.test((await L.text(page, '#su-typical')) || ''));
   } else {
-    check(o.tag + 'My list: twelve cards on, five extras off', /On from day one \(12\)/.test(three) && /Extras, off for now \(5\)/.test(three));
+    check(o.tag + 'My list: fourteen cards on, three extras off', /On from day one \(14\)/.test(three) && /Extras, off for now \(3\)/.test(three));
   }
   await L.checkLayout(page, o.tag + 'setup step 3');
   await L.shot(page, o.tag + 'setup-3', true);
@@ -60,7 +60,7 @@ async function setupSteps(page, o) {
   // Step 4: the starter shop with its time-to-earn lines.
   await page.waitForSelector('#su-finish');
   const four = await L.words(page);
-  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 90 : 140) + ' coins a day').test(four) && /if he saves a third/.test(four) && /His pet: food, colours, hats, rooms and toys/.test(four));
+  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 90 : 160) + ' coins a day').test(four) && /if he saves a third/.test(four) && /His pet: food, colours, hats, rooms and toys/.test(four));
   await L.checkLayout(page, o.tag + 'setup step 4');
   await L.shot(page, o.tag + 'setup-4', true);
   await page.click('#su-finish');
@@ -70,7 +70,7 @@ async function setupSteps(page, o) {
   const s = await L.state(page);
   const on = s.tasks.filter((t) => t.active).map((t) => t.id);
   check(o.tag + 'setup is finished and saved', s.meta.setupDone === true && s.meta.welcomeDone === false && s.settings.childName === o.child && s.settings.friendName === 'Alex');
-  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 12), on.join(' '));
+  check(o.tag + 'the right cards are on', on.length === (o.gentle ? 6 : 14), on.join(' '));
   check(o.tag + 'every task pays 10 coins or more', s.tasks.every((t) => t.coins >= 10 && t.coins % 5 === 0));
   check(o.tag + 'screen time comes in 10 minutes, at most twice a day, and nothing is a thing to buy', s.shop.rewards.some((r) => r.id === 'r-screen' && r.active && r.perDay === 2 && /^10 minutes/.test(r.name)) && !s.shop.rewards.some((r) => /new |book|\bset$/i.test(r.name)));
   const done = await L.words(page);
