@@ -110,7 +110,7 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     help: ['One job you picked, finished.', 'A home works because everyone does a bit.'],
     bag: ['Books, homework, kit and water bottle in the bag.', 'Packing tonight makes tomorrow morning easy.'],
     read: ['Any reading you picked: chess books, comics, magazines.', 'Things you pick yourself are the best things to read.'],
-    bed: ['In bed by 8:30 in the evening. Collect the coins the next day.', "Sleep is when you grow and today's learning sticks."],
+    bed: ['In bed on time. Collect the coins the next day.', "Sleep is when you grow and today's learning sticks."],
   };
   for (const t of taskLibrary()) {
     assert.deepEqual([t.doneMeans, t.why], lines[t.id], t.id);
@@ -169,7 +169,7 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
 test('defaults: a new state has every part, and nothing else', () => {
   const now = at(MON, '08:00');
   const s = createState(now);
-  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'pet', 'records', 'opens', 'timer']);
+  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'pet', 'records', 'opens', 'useful', 'timer']);
   assert.equal(s.schema, 1);
   assert.equal(s.meta.createdAt, now.toISOString());
   assert.equal(s.meta.seq, 0);

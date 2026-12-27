@@ -309,31 +309,30 @@ export function openTaskSheet(app, taskId, opts) {
     }));
   }
 
-  /** Which length (when they pay differently), then how it went. */
+  /** How it went, for the whole time or, with one tap more, for a mini. */
   function drawAlready(card) {
     const t = card.timer;
     const lengths = t.type === 'music' && t.miniCoins !== t.fullCoins;
     const pick = (how) => tick(how, { already: true, variant: t.type === 'music' ? local.variant || 'full' : undefined });
     const body = [];
     if (lengths) {
-      const chips = ui.h('div.td-jobs', { role: 'group', 'aria-label': 'How long did you play?' });
-      for (const [id, minutes, coins] of [['full', t.fullMinutes, t.fullCoins], ['mini', t.miniMinutes, t.miniCoins]]) {
-        chips.append(ui.chip(`${ui.fmt(minutes)} minutes: ${ui.coinsText(coins)}`, {
-          on: local.variant === id, id: `td-length-${id}`,
+      // The whole time, unless he says otherwise.
+      const mini = local.variant === 'mini';
+      const say = (minutes, coins) => `${ui.plural(minutes, 'minute', 'minutes')}: ${ui.coinsText(coins)}`;
+      body.push(ui.h('div.td-facts', null, fact(card.icon, mini ? 'A mini' : 'The whole time', mini ? say(t.miniMinutes, t.miniCoins) : say(t.fullMinutes, t.fullCoins))),
+        ui.button(mini ? `No, it was the whole ${ui.plural(t.fullMinutes, 'minute', 'minutes')}` : `It was a mini (${say(t.miniMinutes, t.miniCoins)})`, {
+          kind: 'link', id: mini ? 'td-length-full' : 'td-length-mini',
           onClick: () => {
-            local.variant = id;
+            local.variant = mini ? 'full' : 'mini';
             redraw();
           },
         }));
-      }
-      body.push(ui.h('div.td-block', null, ui.h('p.td-block__title', null, 'How long did you play?'), chips));
     } else if (card.doneMeans) body.push(ui.h('div.td-facts', null, fact('✅', 'Done means', card.doneMeans)));
-    const ready = !lengths || !!local.variant;
     const acts = ui.h('div.td-acts');
     if (card.kind === 'fun') {
-      acts.append(ui.button('Done', { icon: '✅', big: true, block: true, id: 'td-done-fun', disabled: !ready, onClick: () => pick(null) }));
+      acts.append(ui.button('Done', { icon: '✅', big: true, block: true, id: 'td-done-fun', onClick: () => pick(null) }));
     } else {
-      acts.append(askHeader('How did it go?', 'td-help'), doneButtons({ disabled: !ready, onPick: pick }));
+      acts.append(askHeader('How did it go?', 'td-help'), doneButtons({ onPick: pick }));
     }
     acts.append(ui.button('Back', {
       kind: 'ghost', id: 'td-already-back',

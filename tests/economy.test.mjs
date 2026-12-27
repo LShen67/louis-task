@@ -50,7 +50,7 @@ test('economy 3.7: Gentle start pays at most 80 on a school day and 40 at the we
 });
 
 test('economy 3.7: all 16 tasks on pay at most 1,360 a week from tasks', () => {
-  // A perfect week with everything on. "In bed by 8:30" for a night is answered the next morning.
+  // A perfect week with everything on. The bedtime card for a night is answered the next morning.
   const state = setup({ all: true });
   for (let i = 0; i < 8; i += 1) {
     const day = addDays(MON, i);

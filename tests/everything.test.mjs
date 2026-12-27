@@ -35,7 +35,7 @@ function something(s, r, now) {
     () => rules.focusAlready(s, { taskId: 'focus', now }),
     () => rules.startTimer(s, { taskId, now, open: r.chance(0.5), replace: r.chance(0.5) }),
     () => rules.stopTimer(s, { now }),
-    () => { for (let i = 0; i < r.pick([1, 11]); i += 1) rules.countOpen(s, { now }); },
+    () => { for (let i = 0; i < r.pick([1, 11]); i += 1) rules.countOpen(s, { useful: r.chance(0.3), now }); },
     () => {
       const e = any(s.ledger.filter((x) => x.sub === 'open' && x.type === 'spend').slice(-3));
       if (e.id) rules.uncountOpen(s, { day: e.day, ledgerId: e.id, now });
@@ -94,7 +94,7 @@ function play(seed, count) {
   if (count === 1) return;
   for (let i = 0; i < 4; i += 1) for (const d of devices) sync(cloud, d, now);
   const [a, b] = devices;
-  assert.deepEqual([balance(a.state), a.state.pet, a.state.opens], [balance(b.state), b.state.pet, b.state.opens]);
+  assert.deepEqual([balance(a.state), a.state.pet, a.state.opens, a.state.useful], [balance(b.state), b.state.pet, b.state.opens, b.state.useful]);
 }
 
 test('everything: random days on one device keep the document sound', () => {

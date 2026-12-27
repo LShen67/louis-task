@@ -12,11 +12,11 @@ to the home screen of a tablet, phone or Chromebook.
 - **Today.** Picture cards for the morning, the afternoon and the evening. Tap a card when the job is done. Cards with a
   timer (teeth, music practice, the "look far away" eye break) run the timer first,
   or he taps "I have already done it" and the coins land at once.
-- **In bed by 8:30.** The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
+- **In bed on time.** The card says the lights-out time from Settings. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
-- **Opening the app.** It counts how often he opens it himself. Ten times a day are free, then each time costs 1 coin,
-  never with an empty wallet. An opening during which a grown-up types the PIN does not count. Grown-ups see the number on
+- **Opening the app.** It counts how often he opens it himself. When he ticks a task, runs a timer or feeds his pet it is
+  free. Just to look, ten times a day are free, then each time costs 1 coin, never with an empty wallet. An opening during which a grown-up types the PIN does not count. Grown-ups see the number on
   Home and in Week.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
   without a reminder earns gold stars, and stars help his pet grow. Three stars a day make a sunny day.

@@ -2,7 +2,8 @@
 // An opening begins when the app starts, or comes back after two minutes out of sight. It is his once one of his screens
 // has been on for 15 seconds, or is left after a few. A grown-up's PIN typed at any time during it makes it theirs: then it
 // does not count, and a coin it cost goes back. Loading the page again is still the same opening, and so is coming back to a
-// child after a short turn of another one.
+// child after a short turn of another one. When he does something in it (ticks, a timer, food for his pet) it is a useful one,
+// which is counted apart and never costs anything.
 
 const KEY = 'louis-task:opening';          // for as long as the app stays open
 const AWAY_MS = 2 * 60 * 1000;
@@ -11,11 +12,11 @@ const GLANCE_MS = 3 * 1000;
 
 /**
  * host: { kid(): whose page this is, now(): ms, his(): is one of his screens showing, busy(): is a timer of his running,
- *         here(): is a grown-up at it now, count() -> what rules.countOpen returned, back(counted, kid): it was a grown-up after all }
+ *         here(): is a grown-up at it now, count(useful) -> what rules.countOpen returned, back(counted, kid): that count was wrong }
  */
 export function createOpens(host) {
   let marks = {};                          // the last opening of each child: kid -> mark
-  let mark = null;                         // { kid, at, grown, counted }   counted: { day, ledgerId } once it has been
+  let mark = null;                         // { kid, at, grown, counted, did }   counted: { day, ledgerId, useful } once it has been
   let since = 0;                           // when one of his screens came on
 
   const save = () => {
@@ -24,14 +25,14 @@ export function createOpens(host) {
   const fresh = () => {
     const now = host.now();
     // Back to a timer he started: that is the same visit, however long he played.
-    return { kid: host.kid(), at: now, grown: host.here(), counted: host.busy() ? {} : null };
+    return { kid: host.kid(), at: now, grown: host.here(), counted: host.busy() ? {} : null, did: 0 };
   };
   const recent = (m) => !!m && Math.abs(host.now() - m.at) < AWAY_MS;
 
-  function count() {
-    const result = host.count();
+  function count(useful) {
+    const result = host.count(!!useful);
     if (!result || !result.ok) return;
-    mark.counted = { day: result.day, ledgerId: result.ledgerId };
+    mark.counted = { day: result.day, ledgerId: result.ledgerId, useful: !!useful };
     save();
   }
 
@@ -71,6 +72,20 @@ export function createOpens(host) {
       mark.at = host.now();
       since = 0;
       save();
+    },
+    /** He did something (n: 1), or took it back (-1). */
+    did(n) {
+      if (!mark || mark.grown) return;
+      mark.did = Math.max(0, (mark.did || 0) + n);           // what he takes back may be from an earlier opening
+      const { counted } = mark;
+      const useful = mark.did > 0;
+      if (counted && (!counted.day || !!counted.useful === useful)) save();
+      else {
+        mark.counted = null;
+        if (counted) host.back(counted, mark.kid);
+        if (useful) count(true);                          // otherwise it is only a look again, and counted as one in a moment
+        else save();
+      }
     },
     /** The PIN was right: a grown-up opened the app, or has it now. */
     grownup() {

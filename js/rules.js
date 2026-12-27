@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_FIXED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -1030,22 +1030,36 @@ export function takeBackAdded(state, { ledgerId, now } = {}) {
 // How often he opens the app
 // ---------------------------------------------------------------------------------------------------------------
 
+/** What he has done himself today and yesterday, as one number: ticks, a timer that runs, bites for his pet. */
+export function deeds(state, now) {
+  const t = appDay(state, toDate(now));
+  let n = (state.timer ? 1 : 0) + state.pet.bites;
+  for (const day of [t, addDays(t, -1)]) {
+    for (const list of Object.values((state.days[day] || EMPTY_DAY).ticks)) n += list.filter((x) => x.by === 'child' && !x.auto).length;
+  }
+  return n;
+}
+
 /**
- * He has opened the app himself. The first FREE_OPENS of a day are free; each one after that costs a coin. With an empty
+ * He has opened the app himself. When he does something in it (`useful`) that is all. Just to look, the first FREE_OPENS of a day are free; each one after that costs a coin. With an empty
  * wallet it is free as well: he can always come in to earn.
- * -> { ok, events: [], n, day, charged, ledgerId }
+ * -> { ok, events: [], n, day, charged, ledgerId, useful }
  */
-export function countOpen(state, { now } = {}) {
+export function countOpen(state, { useful, now } = {}) {
   const at = toDate(now);
   const day = appDay(state, at);
+  for (const list of [state.opens, state.useful]) for (const k of Object.keys(list)) if (diffDays(day, k) >= OPEN_DAYS) delete list[k];
+  if (useful) {
+    state.useful[day] = (state.useful[day] || 0) + 1;
+    return done([], { n: state.useful[day], day, charged: 0, ledgerId: null, useful: true });
+  }
   const n = (state.opens[day] || 0) + 1;
   state.opens[day] = n;
-  for (const k of Object.keys(state.opens)) if (diffDays(day, k) >= OPEN_DAYS) delete state.opens[k];
   const charged = n > FREE_OPENS && balanceOf(state) >= OPEN_PRICE ? OPEN_PRICE : 0;
   const entry = charged ? addEntry(state, {
     at: iso(at), day, type: 'spend', amount: -charged, by: 'app', sub: 'open', name: 'Opened the app', reason: String(n),
   }) : null;
-  return done([], { n, day, charged, ledgerId: entry ? entry.id : null });
+  return done([], { n, day, charged, ledgerId: entry ? entry.id : null, useful: false });
 }
 
 function giveBackOpen(state, entry, at) {
@@ -1061,19 +1075,20 @@ function openCoins(state, since) {
   return openCharges(state, since).reduce((n, e) => n - e.amount, 0);
 }
 
-/** It was a grown-up after all: the opening is not counted, and the coin goes back. */
-export function uncountOpen(state, { day, ledgerId, now } = {}) {
-  if (!state.opens[day]) return no('no-entry');
-  state.opens[day] -= 1;
-  if (!state.opens[day]) delete state.opens[day];
+/** It was a grown-up after all, or it turned out useful: the opening is not counted, and the coin goes back. */
+export function uncountOpen(state, { day, ledgerId, useful, now } = {}) {
+  const list = useful ? state.useful : state.opens;
+  if (!list[day]) return no('no-entry');
+  list[day] -= 1;
+  if (!list[day]) delete list[day];
   const entry = entryById(state, ledgerId);
   if (entry && entry.sub === 'open' && !entry.hidden) giveBackOpen(state, entry, toDate(now));
   return done([]);
 }
 
-/** { n, free, price } for one day. */
+/** { n: just to look, useful, free, price } for one day. */
 export function opensOn(state, day) {
-  return { n: (state.opens && state.opens[day]) || 0, free: FREE_OPENS, price: OPEN_PRICE };
+  return { n: (state.opens && state.opens[day]) || 0, useful: (state.useful && state.useful[day]) || 0, free: FREE_OPENS, price: OPEN_PRICE };
 }
 
 function loggedDay(entry) {
@@ -1913,7 +1928,7 @@ export function dayView(state, day, now, { open } = {}) {
 }
 
 /**
- * The "Last night" strip: yesterday's evening cards (and "In bed by 8:30") that have no answer yet.
+ * The "Last night" strip: yesterday's evening cards (and the bedtime card) that have no answer yet.
  * It is open until tonight's Goodnight starts. Answer with completeTask({ taskId, day: view.day, how })
  * or skipTask({ taskId, day: view.day, reason: 'not-last-night' }).
  * `answered` lists what he answered here in the last 10 minutes, newest first, so a wrong tap can be put right:
@@ -2352,6 +2367,12 @@ export function sanitize(input, now) {
     if (!bed.active) Object.assign(bed, { active: true, activeFrom: m.lastSeenDay });
     settleTask(bed);
   }
+  // The bedtime card follows lights-out now. Where that was still the time the app starts with, the card had the right one.
+  const fixed = from === 9 ? tasks.find((x) => x.id === 'bed' && x.name === BED_FIXED.name) : null;
+  if (fixed) {
+    for (const k of ['name', 'ask', 'doneMeans']) if (fixed[k] === BED_FIXED[k]) fixed[k] = libById.get('bed')[k];
+    if (fixed.active && st.lightsOut === ds.lightsOut) st.lightsOut = BED_FIXED.lightsOut;
+  }
   for (const x of from < 8 ? tasks : []) {
     if (x.coins === COINS_BEFORE[x.id] && !x.coinsNext) x.coins = libById.get(x.id).coins;
   }
@@ -2740,9 +2761,11 @@ export function sanitize(input, now) {
   for (const o of mo.owned) if (o.paint !== OWN_PAINT && !has(o.paint, 'paint')) o.paint = OWN_PAINT;
 
   // ---- how often he opened the app ----
-  const opens = {};
-  for (const [day, n] of Object.entries(isObj(s.opens) ? s.opens : {})) if (isDayKey(day) && Number(n) >= 1) opens[day] = clampInt(n, 1, 9999, 1);
-  s.opens = opens;
+  for (const key of ['opens', 'useful']) {
+    const list = {};
+    for (const [day, n] of Object.entries(isObj(s[key]) ? s[key] : {})) if (isDayKey(day) && Number(n) >= 1) list[day] = clampInt(n, 1, 9999, 1);
+    s[key] = list;
+  }
 
   // ---- records ----
   if (!isObj(s.records)) {

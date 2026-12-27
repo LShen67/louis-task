@@ -10,6 +10,7 @@ import { mergeInto, sharedOf } from '../js/merge.js';
 import { addDays } from '../js/time.js';
 import { weekSummary, digest } from '../js/insight.js';
 import * as shop from '../js/shop.js';
+import { feed } from '../js/pet.js';
 import { coins, family, settle } from './devices.mjs';
 import { MON, TUE, at, plus, ok, setup, checkInvariants } from './kit.test.mjs';
 
@@ -72,11 +73,12 @@ test('opens: numbers from long ago are let go, and odd ones are put right', () =
 function device() {
   const kept = new Map();
   globalThis.sessionStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) };
-  const d = { n: 0, t: at(MON, '09:00'), his: true, here: false, timer: false, kid: 'main', opens: null, kept };
+  const d = { n: 0, useful: 0, t: at(MON, '09:00'), his: true, here: false, timer: false, kid: 'main', opens: null, kept };
   d.load = () => {
     d.opens = createOpens({
       kid: () => d.kid, now: () => d.t.getTime(), his: () => d.his, busy: () => d.timer, here: () => d.here,
-      count: () => { d.n += 1; return { ok: true, day: MON, ledgerId: null }; }, back: () => { d.n -= 1; },
+      count: (useful) => { if (useful) d.useful += 1; else d.n += 1; return { ok: true, day: MON, ledgerId: null }; },
+      back: (counted) => { if (counted.useful) d.useful -= 1; else d.n -= 1; },
     });
     d.opens.start();
   };
@@ -197,4 +199,68 @@ test('opens: Week knows the number of every week it can show, and says nothing o
   assert.equal(weekSummary(state, addDays(MON, 182)).opens, 7);
   delete state.opens[addDays(MON, 20)];
   assert.equal(digest(state, addDays(MON, 20)).opens, 0, 'a day he stayed away');
+});
+
+test('opens: when he does something it is a useful one, whenever that was, and is counted apart', () => {
+  const d = device();
+  d.wait(5);
+  d.opens.did(1);
+  d.wait(60);
+  assert.deepEqual([d.n, d.useful], [0, 1]);
+  d.away(300);
+  d.wait(20);
+  assert.deepEqual([d.n, d.useful], [1, 1], 'just a look');
+  d.opens.did(3);
+  assert.deepEqual([d.n, d.useful], [0, 2], 'and then he fed his pet');
+  d.opens.did(1);
+  d.opens.did(-1);
+  assert.deepEqual([d.n, d.useful], [0, 2]);
+  d.opens.grownup();
+  assert.deepEqual([d.n, d.useful], [0, 1], 'a PIN makes it theirs all the same');
+  // Ticking and taking it back is no way to look for nothing.
+  d.away(300);
+  d.opens.did(1);
+  d.opens.did(-1);
+  d.wait(20);
+  assert.deepEqual([d.n, d.useful], [1, 1]);
+  // Taking back something from an earlier opening does not weigh on this one.
+  d.away(300);
+  d.opens.did(-1);
+  d.opens.did(1);
+  d.wait(20);
+  assert.deepEqual([d.n, d.useful], [1, 2]);
+});
+
+test('opens: useful ones never cost anything, and Week and Home know both numbers', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 10, now: at(MON, '08:00') }));
+  const now = at(MON, '09:00');
+  for (let i = 0; i < 20; i += 1) assert.equal(ok(rules.countOpen(state, { useful: true, now })).charged, 0);
+  for (let i = 0; i < 11; i += 1) ok(rules.countOpen(state, { now }));
+  assert.equal(balance(state), 9);
+  const { opens, looks } = weekSummary(state, MON);
+  assert.deepEqual([opens, looks, digest(state, MON).opens, digest(state, MON).looks], [31, 11, 31, 11]);
+  ok(rules.uncountOpen(state, { day: MON, useful: true, ledgerId: null, now }));
+  assert.equal(rules.opensOn(state, MON).useful, 19);
+  checkInvariants(state, at(MON, '09:01'));
+});
+
+test('opens: ticks, a running timer and food are things he did; what a grown-up adds is not', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 100, now: at(MON, '08:00') }));
+  let was = rules.deeds(state, at(MON, '09:00'));
+  const more = (now) => { const n = rules.deeds(state, now); const by = n - was; was = n; return by; };
+  ok(rules.startTimer(state, { taskId: 'violin', now: at(MON, '09:00') }));
+  assert.equal(more(at(MON, '09:00')), 1);
+  ok(rules.completeTask(state, { taskId: 'violin', how: 'solo', now: at(MON, '09:11') }));
+  assert.equal(more(at(MON, '09:11')), 0, 'the timer became a tick');
+  const chess = ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '09:12') }));
+  assert.equal(more(at(MON, '09:12')), 1);
+  ok(rules.undoTick(state, { tickId: chess.tickId, now: at(MON, '09:13') }));
+  assert.equal(more(at(MON, '09:13')), -1);
+  ok(feed(state, { foodId: 'apple', now: at(MON, '09:14') }));
+  assert.equal(more(at(MON, '09:14')), 1);
+  ok(rules.completeTask(state, { taskId: 'play', by: 'parent', now: at(MON, '09:15') }));
+  ok(rules.skipTask(state, { taskId: 'piano', reason: 'tired', now: at(MON, '09:16') }));
+  assert.equal(more(at(MON, '09:16')), 0);
 });

@@ -46,11 +46,12 @@ function cellFor(state, task, day, today) {
   return { ...base, status: 'blank' };
 }
 
-/** How often he opened the app from one day to another. null when that was before the app began to count. */
+/** How often he opened the app from one day to another: { opens, looks: just to look }. null before the app began to count. */
 function opensBetween(state, from, to) {
-  const days = Object.keys(state.opens || {});
-  if (!days.some((day) => day <= to)) return null;
-  return days.filter((day) => day >= from && day <= to).reduce((n, day) => n + state.opens[day], 0);
+  const lists = [state.opens || {}, state.useful || {}];
+  if (!lists.some((x) => Object.keys(x).some((day) => day <= to))) return { opens: null, looks: null };
+  const [looks, useful] = lists.map((x) => Object.keys(x).filter((day) => day >= from && day <= to).reduce((n, day) => n + x[day], 0));
+  return { opens: looks + useful, looks };
 }
 
 /** The numbers of a week: sunny days, solo stars, coins earned and coins spent (plus a few more). */
@@ -84,8 +85,7 @@ export function weekSummary(state, monday) {
     if (countsAsEarned(e)) earned += e.amount;
     else if (e.type === 'spend' || e.type === 'refund') spent -= e.amount;
   }
-  const opens = opensBetween(state, monday, end);
-  return { opens, sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
+  return { ...opensBetween(state, monday, end), sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
 }
 
 /**
@@ -310,7 +310,7 @@ export function digest(state, theDay) {
   return {
     day, dayName: isDayKey(day) ? weekdayName(day, true) : '',
     did, solo, reminded, waiting, skipped, focusSessions,
-    opens: opensBetween(state, day, day),
+    ...opensBetween(state, day, day),
     coins: Math.max(0, coins), sunny: !!d.sunny, restDay: !!d.restDay,
     sentence,
   };

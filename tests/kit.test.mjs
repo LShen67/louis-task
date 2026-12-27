@@ -137,7 +137,7 @@ const TIMES = {
 
 /**
  * Plays a whole day as well as it can be played: every scheduled card ticked "by myself", homework approved,
- * three focus sessions. "In bed by 8:30" belongs to the next morning and is left alone.
+ * three focus sessions. The bedtime card belongs to the next morning and is left alone.
  * Returns the coins earned from tasks for that day (bonuses are not counted).
  */
 export function playFullDay(state, day, opts = {}) {

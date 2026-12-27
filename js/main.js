@@ -89,9 +89,12 @@ const app = {
    */
   commit(fn, opts) {
     const wasSetUp = isSetUp();
+    const before = hisDeeds();
     let result;
     try {
       result = fn(app.state);
+      const more = hisDeeds() - before;
+      if (more && !lockState.unlocked) opens.did(more);
     } catch (err) {
       console.error('[app] commit failed', err);
       afterCommit(wasSetUp, opts);
@@ -534,18 +537,25 @@ const opens = createOpens({
   busy: () => !!(app.state && app.state.timer),
   his: () => opensHis(),
   here: () => lockState.unlocked || lockState.preview,
-  count: () => {
-    const result = app.commit((state) => engine.rules.countOpen(state, { now: app.now() }), { silent: true });
-    if (result.ok && leaving) unsaid = result;           // he is told when he comes back
-    else if (result.ok) sayOpen(result);
+  count: (useful) => {
+    const result = app.commit((state) => engine.rules.countOpen(state, { useful, now: app.now() }), { silent: true });
+    if (!result.ok || useful) return result;
+    if (leaving) unsaid = result;                        // he is told when he comes back
+    else sayOpen(result);
     return result;
   },
   back: (counted, kid) => {
     const undo = (state) => engine.rules.uncountOpen(state, { ...counted, now: app.now() });
+    if (counted.ledgerId && !lockState.unlocked) app.toast('Your coin is back: this time you did something.', { ms: 6000 });
     if (kid === engine.kids.id()) app.commit(undo, { silent: true });
     else if (engine.kids.has(kid)) engine.kids.open(kid, app.now()).write(undo);
   },
 });
+/** What he has done so far, to see whether an opening was a useful one. */
+function hisDeeds() {
+  try { return isSetUp() ? engine.rules.deeds(app.state, app.now()) : 0; } catch (err) { return 0; }
+}
+
 /** Is one of his screens on, with no grown-up at it? */
 function opensHis() {
   return !!(document.visibilityState === 'visible' || leaving) && !switching && !!app.state && isSetUp() && !!app.state.meta.welcomeDone
@@ -558,9 +568,9 @@ let unsaid = null;
 function sayOpen(result) {
   if (result.charged) {
     timeRender(false);
-    app.toast('You opened the app ' + result.n + ' times today. This time cost 1 coin.', { ms: 6000 });
+    app.toast('You opened the app ' + result.n + ' times today just to look. That was 1 coin. Do a task or feed your monster, and it comes back.', { ms: 9000 });
   } else if (result.n === engine.rules.opensOn(app.state, result.day).free) {
-    app.toast('That was your last free opening today. The next one costs 1 coin.', { ms: 6000 });
+    app.toast('That was your last free look today. Opening the app to do a task is always free.', { ms: 8000 });
   }
 }
 

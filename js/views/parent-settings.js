@@ -7,7 +7,7 @@
 import * as ui from '../ui.js';
 import * as time from '../time.js';
 import * as install from '../install.js';
-import { THEMES, LIMITS } from '../defaults.js';
+import { THEMES, LIMITS, bedtime } from '../defaults.js';
 import { saveSettings, startFresh, today } from '../rules.js';
 import { typicalDay } from '../shop.js';
 import { flags } from '../insight.js';
@@ -45,7 +45,7 @@ export function timeFields(opts) {
     const parts = time.parts(values);
     sleep.textContent = 'Sleep window: ' + win.text + '.';
     sleep.classList.toggle('is-outside', !win.ok);
-    derived.textContent = 'Goodnight mode runs from ' + ui.fmtTime(parts.goodnight) + ' to ' + ui.fmtTime(parts.morning)
+    derived.textContent = 'The bedtime card says "In bed by ' + bedtime(values) + '". Goodnight mode runs from ' + ui.fmtTime(parts.goodnight) + ' to ' + ui.fmtTime(parts.morning)
       + '. The shop is open from ' + ui.fmtTime(parts.shopOpen) + ' to ' + ui.fmtTime(parts.shopClose) + '.';
   };
   const change = (key) => (value) => {
@@ -642,14 +642,14 @@ function notesCard(app) {
         'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo an entry in Week within 7 days.',
         'Homework waits for a grown-up. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
-        'The app counts how often he opens it. An opening during which your PIN is typed is yours and does not count.',
+        'The app counts how often he opens it. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
         'No photo proof is asked for, ever.',
       ])));
 
   const never = fold('note-never', 'What this app will never do',
     bullets([
       'Pay less than 10 coins for a task. The floor is checked when a task is saved, every time the app loads, and when a backup is imported.',
-      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he opens the app more than 10 times in a day (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
+      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he opens the app more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
       'Pay before the task, or raise a price on the day.',
       'Ask anything of him late in the evening while Goodnight mode is on. Evening cards are asked about the next morning for full coins, and a grown-up can add anything else in Week.',
       'Send notifications or reminders, or ask him to come back.',

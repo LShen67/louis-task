@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 9];
+export const FORMAT = [SCHEMA, REWARD_SET, 10];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -459,6 +459,7 @@ function mergeShared(b, m, t) {
     medals: [...new Set([...t.records.medals, ...m.records.medals])].sort((x, y) => x - y),
   };
   s.opens = joinOpens(base.opens, m.opens, t.opens);
+  s.useful = joinOpens(base.useful, m.useful, t.useful);
   const doc = clone(s);
   countOnce(doc, mineNew, swapped);
   const { trip, wear } = doc.pet;

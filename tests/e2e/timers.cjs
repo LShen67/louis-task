@@ -261,10 +261,12 @@ L.run(async (browser) => {
     await L.checkLayout(p4, 'violin sheet');
     await L.shot(p4, 'already-violin');
     await p4.click('#td-already');
-    check('already: violin asks how long first', (await p4.locator('#td-done-solo').isDisabled()) && (await p4.locator('#td-length-full').count()) === 1);
+    check('already: violin counts the whole time, and a mini is one tap more', (await p4.locator('#td-done-solo').isEnabled()) && /The whole time/.test(await L.text(p4, '.sheet')) && /It was a mini \(5 minutes: 10 coins\)/.test(await L.text(p4, '#td-length-mini')));
     await p4.click('#td-already-back');
     check('already: "Back" shows the timer again', (await p4.locator('.sheet #td-start').count()) === 1);
     await p4.click('#td-already');
+    await p4.click('#td-length-mini');
+    check('already: a slip there can be put right', /A mini/.test(await L.text(p4, '.sheet')) && (await p4.locator('#td-length-full').count()) === 1);
     await p4.click('#td-length-full');
     await L.checkLayout(p4, 'already, how long');
     await L.shot(p4, 'already-length');
@@ -288,7 +290,7 @@ L.run(async (browser) => {
 
     await openCard('brush-am');
     await p4.click('#td-already');
-    check('already: teeth do not ask for a length', (await p4.locator('#td-length-full').count()) === 0);
+    check('already: teeth know no mini', (await p4.locator('#td-length-mini').count()) === 0);
     await p4.click('#td-done-reminded');
     await p4.waitForFunction(() => window.ltApp.wallet().balance === 35);
     check('already: teeth pay their 10', true);
@@ -341,7 +343,7 @@ L.run(async (browser) => {
     await p5.click('#td-card-piano');
     check('a session as short as its mini says one length', /5 minutes in all/.test(await L.words(p5)) && !/mini/.test(await L.text(p5, '.sheet')));
     await p5.click('#td-already');
-    check('and asks for no length', (await p5.locator('#td-length-full').count()) === 0);
+    check('and offers no mini', (await p5.locator('#td-length-mini').count()) === 0);
     await L.closeSheets(p5);
     await L.showCard(p5, 'maths');
     await p5.click('#td-card-maths');

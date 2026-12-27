@@ -40,12 +40,12 @@ async function flow(browser, size, tag) {
   await again();
   await stay();
   await L.forward(page, 1100, 200);
-  check(tag + 'the 10th is the last free one, and he is told', (await n()) === 10 && (await balance()) === 20 && /last free opening today/.test(await page.locator('body').innerText()));
+  check(tag + 'the 10th is the last free one, and he is told', (await n()) === 10 && (await balance()) === 20 && /last free look today/.test(await page.locator('body').innerText()));
 
   await again();
   await stay();
   await L.forward(page, 1100, 300);
-  check(tag + 'the 11th costs a coin, and he is told', (await n()) === 11 && (await balance()) === 19 && /This time cost 1 coin/.test(await page.locator('body').innerText()));
+  check(tag + 'the 11th costs a coin, and he is told', (await n()) === 11 && (await balance()) === 19 && /times today just to look\. That was 1 coin/.test(await page.locator('body').innerText()));
   check(tag + 'the wallet on the page follows', (await L.text(page, '[data-wallet-n]')).trim() === '19', await L.text(page, '[data-wallet-n]'));
   await L.shot(page, tag + 'opens-toast');
   await page.reload();
@@ -57,13 +57,13 @@ async function flow(browser, size, tag) {
   await page.evaluate(() => window.ltApp.go('#/coins'));
   await page.waitForFunction(() => window.ltApp.route.name === 'coins');
   const coins = await L.words(page);
-  check(tag + 'My coins says how often, and what it costs', /You opened the app 11 times today\. The first 10 times each day are free\. After that each time costs 1 coin\./.test(coins) && /Opened the app \(number 11 that day\)/.test(coins));
+  check(tag + 'My coins says how often, and what it costs', /You opened the app 11 times today just to look\. 10 times a day are free\. After that each time costs 1 coin\./.test(coins) && /Opened the app \(number 11 that day\)/.test(coins));
   await L.checkLayout(page, tag + 'My coins');
   await L.shot(page, tag + 'opens-coins', true);
 
   await L.unlock(page, '#/parent');
   check(tag + 'a grown-up who comes in then makes it theirs: the coin is back', (await n()) === 10 && (await balance()) === 20);
-  check(tag + 'Home says how often he opened it today', /he opened the app 10 times/.test(await L.text(page, '#home-digest-sum')));
+  check(tag + 'Home says how often he opened it today', /he opened the app 10 times \(10 just to look\)/.test(await L.text(page, '#home-digest-sum')));
   await page.evaluate(() => window.ltApp.go('#/parent/week'));
   await page.waitForSelector('#wk-opens');
   check(tag + 'and Week adds it up', /10/.test(await L.text(page, '#wk-opens')));
@@ -92,9 +92,23 @@ async function flow(browser, size, tag) {
   await look('visible');
   await page.waitForTimeout(300);
   check(tag + 'a short look: counted as he leaves, told and shown when he is back', (await n()) === had[0] + 1 && (await balance()) === had[1] - 1
-    && /This time cost 1 coin/.test(await page.locator('body').innerText()) && Number(await L.text(page, '[data-wallet-n]')) === had[1] - 1, JSON.stringify([had, await n(), await balance(), await L.text(page, '[data-wallet-n]')]));
-  const last = await n();
+    && /That was 1 coin/.test(await page.locator('body').innerText()) && Number(await L.text(page, '[data-wallet-n]')) === had[1] - 1, JSON.stringify([had, await n(), await balance(), await L.text(page, '[data-wallet-n]')]));
 
+  // The next look costs a coin; then he ticks a task: the coin is back, and it is a useful opening.
+  await again();
+  await stay();
+  await L.forward(page, 1100, 300);
+  const look2 = [await n(), await balance()];
+  await page.evaluate(() => window.ltApp.go('#/today'));
+  await page.click('#td-fun-chess');
+  await page.click('.sheet #td-done-fun');
+  await page.waitForTimeout(500);
+  const s = await L.state(page);
+  check(tag + 'a tick makes it a useful opening: the coin is back', (await n()) === look2[0] - 1 && s.useful[MON] === 1 && (await balance()) === look2[1] + 10 + 1
+    && /Your coin is back/.test(await page.locator('body').innerText()), JSON.stringify([look2, await n(), await balance(), s.useful]));
+  await L.clearMoment(page);
+
+  const last = await n();
   await L.jumpTo(page, L.at(MON, '19:30'));
   await page.evaluate(() => window.ltApp.go('#/today'));
   await stay();

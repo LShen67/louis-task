@@ -104,7 +104,7 @@ test('last night: a card already ticked in the evening, with its timer, is not a
   bad(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', now: at(TUE, '07:05') }), 'already-done');
 });
 
-test('last night: "In bed by 8:30" is answered only the next morning, never at night', () => {
+test('last night: the bedtime card is answered only the next morning, never at night', () => {
   const state = setup({ all: true });
   const evening = at(MON, '18:45');
   const c = rules.dayView(state, MON, evening).fun.find((x) => x.taskId === 'bed');
@@ -122,7 +122,7 @@ test('last night: "In bed by 8:30" is answered only the next morning, never at n
   const now = at(TUE, '07:05');
   const strip = rules.lastNight(state, now);
   assert.deepEqual(strip.cards.map((x) => x.taskId), ['brush-pm', 'help', 'bag', 'read', 'bed']);
-  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed by 8:30 last night?');
+  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed by 8:00 last night?');
   assert.deepEqual(strip.cards.find((x) => x.taskId === 'read').answers.map((a) => a.how), [null], 'a fun card has one yes');
   const r = ok(rules.completeTask(state, { taskId: 'bed', day: MON, now }));
   assert.equal(r.events[0].amount, 10);
@@ -134,7 +134,7 @@ test('last night: "In bed by 8:30" is answered only the next morning, never at n
   checkInvariants(state, now, []);
 });
 
-test('last night: "Pack my bag" is asked after Sunday to Thursday, "In bed by 8:30" after every night', () => {
+test('last night: "Pack my bag" is asked after Sunday to Thursday, the bedtime card after every night', () => {
   const state = setup({ all: true });
   ok(rules.tick(state, at(SAT, '07:00')));
   // Friday night is not a school night: no bag to ask about on Saturday morning.
@@ -216,7 +216,7 @@ test('"not yet": whether he can tick the card again himself', () => {
   assert.equal(can('maths', MON, at(MON, '21:00')), true, 'with Goodnight off he has until midnight');
 });
 
-test('last night: "In bed by 8:30" can be collected all the next day, and a late night costs nothing', () => {
+test('last night: the bedtime coins can be collected all the next day, and a late night costs nothing', () => {
   const day = (late) => {
     const state = setup({ tasksOn: ['brush-am', 'bed'] });
     const r = ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
@@ -234,9 +234,21 @@ test('last night: "In bed by 8:30" can be collected all the next day, and a late
 
 test('last night: a card with a new name is asked about by that name', () => {
   const state = setup({ tasksOn: ['brush-am', 'bed'] });
-  ok(rules.saveTask(state, { task: { id: 'bed', name: 'In bed by 8:30', note: 'x' }, now: at(MON, '08:00') }));
-  assert.equal(state.tasks.find((t) => t.id === 'bed').ask, 'In bed by 8:30 last night?', 'the same name changes nothing');
+  ok(rules.saveTask(state, { task: { id: 'bed', note: 'x' }, now: at(MON, '08:00') }));
+  assert.equal(state.tasks.find((t) => t.id === 'bed').ask, 'In bed by {bedtime} last night?', 'another change leaves the question');
   ok(rules.saveTask(state, { task: { id: 'bed', name: 'In bed by 9:00' }, now: at(MON, '08:00') }));
   ok(rules.tick(state, at(TUE, '07:00')));
   assert.equal(rules.lastNight(state, at(TUE, '07:05')).cards.find((c) => c.taskId === 'bed').question, 'In bed by 9:00 last night?');
+});
+
+test('last night: the bedtime card says the lights-out time from Settings', () => {
+  const state = setup({ tasksOn: ['brush-am', 'bed'] });
+  const card = () => rules.dayView(state, MON, at(MON, '09:00')).fun.find((c) => c.taskId === 'bed');
+  assert.equal(card().name, 'In bed by 8:00');
+  ok(rules.saveSettings(state, { patch: { lightsOut: '20:30' }, now: at(MON, '09:00') }));
+  assert.equal(card().name, 'In bed by 8:30');
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(rules.lastNight(state, at(TUE, '07:05')).cards.find((c) => c.taskId === 'bed').question, 'In bed by 8:30 last night?');
+  ok(rules.completeTask(state, { taskId: 'bed', day: MON, now: at(TUE, '07:06') }));
+  assert.equal(rules.history(state)[0].text, 'In bed by 8:30');
 });

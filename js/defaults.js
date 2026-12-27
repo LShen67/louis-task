@@ -21,7 +21,7 @@ export const SOLO_STEPS = [10, 30, 70, 130, 210];
 /** Sunny-day totals that are kept as medals (they are no longer shown). */
 export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 
-/** He opens the app this many times a day for nothing; after that each time costs OPEN_PRICE, while he has coins. */
+/** He can open the app just to look this many times a day for nothing; after that it costs OPEN_PRICE, while he has coins. */
 export const FREE_OPENS = 10;
 export const OPEN_PRICE = 1;
 export const OPEN_DAYS = 400;         // how many days the numbers are kept: longer than the days in Week
@@ -259,20 +259,27 @@ export function coinWord(n) {
   return `${fmtCoins(n)} ${Math.abs(n) === 1 ? 'coin' : 'coins'}`;
 }
 
-/** Fills '{friend}' and '{child}' in a line with the names typed at setup. */
+/** Lights-out as he would say it: '20:30' -> '8:30'. */
+export function bedtime(settings) {
+  const [h, m] = String((settings && settings.lightsOut) || '20:00').split(':');
+  return `${Number(h) % 12 || 12}:${m}`;
+}
+
+/** Fills '{friend}' and '{child}' in a line with the names typed at setup, and '{bedtime}' with the lights-out time. */
 export function fillNames(text, settings) {
   const s = settings || {};
   const friend = cleanText(s.friendName, LIMITS.friendName);
   const child = cleanText(s.childName, LIMITS.childName);
   return String(text || '')
     .replace(/\{friend\}/g, friend || 'a friend')
+    .replace(/\{bedtime\}/g, bedtime(s))
     .replace(/\{child\}/g, child || 'you');
 }
 
 /** The name to show for a task. Task 9 is stored as 'Play with {friend}': "Play together" when no name is set. */
 export function taskName(task, settings) {
   if (!task) return '';
-  const name = String(task.name || '');
+  const name = String(task.name || '').replace(/\{bedtime\}/g, bedtime(settings));
   if (!name.includes('{friend}')) return name;
   const friend = cleanText(settings && settings.friendName, LIMITS.friendName);
   if (!friend) return name.trim() === 'Play with {friend}' ? 'Play together' : name.replace(/\{friend\}/g, 'a friend');
@@ -436,11 +443,11 @@ export function taskLibrary() {
       past: 'read something you chose',
     }),
     // On the Fun shelf, so a late night costs no star and no "All done": there are only coins to collect the next day.
-    task('bed', 'In bed by 8:30', '🌙', 'fun', 'evening', 10, {
+    task('bed', 'In bed by {bedtime}', '🌙', 'fun', 'evening', 10, {
       nextDayOnly: true,
-      doneMeans: 'In bed by 8:30 in the evening. Collect the coins the next day.',
+      doneMeans: 'In bed on time. Collect the coins the next day.',
       why: "Sleep is when you grow and today's learning sticks.",
-      ask: 'In bed by 8:30 last night?',
+      ask: 'In bed by {bedtime} last night?',
       past: 'were in bed on time',
       active: true,
     }),
@@ -455,6 +462,8 @@ export const CUTLERY_BEFORE = 'Use knife and fork';
 export const COINS_BEFORE = { chess: 10, play: 10 };
 /** What the bedtime card was called before, when it was off at first. One with this name gets the present card, switched on. */
 export const BED_BEFORE = 'In bed on time';
+/** For a short time the bedtime card had a time of its own. Now it says the lights-out time from Settings. */
+export const BED_FIXED = { name: 'In bed by 8:30', ask: 'In bed by 8:30 last night?', doneMeans: 'In bed by 8:30 in the evening. Collect the coins the next day.', lightsOut: '20:30' };
 /** How long piano and violin were before. A saved card that still has these times gets the present ones. */
 export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
@@ -495,7 +504,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 9;
+export const REWARD_SET = 10;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -650,7 +659,8 @@ export function createState(now) {
     monsters: { companionId: null, owned: [], eggs: 0, floorReached: 0, flagsReached: 0, stage: 0, hats: [], wearing: null },
     pet: newPet(d),
     records: { bestRun: 0, medals: [] },
-    opens: {},                 // day -> how many times he opened the app himself (opens.js)
+    opens: {},                 // day -> how many times he opened the app himself just to look (opens.js)
+    useful: {},                // day -> how many times he opened it and did something
     timer: null,
   };
 }
