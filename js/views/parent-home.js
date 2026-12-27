@@ -175,6 +175,7 @@ function digestCard(app, mem, day) {
       h('p.muted.small', null, '"Not today" costs nothing. It is here only so you know.')));
   }
   const bits = [ui.coinsText(dg.coins) + (isToday ? ' so far' : '')];
+  bits.push('he opened the app ' + (dg.opens === 1 ? 'once' : ui.fmt(dg.opens) + ' times'));
   if (dg.sunny) bits.push('a sunny day');
   if (dg.restDay) bits.push('a rest day');
   card.append(h('p.muted.small', { id: 'home-digest-sum' }, bits.join(' · ')));

@@ -212,8 +212,8 @@ test('week: the My Week grid, one row a task and one cell a day', () => {
   }
 
   // The summary: sunny days, solo stars, coins earned and spent, beside his own last week.
-  assert.deepEqual(w.summary, { sunnyDays: 1, soloStars: 2, earned: 85, spent: 0, ticks: 6, focusSessions: 2, recorded: 2 });
-  assert.deepEqual(w.last, { sunnyDays: 0, soloStars: 0, earned: 0, spent: 0, ticks: 0, focusSessions: 0, recorded: 0 });
+  assert.deepEqual(w.summary, { sunnyDays: 1, soloStars: 2, earned: 85, spent: 0, ticks: 6, focusSessions: 2, opens: 0, recorded: 2 });
+  assert.deepEqual(w.last, { sunnyDays: 0, soloStars: 0, earned: 0, spent: 0, ticks: 0, focusSessions: 0, opens: 0, recorded: 0 });
   assert.equal(w.hasLast, false);
   assert.equal(w.caption, '1 sunny day this week');
   assert.deepEqual([w.hasPrev, w.hasNext, w.prevMonday, w.nextMonday], [false, false, addDays(MON, -7), addDays(MON, 7)]);
@@ -491,4 +491,11 @@ test('week line: says what is worth a look, at most two tasks, and nothing befor
   assert.ok(line.taskIds.length <= 2 && line.taskIds.includes('piano'), JSON.stringify(line));
   assert.match(line.text, /^Worth a look: .*Play piano \(1 of the last/);
   assert.ok(!/brush|homework/i.test(line.text));
+});
+
+test('week: a card for one date is in the week of that date only', () => {
+  const state = setup();
+  const card = ok(rules.saveTask(state, { task: { name: 'Thank you card', repeat: { type: 'once', date: MON } }, now: at(MON, '08:00') })).task;
+  const shown = (day) => insight.weekView(state, day, at(addDays(MON, 21), '09:00')).rows.some((r) => r.taskId === card.id);
+  assert.deepEqual([shown(MON), shown(addDays(MON, 21))], [true, false]);
 });

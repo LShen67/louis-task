@@ -158,6 +158,16 @@ async function grownUps(browser) {
   await page.waitForFunction(() => !document.querySelector('.sheet'));
   check('a date to come is named in the message', /It is on his list on .*16 Jan/.test(await L.words(page)));
 
+  await page.locator('button:has-text("Add a task")').first().click();
+  await page.waitForSelector('#task-name');
+  await page.fill('#task-name', 'Tidy my room');
+  await page.locator('#task-more summary').click();
+  await page.fill('#task-step-labels', 'Bed, Toys, Floor');
+  await page.click('#task-save');
+  await page.waitForFunction(() => !document.querySelector('.sheet'));
+  const tidy = (await L.state(page)).tasks.find((t) => t.name === 'Tidy my room');
+  check('step names that were typed are steps', tidy.steps === 3 && tidy.stepLabels.join() === 'Bed,Toys,Floor', JSON.stringify([tidy.steps, tidy.stepLabels]));
+
   await open('piano');
   await page.locator('#task-more summary').click();
   for (let i = 0; i < 5; i += 1) await page.locator('#task-length-box button').last().click();

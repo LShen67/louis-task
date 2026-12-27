@@ -8,6 +8,7 @@ import * as ui from './ui.js';
 import * as audio from './audio.js';
 import * as install from './install.js';
 import { initUpdates } from './update.js';
+import { createOpens } from './opens.js';
 
 const THEMES = ['lagoon', 'mint', 'deepsea'];
 const IDLE_LOCK_MS = 2 * 60 * 1000;      // the grown-up area locks after 2 minutes idle
@@ -160,6 +161,7 @@ const app = {
     /** The PIN pad calls this after a correct PIN. Goes on to the route that was asked for. */
     unlock(next) {
       lockState.unlocked = true;
+      opens.grownup();
       touch();
       if (lockState.preview) setPreview(false);
       const r = app.route || {};
@@ -317,7 +319,8 @@ const app = {
 
     /** Setup of one more child is given up: back to the others. */
     cancel() {
-      const back = app.kids.list().filter((k) => !k.here)[0];
+      const others = app.kids.list().filter((k) => !k.here);
+      const back = others.find((k) => k.id === engine.kids.openId()) || others[0];
       if (!back) return;
       const draft = engine.kids.isDraft();
       app.kids.choose(back.id, { grownup: true, to: '#/parent/settings' });      // still unlocked, unless it was left alone
@@ -407,6 +410,7 @@ function afterCommit(wasSetUp, opts) {
   if (!wasSetUp && isSetUp()) {
     // Setup has just finished: the grown-up is at the device, so keep the area open for them.
     lockState.unlocked = true;
+    opens.grownup();
     touch();
     askToPersist();
   }
@@ -523,6 +527,28 @@ function syncFromStorage() {
   return true;
 }
 
+// How often he opens the app himself (opens.js).
+const opens = createOpens({
+  kid: () => engine.kids.id(),
+  now: () => Date.now(),
+  busy: () => !!(app.state && app.state.timer),
+  his: () => !!(document.visibilityState === 'visible' || leaving) && !switching && !!app.state && isSetUp() && !!app.state.meta.welcomeDone
+    && !lockState.unlocked && !!shown && shown.area === 'child' && !['who', 'goodnight', 'welcome'].includes(shown.name),
+  count: () => {
+    const result = app.commit((state) => engine.rules.countOpen(state, { now: app.now() }), { silent: true });
+    if (!result.ok || leaving) return result;
+    if (result.charged) {
+      timeRender(false);
+      app.toast('You opened the app ' + result.n + ' times today. This time cost 1 coin.', { ms: 6000 });
+    } else if (result.n === engine.rules.opensOn(app.state, result.day).free) {
+      app.toast('That was your last free opening today. The next one costs 1 coin.', { ms: 6000 });
+    }
+    return result;
+  },
+  back: (counted) => { app.commit((state) => engine.rules.uncountOpen(state, { ...counted, now: app.now() }), { silent: true }); },
+});
+let leaving = false;
+
 function touch() {
   lastActivity = Date.now();
 }
@@ -612,6 +638,7 @@ function scheduleMinute() {
 
 function onVisible() {
   if (!app.state) return;
+  opens.visible();                         // before the tick, which may end a timer
   const longAway = !!hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS;
   hiddenAt = 0;
   if (holdUntil) {
@@ -643,6 +670,11 @@ function onVisible() {
 
 function onHidden() {
   if (!app.state) return;
+  if (!hiddenAt) {
+    leaving = true;
+    opens.hidden();
+    leaving = false;
+  }
   hiddenAt = Date.now();
   if (lockState.unlocked && Date.now() >= holdUntil) app.parent.lock();
   if (app.sync) app.sync.hidden();
@@ -1203,7 +1235,9 @@ async function boot() {
 
   lastPin = JSON.stringify(app.state.pin || null);
   restorePreview();
+  opens.start();
   restorePass();
+  if (lockState.unlocked) opens.grownup();
   runTick();
   if (app.kids.several()) asking = !chosen && engine.kids.asks();
   if (!asking) engine.kids.arrived();
@@ -1222,6 +1256,7 @@ async function boot() {
   window.addEventListener('resize', syncBannerHeight);
   setInterval(checkDeadlines, 5000);
   setInterval(watchFocusTimer, 1000);
+  setInterval(opens.beat, 1000);
   scheduleMinute();
 
   try {

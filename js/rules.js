@@ -12,7 +12,7 @@ import {
 import {
   SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
-  ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
+  FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
   REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
@@ -421,6 +421,7 @@ function undoCost(state, { tick, day, taskId }) {
   const caused = state.ledger.filter((e) => e.type === 'bonus' && e.cause === tick.id && !isReversed(state, e.id));
   const rest = caused.length ? factsWithout(state, day, taskId, tick) : null;
   const stands = (e) => (e.sub === 'sunChest' && rest.qualifies)
+    || (e.sub === 'captain' && rest.soloCount >= Math.min(3, rest.counted.length))
     || (e.sub === 'allDone' && rest.qualifies && rest.allTicked);
   const bonuses = caused.filter((e) => !stands(e));
   const total = (ownLive ? ownLive.amount : 0) + bonuses.reduce((s, e) => s + e.amount, 0);
@@ -1023,6 +1024,47 @@ export function takeBackAdded(state, { ledgerId, now } = {}) {
   return done(finish(state, at, [], true), { amount });
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// How often he opens the app
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * He has opened the app himself. The first FREE_OPENS of a day are free; each one after that costs a coin. With an empty
+ * wallet it is free as well: he can always come in to earn.
+ * -> { ok, events: [], n, day, charged, ledgerId }
+ */
+export function countOpen(state, { now } = {}) {
+  const at = toDate(now);
+  const day = appDay(state, at);
+  const n = (state.opens[day] || 0) + 1;
+  state.opens[day] = n;
+  for (const k of Object.keys(state.opens)) if (diffDays(day, k) >= OPEN_DAYS) delete state.opens[k];
+  const charged = n > FREE_OPENS && balanceOf(state) >= OPEN_PRICE ? OPEN_PRICE : 0;
+  const entry = charged ? addEntry(state, {
+    at: iso(at), day, type: 'spend', amount: -charged, by: 'app', sub: 'open', name: 'Opened the app', reason: String(n),
+  }) : null;
+  return done([], { n, day, charged, ledgerId: entry ? entry.id : null });
+}
+
+/** It was a grown-up after all: the opening is not counted, and the coin goes back. */
+export function uncountOpen(state, { day, ledgerId, now } = {}) {
+  if (!state.opens[day]) return no('no-entry');
+  state.opens[day] -= 1;
+  if (!state.opens[day]) delete state.opens[day];
+  const entry = entryById(state, ledgerId);
+  if (entry && entry.sub === 'open' && !entry.hidden) {
+    const at = toDate(now);
+    entry.hidden = true;
+    addEntry(state, { at: iso(at), day: entry.day, type: 'refund', amount: -entry.amount, by: 'app', sub: 'open', ref: entry.id, name: entry.name, hidden: true });
+  }
+  return done([]);
+}
+
+/** { n, free, price } for one day. */
+export function opensOn(state, day) {
+  return { n: (state.opens && state.opens[day]) || 0, free: FREE_OPENS, price: OPEN_PRICE };
+}
+
 function loggedDay(entry) {
   try { return dayKey(entry.at); } catch { return entry.day; }
 }
@@ -1283,8 +1325,7 @@ export function saveTask(state, { task: src, now } = {}) {
   }
   if (src.active !== undefined) {
     const on = !!src.active;
-    if (on && !draft.active) draft.activeFrom = t;
-    draft.active = on;
+    switchTask(draft, on, t);
   }
   settleTask(draft);
   // His questions and praise say what the card was called: under a new name they are made from that name.
@@ -1294,8 +1335,19 @@ export function saveTask(state, { task: src, now } = {}) {
   }
   if (state.timer && state.timer.taskId === existing.id && draft.timer.type !== state.timer.type) state.timer = null;
   Object.assign(existing, draft);
+  if (!draft.offOn) delete existing.offOn;
   settleToday(state, at);
   return done([], { task: existing, notes, coinsFrom, created: false });
+}
+
+/** Off and on again on the same day is a slip of the finger: the task goes on as if nothing had happened. */
+function switchTask(task, on, day) {
+  if (!on && task.active) task.offOn = day;
+  if (on && !task.active) {
+    if (task.offOn !== day) task.activeFrom = day;
+    delete task.offOn;
+  }
+  task.active = on;
 }
 
 /** Switches a task on or off. Switching on takes effect today; ticks already made stay. */
@@ -1305,8 +1357,7 @@ export function setTaskActive(state, { taskId, active, now } = {}) {
   if (!task) return no('no-task');
   const on = !!active;
   if (on && task.stage === 'graduated') return no('graduated');
-  if (on && !task.active) task.activeFrom = appDay(state, at);
-  task.active = on;
+  switchTask(task, on, appDay(state, at));
   settleToday(state, at);
   return done([], { task });
 }
@@ -1422,6 +1473,14 @@ export function saveSettings(state, { patch, now } = {}) {
       if (!THEMES.some((th) => th.id === v)) return bad('Pick one of the three themes.');
       next.theme = v;
     }
+  }
+  const day = appDay(state, at);
+  const was = state.settings;
+  if (next.schoolHoliday === true && !was.schoolHoliday) next.holidaySince = day;
+  if (next.schoolHoliday === false && was.schoolHoliday) {
+    const last = addDays(day, -1);
+    if (was.holidaySince && was.holidaySince <= last) next.holidays = [...(was.holidays || []), [was.holidaySince, last]].slice(-20);
+    delete was.holidaySince;
   }
   Object.assign(state.settings, next);
   if (focus) state.settings.focus = focus;
@@ -1553,6 +1612,7 @@ function entryLine(state, e) {
   }
   if (e.type === 'gift') return { icon: '🎁', kind: 'gift', text: `Coins from a grown-up${e.reason ? `: ${e.reason}` : ''}` };
   if (e.type === 'spend') {
+    if (e.sub === 'open') return { icon: '📱', kind: 'open', text: `Opened the app (number ${e.reason || ''} that day)` };
     if (e.hatId) return { icon: '🎩', kind: 'hat', text: `Hat: ${name}` };
     if (e.foodId) return { icon: (FOODS.find((f) => f.id === e.foodId) || FOODS[0]).icon, kind: 'food', text: `Food: ${name}` };
     const trip = TRIPS.find((x) => x.id === tripOf(e));
@@ -2083,6 +2143,11 @@ export function sanitize(input, now) {
     note('The school days were not valid and were set to Monday to Friday.');
     st.schoolDays = [...ds.schoolDays];
   } else st.schoolDays = days;
+  if (st.holidaySince !== undefined && !(st.schoolHoliday && isDayKey(st.holidaySince))) delete st.holidaySince;
+  if (st.holidays !== undefined) {
+    st.holidays = (Array.isArray(st.holidays) ? st.holidays : []).filter((x) => Array.isArray(x) && x.length === 2 && x.every(isDayKey) && x[0] <= x[1]).slice(-20);
+    if (!st.holidays.length) delete st.holidays;
+  }
   for (const k of ['schoolHoliday', 'autoApprove', 'goodnight', 'sound']) {
     if (typeof st[k] !== 'boolean') {
       note(`The "${k}" setting was not valid and was set again.`);
@@ -2253,6 +2318,7 @@ export function sanitize(input, now) {
       if (t.createdOn !== undefined && t.createdOn !== null) fixed('the start day');
       t.createdOn = startDayKey;
     }
+    if (t.offOn !== undefined && (t.active || !isDayKey(t.offOn))) delete t.offOn;
     if (!isDayKey(t.activeFrom)) t.activeFrom = t.active ? t.createdOn : null;
     if (typeof t.custom !== 'boolean') t.custom = !base;
     t.order = Number.isFinite(Number(t.order)) ? Number(t.order) : 1000 + index;
@@ -2659,6 +2725,11 @@ export function sanitize(input, now) {
   }
   s.pet = tidy;
   for (const o of mo.owned) if (o.paint !== OWN_PAINT && !has(o.paint, 'paint')) o.paint = OWN_PAINT;
+
+  // ---- how often he opened the app ----
+  const opens = {};
+  for (const [day, n] of Object.entries(isObj(s.opens) ? s.opens : {})) if (isDayKey(day) && Number(n) >= 1) opens[day] = clampInt(n, 1, 9999, 1);
+  s.opens = opens;
 
   // ---- records ----
   if (!isObj(s.records)) {

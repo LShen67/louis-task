@@ -239,7 +239,7 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
   let lastSeq = 0;
   for (const e of state.ledger) {
     assert.ok(Number.isInteger(e.amount), `entry ${e.id} is whole coins`);
-    assert.equal(Math.abs(e.amount) % 5, 0, `entry ${e.id} is a multiple of 5`);
+    if (e.sub !== 'open') assert.equal(Math.abs(e.amount) % 5, 0, `entry ${e.id} is a multiple of 5`);
     running += e.amount;
     if (!shared) assert.ok(running >= 0, `the balance went below zero at ${e.id}`);
     assert.ok(!ids.has(e.id), `ledger id ${e.id} is used twice`);

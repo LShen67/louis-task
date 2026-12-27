@@ -251,9 +251,12 @@ function openTaskForm(app, taskId) {
           p.timer = { type: 'music', fullMinutes: d.fullMinutes, miniMinutes: Number(old.miniMinutes) || 5, miniCoins: Number(old.miniCoins) || MIN_COINS };
         } else p.timer = { type: 'none' };
       }
-      if (isNew || dirty.has('steps')) p.steps = d.steps;
+      const names = d.stepLabels.split(',').map((x) => x.trim()).filter(Boolean);
+      // Names that were typed are steps, also when the number beside them was left as it was.
+      const steps = dirty.has('stepLabels') ? Math.min(6, Math.max(d.steps, names.length)) : d.steps;
       if (isNew || dirty.has('stepLabels') || dirty.has('steps')) {
-        p.stepLabels = d.stepLabels.split(',').map((x) => x.trim()).filter(Boolean).slice(0, d.steps);
+        p.steps = steps;
+        p.stepLabels = names.slice(0, steps);
       }
     }
     if (isNew || dirty.has('doneMeans')) p.doneMeans = d.doneMeans;

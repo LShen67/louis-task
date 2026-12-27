@@ -453,3 +453,33 @@ test('schedule: moving the last open card to the things he just does makes the d
   ok(rules.graduateTask(state, { taskId: 'violin', now: at(MON, '16:01') }));
   assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone', 'graduation']);
 });
+
+test('schedule: a task switched off and on again the same day keeps its past', () => {
+  const state = setup({ tasksOn: ['brush-am', 'bed'] });
+  ok(rules.tick(state, at(WED, '07:40')));
+  for (const set of [(active) => rules.setTaskActive(state, { taskId: 'bed', active, now: at(WED, '07:41') }), (active) => rules.saveTask(state, { task: { id: 'bed', active }, now: at(WED, '07:42') })]) {
+    ok(set(false));
+    ok(set(true));
+    assert.ok(rules.lastNight(state, at(WED, '07:45')).cards.some((c) => c.taskId === 'bed'));
+  }
+  assert.equal(state.tasks.find((t) => t.id === 'bed').offOn, undefined);
+  // On again on another day, it starts afresh.
+  ok(rules.setTaskActive(state, { taskId: 'bed', active: false, now: at(WED, '08:00') }));
+  assert.deepEqual(rules.sanitize(JSON.parse(JSON.stringify(state)), at(WED, '08:00')).notes, []);
+  ok(rules.tick(state, at(FRI, '07:00')));
+  ok(rules.setTaskActive(state, { taskId: 'bed', active: true, now: at(FRI, '07:01') }));
+  assert.equal(state.tasks.find((t) => t.id === 'bed').activeFrom, FRI);
+});
+
+test('schedule: the school holiday switch leaves the days before and after it alone', () => {
+  const state = setup();
+  const has = (day) => isScheduled(state, state.tasks.find((t) => t.id === 'maths'), day);
+  ok(rules.tick(state, at(TUE, '07:00')));
+  ok(rules.saveSettings(state, { patch: { schoolHoliday: true }, now: at(TUE, '07:01') }));
+  assert.deepEqual([MON, TUE, WED].map(has), [true, false, false]);
+  ok(rules.tick(state, at(THU, '07:00')));
+  ok(rules.saveSettings(state, { patch: { schoolHoliday: false }, now: at(THU, '07:01') }));
+  assert.deepEqual([MON, TUE, WED, THU, FRI].map(has), [true, false, false, true, true]);
+  const copy = rules.sanitize(JSON.parse(JSON.stringify(state)), at(THU, '08:00'));
+  assert.deepEqual([copy.notes, copy.state.settings], [[], state.settings]);
+});

@@ -169,6 +169,11 @@ function wipe(kid) {
   looks.delete(kid);
 }
 
+/** The child who was open before a new one was begun. */
+export function openId() {
+  return read().open;
+}
+
 /** A document for one more child: the same PIN and the same family times as the child who is open now. */
 export function blank(state, now) {
   const next = createState(toDate(now));

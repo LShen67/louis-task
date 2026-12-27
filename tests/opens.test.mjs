@@ -1,0 +1,141 @@
+// How often he opens the app: whose opening it is, ten free ones a day, and the coin after that.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import * as rules from '../js/rules.js';
+import { FREE_OPENS } from '../js/defaults.js';
+import { createOpens } from '../js/opens.js';
+import { mergeInto, sharedOf } from '../js/merge.js';
+import { weekSummary, digest } from '../js/insight.js';
+import { MON, TUE, at, plus, ok, setup, checkInvariants } from './kit.test.mjs';
+
+const balance = (s) => rules.wallet(s).balance;
+
+test('opens: ten a day are free, then each costs a coin, and a new day starts again', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 10, now: at(MON, '08:00') }));
+  assert.equal(FREE_OPENS, 10);
+  for (let i = 1; i <= 10; i += 1) assert.deepEqual([ok(rules.countOpen(state, { now: at(MON, '09:00') })).n, balance(state)], [i, 10]);
+  const more = ok(rules.countOpen(state, { now: at(MON, '10:00') }));
+  assert.deepEqual([more.n, more.charged, balance(state)], [11, 1, 9]);
+  assert.equal(rules.history(state)[0].text, 'Opened the app (number 11 that day)');
+  assert.equal(weekSummary(state, MON).opens, 11);
+  assert.equal(digest(state, MON).opens, 11);
+  checkInvariants(state, at(MON, '10:01'));
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(ok(rules.countOpen(state, { now: at(TUE, '07:01') })).charged, 0);
+  assert.equal(rules.opensOn(state, TUE).n, 1);
+});
+
+test('opens: an empty wallet never goes below zero, and he can still come in', () => {
+  const state = setup();
+  for (let i = 0; i < 15; i += 1) ok(rules.countOpen(state, { now: at(MON, '09:00') }));
+  assert.deepEqual([rules.opensOn(state, MON).n, balance(state), state.ledger.length], [15, 0, 0]);
+});
+
+test('opens: when it was a grown-up after all, it is not counted and the coin goes back', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 10, now: at(MON, '08:00') }));
+  let last;
+  for (let i = 0; i < 11; i += 1) last = ok(rules.countOpen(state, { now: at(MON, '09:00') }));
+  assert.equal(balance(state), 9);
+  ok(rules.uncountOpen(state, { day: last.day, ledgerId: last.ledgerId, now: at(MON, '09:01') }));
+  assert.deepEqual([rules.opensOn(state, MON).n, balance(state)], [10, 10]);
+  assert.equal(rules.history(state).length, 1, 'nothing of it is in his history');
+  checkInvariants(state, at(MON, '09:02'));
+});
+
+test('opens: two devices add up', () => {
+  const base = setup();
+  const copy = () => JSON.parse(JSON.stringify(base));
+  const [a, b] = [copy(), copy()];
+  for (let i = 0; i < 3; i += 1) ok(rules.countOpen(a, { now: at(MON, '09:00') }));
+  for (let i = 0; i < 4; i += 1) ok(rules.countOpen(b, { now: at(MON, '09:00') }));
+  assert.equal(mergeInto(b, sharedOf(base), sharedOf(a), at(MON, '10:00')).state.opens[MON], 7);
+});
+
+test('opens: numbers from long ago are let go, and odd ones are put right', () => {
+  const state = setup();
+  state.opens = { '2026-01-01': 4 };
+  ok(rules.countOpen(state, { now: at(MON, '09:00') }));
+  assert.deepEqual(state.opens, { [MON]: 1 });
+  const doc = JSON.parse(JSON.stringify(state));
+  doc.opens = { [MON]: 'cat', rubbish: 3, [TUE]: 2 };
+  assert.deepEqual(rules.sanitize(doc, at(TUE, '09:00')).state.opens, { [TUE]: 2 });
+});
+
+/** opens.js with a clock and a screen of its own. */
+function device() {
+  const kept = new Map();
+  globalThis.sessionStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) };
+  const d = { n: 0, t: at(MON, '09:00'), his: true, timer: false, kid: 'main', opens: null, kept };
+  d.load = () => {
+    d.opens = createOpens({
+      kid: () => d.kid, now: () => d.t.getTime(), his: () => d.his, busy: () => d.timer,
+      count: () => { d.n += 1; return { ok: true, day: MON, ledgerId: null }; }, back: () => { d.n -= 1; },
+    });
+    d.opens.start();
+  };
+  d.wait = (seconds) => { for (let i = 0; i < seconds; i += 1) { d.t = plus(d.t, 1); d.opens.beat(); } };
+  d.away = (seconds) => { d.opens.hidden(); d.t = plus(d.t, seconds); d.opens.visible(); };
+  d.load();
+  return d;
+}
+
+test('opens: his after 15 seconds, once for each opening', () => {
+  const d = device();
+  d.wait(14);
+  assert.equal(d.n, 0);
+  d.wait(60);
+  assert.equal(d.n, 1);
+  d.away(60);
+  d.wait(60);
+  assert.equal(d.n, 1, 'a minute away is the same opening');
+  d.away(121);
+  d.wait(20);
+  assert.equal(d.n, 2);
+  d.opens.hidden();
+  d.load();
+  d.wait(20);
+  assert.equal(d.n, 2, 'loading the page again is not a new opening');
+  d.kept.clear();
+  d.load();
+  d.wait(20);
+  assert.equal(d.n, 3, 'closed and opened again: it is');
+  d.away(200);
+  d.wait(5);
+  d.opens.hidden();
+  assert.equal(d.n, 4, 'a short look counts when he leaves');
+});
+
+test('opens: not his when a grown-up types the PIN, before or after it was counted', () => {
+  const d = device();
+  d.his = false;                                        // the PIN pad
+  d.wait(40);
+  d.opens.grownup();
+  d.his = true;
+  d.wait(60);
+  assert.equal(d.n, 0);
+  d.away(300);
+  d.wait(20);
+  assert.equal(d.n, 1, 'the next time is his');
+  d.his = false;
+  d.wait(5);
+  d.opens.grownup();
+  assert.equal(d.n, 0, 'and is taken back when a grown-up comes in');
+});
+
+test('opens: coming back to his own timer is the same visit; another child has openings of their own', () => {
+  const d = device();
+  d.wait(20);
+  d.timer = true;
+  d.away(900);
+  d.wait(60);
+  assert.equal(d.n, 1);
+  d.timer = false;
+  d.kid = 'k2';
+  d.load();
+  d.wait(20);
+  assert.equal(d.n, 2);
+});

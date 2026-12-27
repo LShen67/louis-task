@@ -77,7 +77,9 @@ export function weekSummary(state, monday) {
     if (countsAsEarned(e)) earned += e.amount;
     else if (e.type === 'spend' || e.type === 'refund') spent -= e.amount;
   }
-  return { sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
+  let opens = 0;
+  for (let i = 0; i < 7; i += 1) opens += (state.opens && state.opens[addDays(monday, i)]) || 0;
+  return { opens, sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
 }
 
 /**
@@ -202,6 +204,7 @@ export function weekView(state, monday, now) {
     const touched = cells.some((c) => c.status !== 'off' && c.status !== 'blank');
     const on = task.active && task.stage === 'earning';
     if (!on && !touched) continue;
+    if (!touched && task.repeat.type === 'once' && (task.repeat.date < mon || task.repeat.date > addDays(mon, 6))) continue;
     rows.push({
       taskId: task.id, name: taskName(task, state.settings), icon: task.icon, kind: task.kind,
       active: !!task.active, stage: task.stage, coins: task.coins,
@@ -301,6 +304,7 @@ export function digest(state, theDay) {
   return {
     day, dayName: isDayKey(day) ? weekdayName(day, true) : '',
     did, solo, reminded, waiting, skipped, focusSessions,
+    opens: (state.opens && state.opens[day]) || 0,
     coins: Math.max(0, coins), sunny: !!d.sunny, restDay: !!d.restDay,
     sentence,
   };

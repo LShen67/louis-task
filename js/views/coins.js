@@ -3,7 +3,7 @@
 // with the balance and any coins "on their way" at the top. Nothing can be changed here.
 
 import * as ui from '../ui.js';
-import { history, earlierCoins, today, wallet } from '../rules.js';
+import { history, earlierCoins, today, wallet, opensOn } from '../rules.js';
 import { levelView } from '../levels.js';
 import { dayKey } from '../time.js';
 
@@ -34,6 +34,9 @@ function topCard(app, w) {
       ui.coins(w.pending, { pending: true, plus: true }),
       h('p', null, 'on their way. A grown-up will take a look.')));
   }
+  const o = opensOn(app.state, today(app.state, app.now()));
+  card.append(h('div.co-top__life', { id: 'co-opens' },
+    h('p', null, 'You opened the app ' + (o.n === 1 ? 'once' : ui.fmt(o.n) + ' times') + ' today. The first ' + o.free + ' times each day are free. After that each time costs ' + ui.coinsText(o.price) + '.')));
   if (w.lifetime > 0) {
     card.append(h('div.co-top__life', null,
       h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far.')));

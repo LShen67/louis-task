@@ -13,7 +13,7 @@ import { sanitize, settleDays } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 7];
+export const FORMAT = [SCHEMA, REWARD_SET, 9];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
@@ -232,6 +232,19 @@ function joinMonsters(b, m, t) {
   return out;
 }
 
+/** How often he opened the app: what each device counted since they last agreed is added up. */
+function joinOpens(b, m, t) {
+  const out = {};
+  for (const day of new Set([...Object.keys(m || {}), ...Object.keys(t || {})])) {
+    const here = (m || {})[day] || 0;
+    const there = (t || {})[day] || 0;
+    const was = (b || {})[day] || 0;
+    const n = b ? here + there - was : Math.max(here, there);
+    if (n > 0) out[day] = n;
+  }
+  return out;
+}
+
 function joinPet(b, m, t) {
   const out = fields(b, m, t);
   const was = b ? b.bites : Math.min(m.bites, t.bites);
@@ -440,6 +453,7 @@ function mergeShared(b, m, t) {
     ...fields(base.records, m.records, t.records), bestRun: Math.max(m.records.bestRun || 0, t.records.bestRun || 0),
     medals: [...new Set([...t.records.medals, ...m.records.medals])].sort((x, y) => x - y),
   };
+  s.opens = joinOpens(base.opens, m.opens, t.opens);
   const doc = clone(s);
   countOnce(doc, mineNew, swapped);
   const { trip, wear } = doc.pet;

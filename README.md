@@ -15,6 +15,9 @@ to the home screen of a tablet, phone or Chromebook.
 - **In bed by 8:30.** The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
+- **Opening the app.** It counts how often he opens it himself. Ten times a day are free, then each time costs 1 coin,
+  never with an empty wallet. An opening during which a grown-up types the PIN does not count. Grown-ups see the number on
+  Home and in Week.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
   without a reminder earns gold stars, and stars help his pet grow. Three stars a day make a sunny day.
 - **Today.** Only what is left to do now. What comes later today, and what is finished, is folded away underneath.
@@ -160,6 +163,7 @@ node tests/e2e/first-run.cjs
 | `js/ui.js`, `js/audio.js`, `js/install.js`, `js/update.js` | shared interface helpers, sounds made in the browser, install help, new versions |
 | `js/time.js`, `js/defaults.js`, `js/rules.js`, `js/shop.js`, `js/pet.js`, `js/levels.js`, `js/insight.js` | the rules, with no browser code |
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
+| `js/opens.js` | whether an opening of the app is his or a grown-up's |
 | `js/kids.js` | the children on this device, each with a document of their own |
 | `js/merge.js`, `js/sync.js` | putting two devices together, and the shared copy between them |
 | `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, monsters, eggs, hats, rooms, toys) and the app icons |

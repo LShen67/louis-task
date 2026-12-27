@@ -85,6 +85,12 @@ async function oneDevice(browser) {
   const after = await stored(page, MAIN);
   check('the first child\'s days, coins and pet were not touched', ['days', 'ledger', 'tasks', 'shop', 'monsters', 'pet', 'settings', 'records'].every((k) => JSON.stringify(after[k]) === JSON.stringify(before[k])));
 
+  await enter(page, '#/parent/settings');
+  await loads(page, () => page.click('#set-kids-add'));
+  await loads(page, () => page.click('#su-cancel'));
+  check('"Cancel" goes back to the child who was open, not to the first', (await me(page)) === 'Alex' && (await L.route(page)) === 'parent/settings');
+  await go(page, '#/parent');
+
   // ---- Grown-ups go from one to the other ----
   await page.waitForTimeout(100);
   await page.click('#home-add-open');

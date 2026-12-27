@@ -21,6 +21,10 @@ export const SOLO_STEPS = [10, 30, 70, 130, 210];
 /** Sunny-day totals that are kept as medals (they are no longer shown). */
 export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 
+/** He opens the app this many times a day for nothing; after that each time costs OPEN_PRICE, while he has coins. */
+export const FREE_OPENS = 10;
+export const OPEN_PRICE = 1;
+export const OPEN_DAYS = 60;          // how many days the numbers are kept
 export const ALL_DONE_BONUS = 10;
 export const SUN_CHEST_BONUS = 30;
 export const SUN_CHEST_EVERY = 5;
@@ -646,6 +650,7 @@ export function createState(now) {
     monsters: { companionId: null, owned: [], eggs: 0, floorReached: 0, flagsReached: 0, stage: 0, hats: [], wearing: null },
     pet: newPet(d),
     records: { bestRun: 0, medals: [] },
+    opens: {},                 // day -> how many times he opened the app himself (opens.js)
     timer: null,
   };
 }
@@ -704,7 +709,10 @@ export function tasksInOrder(state) {
 
 /** A school day: one of the chosen weekdays, and the school holiday switch is off. */
 export function isSchoolDay(settings, day) {
-  if (!settings || settings.schoolHoliday) return false;
+  if (!settings) return false;
+  // The holiday that is on now, from the day it was switched on, and those that are over: past days stay what they were.
+  if (settings.schoolHoliday && !(settings.holidaySince && day < settings.holidaySince)) return false;
+  if ((settings.holidays || []).some(([from, to]) => day >= from && day <= to)) return false;
   return Array.isArray(settings.schoolDays) && settings.schoolDays.includes(weekdayOf(day));
 }
 
