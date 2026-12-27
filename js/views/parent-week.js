@@ -83,7 +83,7 @@ function tiles(view) {
     tile('coins earned', ui.fmt(s.earned), l ? ui.fmt(l.earned) : null, 'wk-earned'),
     tile(s.sunnyDays === 1 ? 'sunny day' : 'sunny days', String(s.sunnyDays), l ? String(l.sunnyDays) : null, 'wk-sunny'),
     tile(s.soloStars === 1 ? 'star by himself' : 'stars by himself', String(s.soloStars), l ? String(l.soloStars) : null, 'wk-stars'),
-    tile(s.opens === 1 ? 'time he opened the app' : 'times he opened the app', ui.fmt(s.opens), l ? ui.fmt(l.opens) : null, 'wk-opens'));
+    s.opens === null ? null : tile(s.opens === 1 ? 'time he opened the app' : 'times he opened the app', ui.fmt(s.opens), l && l.opens !== null ? ui.fmt(l.opens) : null, 'wk-opens'));
 }
 
 function grid(view) {

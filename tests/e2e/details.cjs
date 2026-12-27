@@ -238,8 +238,31 @@ async function print(browser, n) {
   return problems;
 }
 
+/** The two long forms on small screens: every row keeps the height of its words. */
+async function smallForms(browser, width, height) {
+  const { context, page, problems } = await L.open(browser, { width, height, time: L.at('2027-01-04', '10:00') });
+  await L.seed(page, { fresh: true, start: L.at('2027-01-04', '06:45') });
+  const squashed = () => page.evaluate(() => [...document.querySelectorAll('.sheet__body > *')].filter((el) => el.scrollHeight > el.clientHeight + 3 && getComputedStyle(el).overflowY === 'visible' && el.clientHeight > 0)
+    .map((el) => (el.id || el.className || el.tagName) + ' ' + el.clientHeight + '/' + el.scrollHeight).join(', '));
+  for (const [where, open, save] of [['rewards', '[id^="reward-add-"]:enabled', '#reward-save'], ['tasks', 'button:has-text("Add a task")', '#task-save']]) {
+    if (where === 'rewards') await L.unlock(page, '#/parent/rewards');
+    else await page.evaluate(() => window.ltApp.go('#/parent/tasks'));
+    await page.locator(open).first().click();
+    await page.waitForSelector(save);
+    await page.click(save);                                  // nothing typed: the line that says so takes room too
+    await page.waitForTimeout(400);
+    const bad = await squashed();
+    check(`${width}x${height}: no row of the ${where} form is squashed`, bad === '', bad);
+    await L.shot(page, `form-${where}-${width}`);
+    await L.closeSheets(page);
+  }
+  await context.close();
+  return problems;
+}
+
 L.run(async (browser) => {
   const jobs = [
+    () => smallForms(browser, 320, 640), () => smallForms(browser, 390, 664),
     () => narrowPhone(browser), () => otherTimer(browser), () => keyboard(browser, L.PHONE), () => keyboard(browser, LAPTOP),
     () => grownUps(browser), () => startFresh(browser), () => print(browser, 17), () => print(browser, 22),
   ];

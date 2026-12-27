@@ -24,7 +24,7 @@ export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 /** He opens the app this many times a day for nothing; after that each time costs OPEN_PRICE, while he has coins. */
 export const FREE_OPENS = 10;
 export const OPEN_PRICE = 1;
-export const OPEN_DAYS = 60;          // how many days the numbers are kept
+export const OPEN_DAYS = 400;         // how many days the numbers are kept: longer than the days in Week
 export const ALL_DONE_BONUS = 10;
 export const SUN_CHEST_BONUS = 30;
 export const SUN_CHEST_EVERY = 5;

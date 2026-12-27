@@ -7,6 +7,7 @@ import * as rules from '../js/rules.js';
 import { FREE_OPENS } from '../js/defaults.js';
 import { createOpens } from '../js/opens.js';
 import { mergeInto, sharedOf } from '../js/merge.js';
+import { addDays } from '../js/time.js';
 import { weekSummary, digest } from '../js/insight.js';
 import * as shop from '../js/shop.js';
 import { coins, family, settle } from './devices.mjs';
@@ -59,7 +60,7 @@ test('opens: two devices add up', () => {
 
 test('opens: numbers from long ago are let go, and odd ones are put right', () => {
   const state = setup();
-  state.opens = { '2026-01-01': 4 };
+  state.opens = { '2025-11-01': 4 };
   ok(rules.countOpen(state, { now: at(MON, '09:00') }));
   assert.deepEqual(state.opens, { [MON]: 1 });
   const doc = JSON.parse(JSON.stringify(state));
@@ -185,4 +186,15 @@ test('opens: with sync, a coin for opening never takes back a thing he bought', 
     settle(cloud, order.map((i) => devices[i]), at(MON, '17:00'));
     for (const d of devices) assert.deepEqual([d.state.shop.tickets.length, balance(d.state)], [1, 0]);
   }
+});
+
+test('opens: Week knows the number of every week it can show, and says nothing of the time before it counted', () => {
+  const state = setup();
+  for (let i = 7; i < 190; i += 1) ok(rules.countOpen(state, { now: at(addDays(MON, i), '09:00') }));
+  assert.equal(weekSummary(state, MON).opens, null);
+  assert.equal(digest(state, MON).opens, null);
+  assert.equal(weekSummary(state, addDays(MON, 7)).opens, 7, 'half a year back');
+  assert.equal(weekSummary(state, addDays(MON, 182)).opens, 7);
+  delete state.opens[addDays(MON, 20)];
+  assert.equal(digest(state, addDays(MON, 20)).opens, 0, 'a day he stayed away');
 });

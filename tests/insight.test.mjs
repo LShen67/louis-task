@@ -212,8 +212,8 @@ test('week: the My Week grid, one row a task and one cell a day', () => {
   }
 
   // The summary: sunny days, solo stars, coins earned and spent, beside his own last week.
-  assert.deepEqual(w.summary, { sunnyDays: 1, soloStars: 2, earned: 85, spent: 0, ticks: 6, focusSessions: 2, opens: 0, recorded: 2 });
-  assert.deepEqual(w.last, { sunnyDays: 0, soloStars: 0, earned: 0, spent: 0, ticks: 0, focusSessions: 0, opens: 0, recorded: 0 });
+  assert.deepEqual(w.summary, { sunnyDays: 1, soloStars: 2, earned: 85, spent: 0, ticks: 6, focusSessions: 2, opens: null, recorded: 2 });
+  assert.deepEqual(w.last, { sunnyDays: 0, soloStars: 0, earned: 0, spent: 0, ticks: 0, focusSessions: 0, opens: null, recorded: 0 });
   assert.equal(w.hasLast, false);
   assert.equal(w.caption, '1 sunny day this week');
   assert.deepEqual([w.hasPrev, w.hasNext, w.prevMonday, w.nextMonday], [false, false, addDays(MON, -7), addDays(MON, 7)]);

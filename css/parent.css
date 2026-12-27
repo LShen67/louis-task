@@ -1207,3 +1207,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+/* In a full sheet a row keeps the height of its words. */
+.sheet__body > .pa-setting {
+  flex-shrink: 0;
+}
