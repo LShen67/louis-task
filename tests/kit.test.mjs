@@ -327,7 +327,7 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
 
   // 6. Marks that never fall are at least what the totals say.
   const life = w.lifetime;
-  const { floor } = levels.floorOf(life);
+  const { floor } = levels.floorOf(levels.eggCoins(state));
   assert.ok(state.monsters.floorReached >= floor, 'floorReached keeps up with lifetime coins');
   assert.ok(state.monsters.floorReached <= FLOORS.length);
   assert.ok(state.monsters.stage >= levels.stageOf(levels.growthOf(state)));

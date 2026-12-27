@@ -141,13 +141,13 @@ test('merge: a grown-up changes the lists while he is playing', () => {
 });
 
 test('merge: eggs and monsters', () => {
-  const start = coins(setup(), 300);
+  const start = coins(setup(), 510);
   assert.equal(start.monsters.eggs, 2);
   const { cloud, devices: [a, b] } = family(start);
   const offer = levels.levelView(a.state, at(MON, '16:00')).offer.map((x) => x.id);
   ok(levels.pickEgg(a.state, { monsterId: offer[0], name: 'One' }));
   ok(levels.pickEgg(b.state, { monsterId: offer[1], name: 'Two' }));
-  coins(b.state, 300);
+  coins(b.state, 990);
   settle(cloud, [a, b], at(MON, '16:10'));
   assert.deepEqual(a.state.monsters.owned.map((x) => x.name).sort(), ['One', 'Rooky', 'Two']);
   const { floor } = levels.floorOf(levels.lifetimeOf(a.state));

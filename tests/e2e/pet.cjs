@@ -232,6 +232,31 @@ async function shopping(browser, size, tag) {
   return problems;
 }
 
+/** Eggs come more slowly now: a device in use keeps its eggs, and is as far on the way to the next one as it was. */
+async function slowerEggs(browser) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), build: "for (let i = 0; i < 20; i += 1) kit.must(rules.grownupBonus(state, { amount: 30, reason: 'started', now })); rules.markDelivered(state);" });
+  // As the version before saved it: three eggs by 500 coins earned, and 600 earned so far.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('louis-task:v1'));
+    s.shop.set = 10;
+    Object.assign(s.monsters, { floorReached: 3, eggs: 3 });
+    delete s.monsters.eggShift;
+    localStorage.setItem('louis-task:v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await L.ready(page);
+  await L.clearMoment(page);
+  await go(page, 'pet');
+  const words = await L.words(page);
+  check('slower eggs: a device in use keeps the eggs it has', /3 eggs are ready/.test(words) && (await L.state(page)).monsters.eggs === 3);
+  check('slower eggs: and is a quarter of the way to the next one, as it was', /Earn 1,125 coins more for the next egg\./.test(await L.text(page, '#tw-next')), await L.text(page, '#tw-next'));
+  await L.shot(page, 'slower-eggs', true);
+  await L.checkInvariants(page, 'slower eggs');
+  await context.close();
+  return problems;
+}
+
 async function olderDevice(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(TUE, '16:00') }));
   await L.seed(page, {
@@ -277,7 +302,7 @@ L.run(async (browser) => {
   const jobs = [
     () => feeding(browser, L.PHONE, 'phone: '), () => looks(browser, { width: 360, height: 740 }, 'narrow phone: '),
     () => feeding(browser, L.TABLET, 'tablet: '), () => looks(browser, { width: 820, height: 1180 }, 'iPad: '),
-    () => screenTime(browser), () => olderDevice(browser),
+    () => screenTime(browser), () => olderDevice(browser), () => slowerEggs(browser),
     () => shopping(browser, L.PHONE, 'shop, phone: '), () => shopping(browser, L.TABLET, 'shop, tablet: '),
   ];
   const problems = [];

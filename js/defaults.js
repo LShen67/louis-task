@@ -14,7 +14,11 @@ export const COIN_CHOICES = [10, 15, 20, 30];
 export const MAX_TASK_COINS = 100;
 
 /** Lifetime coins that bring an egg each (kept as floors 1 to 11, with a flag for every further 1,000). */
-export const FLOORS = [50, 200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8000];
+// Coins earned that bring an egg. The first comes on day one; each one after that takes 500 coins more than the one before,
+// so a new monster is an event: about every two weeks at first, about one a month later, and the twelfth after half a year.
+export const FLOORS = [50, 500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500, 27500];
+/** Where the eggs were before, when all twelve monsters came in about two months. */
+export const FLOORS_BEFORE = [50, 200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8000];
 export const FLAG_STEP = 1000;
 /** What makes his pet grow, stage 1 to 5: stars he earned by himself and bites he fed it, counted together. */
 export const SOLO_STEPS = [10, 30, 70, 130, 210];
@@ -504,7 +508,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 10;
+export const REWARD_SET = 11;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

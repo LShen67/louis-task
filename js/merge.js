@@ -227,6 +227,9 @@ function joinMonsters(b, m, t) {
   const both = out.owned.length - old.owned.length - (old.owned.length || !out.owned.length ? 0 : 1);
   out.eggs = b ? Math.max(0, (old.eggs || 0) + Math.max(given(m), given(t)) - Math.max(0, both)) : t.eggs;
   for (const k of ['floorReached', 'flagsReached', 'stage']) out[k] = Math.max(m[k] || 0, t[k] || 0);
+  const shift = Math.max(m.eggShift || 0, t.eggShift || 0);          // the head start he keeps from when eggs came sooner
+  if (shift) out.eggShift = shift;
+  else delete out.eggShift;
   out.hats = words(old.hats, m.hats, t.hats);
   if (out.wearing && !out.hats.includes(out.wearing)) out.wearing = null;
   return out;

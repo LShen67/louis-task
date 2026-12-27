@@ -14,7 +14,7 @@ test('defaults: the fixed numbers', () => {
   assert.equal(STORAGE_KEY, 'louis-task:v1');
   assert.equal(MIN_COINS, 10);
   assert.deepEqual(COIN_CHOICES, [10, 15, 20, 30]);
-  assert.deepEqual(FLOORS, [50, 200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8000]);
+  assert.deepEqual(FLOORS, [50, 500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500, 27500]);
   assert.deepEqual(SOLO_STEPS, [10, 30, 70, 130, 210]);
   assert.deepEqual(SUN_MEDALS, [10, 25, 50, 75, 100, 150, 200]);
 });

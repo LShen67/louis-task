@@ -303,7 +303,7 @@ L.run(async (browser) => {
       kit.doTask(state, 'piano', '${FRI}', '15:30', 'reminded');
     ` });
     let snap = await snapshot(page);
-    check('four sunny days: 4 suns, and three eggs waiting', snap.sunny === 4 && snap.floor === 3 && snap.eggs === 3 && snap.run === 4, JSON.stringify(snap));
+    check('four sunny days: 4 suns, and two eggs waiting', snap.sunny === 4 && snap.floor === 2 && snap.eggs === 2 && snap.run === 4, JSON.stringify(snap));
     check('the first egg came on day one (50 coins earned)', (await L.read(page, "return state.ledger.filter((e) => e.day === '2027-01-04' && (e.type === 'earn' || e.type === 'bonus')).reduce((n, e) => n + e.amount, 0);")) >= 50);
 
     // The third star on Friday is the 5th sunny day: the Sun chest pays 30, once.
@@ -334,12 +334,12 @@ L.run(async (browser) => {
     s = await L.state(page);
     check('ticking again pays the chest again, still only once', s.ledger.filter((e) => e.key === 'sunChest:5' && e.type === 'bonus').length - s.ledger.filter((e) => e.type === 'undo' && e.key === 'sunChest:5').length === 1, String(s.ledger.filter((e) => e.key === 'sunChest:5').length));
 
-    // A new floor and its egg arrive with the coins that cross the line (floor 4 at 900 coins earned).
+    // A new floor and its egg arrive with the coins that cross the line (floor 3 at 1,500 coins earned).
     const toGo = await L.read(page, 'return levels.levelView(state, now).nextFloor.toGo;');
     const gifts = Math.ceil(toGo / 30);
     const floorEvents = await L.engine(page, `let ev = []; for (let i = 0; i < ${gifts}; i += 1) ev = ev.concat(rules.grownupBonus(state, { amount: 30, reason: 'kept-going', now }).events); rules.markDelivered(state); return ev.filter((e) => e.type === 'floor' || e.type === 'egg');`);
     snap = await snapshot(page);
-    check('crossing 900 coins earned: one more egg', snap.floor === 4 && snap.eggs === 4 && floorEvents.some((e) => e.type === 'floor' && e.floor === 4) && floorEvents.some((e) => e.type === 'egg'), JSON.stringify(floorEvents));
+    check('crossing 1,500 coins earned: one more egg', snap.floor === 3 && snap.eggs === 3 && floorEvents.some((e) => e.type === 'floor' && e.floor === 3) && floorEvents.some((e) => e.type === 'egg'), JSON.stringify(floorEvents));
 
     // ---- A missed day: Saturday is not opened at all. ----
     await page.evaluate(() => window.ltApp.go('#/shop'));
@@ -386,7 +386,7 @@ L.run(async (browser) => {
     await page.click('.bottombar__btn[data-tab="pet"]');
     await page.waitForFunction(() => window.ltApp.route.name === 'pet');
     words = await L.words(page);
-    check('his pet and his eggs are still there', /Rooky/.test(words) && /4 eggs are ready/.test(words) && !NEGATIVE.test(words), words.slice(0, 300));
+    check('his pet and his eggs are still there', /Rooky/.test(words) && /3 eggs are ready/.test(words) && !NEGATIVE.test(words), words.slice(0, 300));
     await page.click('.bottombar__btn[data-tab="today"]');
     await page.waitForFunction(() => window.ltApp.route.name === 'today');
 

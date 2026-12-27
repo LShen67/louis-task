@@ -10,7 +10,7 @@ import {
   goodnightStart, lastGoodnightStart, weekdayName, dayLabel, laterDay,
 } from './time.js';
 import {
-  SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
+  SCHEMA, MIN_COINS, FLOORS, FLOORS_BEFORE, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
@@ -19,7 +19,7 @@ import {
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
-import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory } from './levels.js';
+import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart } from './levels.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2712,6 +2712,13 @@ export function sanitize(input, now) {
     mo.floorReached = floorReached;
   }
   mo.flagsReached = intOr(mo.flagsReached, 0, 0);
+  // Eggs come more slowly now. What he has stays, and so does how far he was on the way to the next one. Once.
+  if (from < 11 && mo.eggShift === undefined) mo.eggShift = eggStart(FLOORS_BEFORE, floorReached, lifetimeOf(s));
+  if (mo.eggShift !== undefined) {
+    const shift = intOr(mo.eggShift, 0, 0);
+    if (shift > 0) mo.eggShift = shift;
+    else delete mo.eggShift;
+  }
   const stage = Math.min(SOLO_STEPS.length, intOr(mo.stage, 0, 0));
   if (stage !== mo.stage) {
     if (mo.stage !== undefined) note("The companion's size was not valid and was put right.");

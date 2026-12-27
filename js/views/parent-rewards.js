@@ -424,7 +424,7 @@ function petSection(app) {
   return ui.section('His pet, in the app',
     h('div.list', null,
       ui.row({ icon: '🍎', title: 'Food for ' + name, sub: 'It gets a little hungry at breakfast time and at teatime. Settings has a switch for this.', end: ui.coins(FOODS[0].price, { size: 'sm' }) }),
-      ui.row({ icon: '🎨', title: 'Colours, hats, extras, rooms and toys', sub: low + ' to ' + high + ' coins each. His for good, with a 10-minute undo. New monsters are never for sale: they hatch from eggs, and coins he earns bring those.' })));
+      ui.row({ icon: '🎨', title: 'Colours, hats, clothes, rooms and toys', sub: low + ' to ' + high + ' coins each. His for good, with a 10-minute undo. New monsters are never for sale: they hatch from eggs, and coins he earns bring those. The first comes on day one, and each egg takes longer than the one before.' })));
 }
 
 function ticketsSection(app, view) {

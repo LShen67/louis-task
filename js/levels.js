@@ -33,6 +33,30 @@ export function lifetimeOf(state) {
   return Math.max(0, sum);
 }
 
+/**
+ * The coins that count towards eggs: what he has earned, and a head start he keeps from when eggs came sooner
+ * (monsters.eggShift, set once by eggStart).
+ */
+export function eggCoins(state) {
+  return lifetimeOf(state) + (Number(state.monsters && state.monsters.eggShift) || 0);
+}
+
+/**
+ * Eggs came sooner once (`before`: the thresholds then). He keeps every egg he has, and is as far on the way to the next
+ * one as he was, in proportion. -> the coins to count on top of what he has earned
+ */
+export function eggStart(before, reached, life) {
+  const top = FLOORS.length;
+  const f = Math.max(0, Math.min(top, Math.round(Number(reached) || 0)));
+  if (f >= top) return FLOORS[top - 1] - Math.min(life, before[top - 1]);
+  const [wasFrom, wasTo] = [f ? before[f - 1] : 0, before[f]];
+  const [from, to] = [f ? FLOORS[f - 1] : 0, FLOORS[f]];
+  const part = Math.max(0, Math.min(1, (life - wasFrom) / (wasTo - wasFrom)));
+  let shift = Math.round((from + part * (to - from) - life) / 5) * 5;
+  if (part < 1 && life + shift >= to) shift -= 5;              // rounding never hands out an egg
+  return Math.max(0, shift);
+}
+
 /** Coins "on their way": pending homework ticks. They are not in the ledger until approved. */
 export function pendingOf(state) {
   let sum = 0;
@@ -224,7 +248,7 @@ export function refreshLevels(state, now) {
   const m = state.monsters;
   const r = state.records;
   const life = lifetimeOf(state);
-  const { floor, flags } = floorOf(life);
+  const { floor, flags } = floorOf(eggCoins(state));
 
   if (floor > (m.floorReached || 0)) {
     for (let f = (m.floorReached || 0) + 1; f <= floor; f += 1) {
@@ -277,7 +301,8 @@ export function levelView(state, now) {
   const today = appDay(state, now);
   const m = state.monsters;
   const life = lifetimeOf(state);
-  const worked = floorOf(life);
+  const egg = eggCoins(state);
+  const worked = floorOf(egg);
   const floor = Math.max(m.floorReached || 0, worked.floor);
   const flags = Math.max(m.flagsReached || 0, worked.flags);
   const top = FLOORS[FLOORS.length - 1];
@@ -285,15 +310,15 @@ export function levelView(state, now) {
   let nextFloor;
   let from;
   if (floor < FLOORS.length) {
-    nextFloor = { n: floor + 1, at: FLOORS[floor], toGo: Math.max(0, FLOORS[floor] - life), flag: false, egg: true };
+    nextFloor = { n: floor + 1, at: FLOORS[floor], toGo: Math.max(0, FLOORS[floor] - egg), flag: false, egg: true };
     from = floor === 0 ? 0 : FLOORS[floor - 1];
   } else {
     const at = top + (flags + 1) * FLAG_STEP;
-    nextFloor = { n: FLOORS.length + flags + 1, at, toGo: Math.max(0, at - life), flag: true, egg: false };
+    nextFloor = { n: FLOORS.length + flags + 1, at, toGo: Math.max(0, at - egg), flag: true, egg: false };
     from = top + flags * FLAG_STEP;
   }
   const span = Math.max(1, nextFloor.at - from);
-  const have = Math.min(span, Math.max(0, life - from));
+  const have = Math.min(span, Math.max(0, egg - from));
   const progress = { from, to: nextFloor.at, have, percent: Math.round((have / span) * 100) };
 
   const stars = soloStars(state);

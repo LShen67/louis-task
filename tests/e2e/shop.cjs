@@ -8,7 +8,7 @@ const L = require('./lib.cjs');
 const { check } = L;
 
 const FRI = '2027-01-08';
-// Four played school days (Monday to Thursday), then Friday morning: 575 coins in the wallet, floor 3, three eggs.
+// Four played school days (Monday to Thursday), then Friday morning: 575 coins in the wallet, and two eggs (at 50 and at 500 coins earned).
 const BUILD = `
   shop.setGoal(state, { rewardId: 'r-book' });
   for (const d of ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07']) kit.playDay(state, d);
@@ -112,8 +112,8 @@ async function shopFlow(page, tag) {
   await page.waitForFunction(() => window.ltApp.route.name === 'pet');
   words = await L.words(page);
   check(tag + 'three tabs only', (await page.locator('.bottombar__btn').count()) === 3);
-  check(tag + 'three eggs are ready, with two silhouettes to choose from', /3 eggs are ready/.test(words) && (await page.locator('[id^="tw-egg-"]').count()) === 2);
-  check(tag + 'and how far the next one is', /Earn 325 coins more for the next egg\./.test(await L.text(page, '#tw-next')), await L.text(page, '#tw-next'));
+  check(tag + 'two eggs are ready, with two silhouettes to choose from', /2 eggs are ready/.test(words) && (await page.locator('[id^="tw-egg-"]').count()) === 2);
+  check(tag + 'and how far the next one is', /Earn 925 coins more for the next egg\./.test(await L.text(page, '#tw-next')), await L.text(page, '#tw-next'));
   await L.checkLayout(page, tag + 'My Pet with eggs');
   await L.shot(page, tag + 'pet-eggs', true);
   await page.click('#tw-egg-rookle');
@@ -125,7 +125,7 @@ async function shopFlow(page, tag) {
   await page.click('#tw-hatched-ok');
   await page.waitForTimeout(200);
   s = await L.state(page);
-  check(tag + 'the egg hatches: a second monster with the typed name, shown as text', s.monsters.owned.length === 2 && s.monsters.owned[1].id === 'rookle' && s.monsters.owned[1].name === '<i>Bri</i>' && s.monsters.eggs === 2
+  check(tag + 'the egg hatches: a second monster with the typed name, shown as text', s.monsters.owned.length === 2 && s.monsters.owned[1].id === 'rookle' && s.monsters.owned[1].name === '<i>Bri</i>' && s.monsters.eggs === 1
     && (await page.locator('#tw-monster-rookle i').count()) === 0 && /<i>Bri<\/i>/.test(await L.text(page, '#tw-monster-rookle')));
   check(tag + 'the other egg comes back next time', (await L.read(page, 'return levels.levelView(state, now).offer.map((m) => m.id);')).includes('hoppit'));
   await page.click('#tw-monster-rookle');
