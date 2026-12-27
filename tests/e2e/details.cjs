@@ -260,8 +260,26 @@ async function smallForms(browser, width, height) {
   return problems;
 }
 
+/** Text set to twice its size: the grown-ups' tabs stay apart. */
+async function largeText(browser, width) {
+  const { context, page, problems } = await L.open(browser, { width, height: 740, time: L.at('2027-01-04', '10:00') });
+  await L.seed(page, { fresh: true, start: L.at('2027-01-04', '06:45') });
+  await L.unlock(page, '#/parent');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.waitForTimeout(200);
+  const over = await page.evaluate(() => {
+    const words = [...document.querySelectorAll('.parentnav__btn')].map((el) => { const x = document.createRange(); x.selectNodeContents(el); return x.getBoundingClientRect(); });
+    return words.slice(1).filter((w, i) => w.left < words[i].right).length;
+  });
+  check(width + ' px, text twice as large: the tabs of the grown-ups\' pages do not run into each other', over === 0, String(over));
+  await L.shot(page, 'large-text-' + width);
+  await context.close();
+  return problems;
+}
+
 L.run(async (browser) => {
   const jobs = [
+    () => largeText(browser, 320), () => largeText(browser, 390),
     () => smallForms(browser, 320, 640), () => smallForms(browser, 390, 664),
     () => narrowPhone(browser), () => otherTimer(browser), () => keyboard(browser, L.PHONE), () => keyboard(browser, LAPTOP),
     () => grownUps(browser), () => startFresh(browser), () => print(browser, 17), () => print(browser, 22),

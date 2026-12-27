@@ -543,7 +543,7 @@ const opens = createOpens({
   back: (counted, kid) => {
     const undo = (state) => engine.rules.uncountOpen(state, { ...counted, now: app.now() });
     if (kid === engine.kids.id()) app.commit(undo, { silent: true });
-    else engine.kids.open(kid, app.now()).write(undo);
+    else if (engine.kids.has(kid)) engine.kids.open(kid, app.now()).write(undo);
   },
 });
 /** Is one of his screens on, with no grown-up at it? */

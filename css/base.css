@@ -898,7 +898,7 @@ html.has-banner .topbar {
   gap: 2px;
   min-height: 52px;
   padding: 4px 2px;
-  font-size: var(--fs-xs);
+  font-size: min(var(--fs-xs), 4.4vw);      /* five side by side, also when the text is set very large */
   font-weight: 600;
   color: var(--ink-soft);
   text-decoration: none;

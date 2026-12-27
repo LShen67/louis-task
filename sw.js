@@ -7,9 +7,9 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '18338df343ab';
+const VERSION = '557969e55e8d';
 const FILES = {
-  'css/base.css': 'ca6eadc67afdf07d673bef42f7c798601266ddea73642b7cbb7d5ffd9eae85cd',
+  'css/base.css': '3b5fb664cec6931a12c9e9b0f7dda4f883f8f1d7b15263bad753d99fab510c6c',
   'css/child.css': '9affd3f57b48bc17880f4fe723bfe9c2cb16e11e14d4dd10a964cbd36f17aeb3',
   'css/more.css': '241f9e6dd8c45c39bd826e4e6c59e0b95b1b8c4c4340e4792a68a316f9e447c8',
   'css/parent.css': '02ec8caaf3c33677d9650b39427cd2a19889d4f7569fccf503c447a6a5bfe0bc',
@@ -34,7 +34,7 @@ const FILES = {
   'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
   'js/levels.js': '073f59f0b57d45be637b80fb745b1eb18ecf565ea377a44f5226fa82e20402ae',
   'js/lines.js': '32b9348b377a4a92cbc50d0d94d9b56c8e2c776a647607a8d35d498c56aa8671',
-  'js/main.js': 'b7e3efa9a9cba16600d08e367932921bafb36f2bf2ab6a5d410f78cef1930790',
+  'js/main.js': 'f0a66106bc153a573814b47345f7b36df0ffa344a6dd027c096e0f11a780ac2e',
   'js/merge.js': '3d9461307740012c2a05e86c68492935ed4c8a81fe89d268dd6611836c4da4e9',
   'js/opens.js': 'd7bd5632412cb99e798cfe9fe86557bc6924c45fcb1fd197a71a1bba58d3075a',
   'js/pet.js': '60032134009367f0ac4655490c1b20a391d8c727568c26fde88308f6dbb357b3',
