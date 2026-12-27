@@ -248,7 +248,7 @@ function fixDay(app, mem, t) {
   for (let i = 0; i <= REST_DAYS_BACK; i += 1) days.push(addDays(t, -i));
   const sel = days.includes(mem.fixDay) ? mem.fixDay : t;
   const back = diffDays(t, sel);
-  const dv = dayView(state, sel, now);
+  const dv = dayView(state, sel, now, { all: true });
 
   const card = h('div.stack', null,
     h('p.muted', null, 'Add a tick he missed, mark a rest day, or undo a mistaken entry. Nothing here is a fine.'),

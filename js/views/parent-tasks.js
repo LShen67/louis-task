@@ -27,6 +27,7 @@ function kindTags(task) {
   const timer = task.timer ? task.timer.type : 'none';
   if (timer === 'brush') tags.push(h('span.tag.tag--line', null, '2-minute timer'));
   if (timer === 'music') tags.push(h('span.tag.tag--line', null, 'Count-up timer'));
+  if (task.after > 0) tags.push(h('span.tag.tag--line', null, 'Shows up after ' + ui.plural(task.after, 'other task')));
   if (task.steps > 0) tags.push(h('span.tag.tag--line', null, ui.plural(task.steps, 'step')));
   return tags;
 }

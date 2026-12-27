@@ -131,7 +131,7 @@ export function doTask(state, taskId, day, time, how = 'solo', variant) {
 }
 
 const TIMES = {
-  'brush-am': '07:10', ready: '07:20', outside: '15:30', maths: '16:00', english: '16:15', piano: '16:30',
+  'brush-am': '07:10', ready: '07:20', outside: '17:00', maths: '16:00', english: '16:15', piano: '16:30',
   violin: '16:45', puzzles: '17:00', chess: '15:00', play: '15:10', help: '18:00', bag: '18:10', read: '18:20',
   'brush-pm': '18:30',
 };

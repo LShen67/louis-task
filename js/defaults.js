@@ -312,6 +312,7 @@ function task(id, name, icon, kind, block, coins, more) {
     mode: 'trust',
     allowNoneSet: false,
     nextDayOnly: false,
+    after: 0, // the card shows up once he has done this many other tasks that day
     timer: { type: 'none' },
     steps: 0,
     stepLabels: [],
@@ -426,6 +427,7 @@ export function taskLibrary() {
       doneMeans: '30 minutes outdoors.',
       why: 'Daylight and far-away views are good for growing eyes.',
       past: 'spent time outside',
+      after: 3,
       active: true,
     }),
     task('help', 'Help at home', '🧹', 'must', 'evening', 10, {
@@ -512,7 +514,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 12;
+export const REWARD_SET = 13;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

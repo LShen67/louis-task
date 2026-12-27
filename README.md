@@ -11,7 +11,8 @@ to the home screen of a tablet, phone or Chromebook.
 
 - **Today.** Picture cards for the morning, the afternoon and the evening. Tap a card when the job is done. Cards with a
   timer (teeth, music practice, the "look far away" eye break) run the timer first,
-  or he taps "I have already done it" and the coins land at once.
+  or he taps "I have already done it" and the coins land at once. "Outside time" shows up once he has done three other
+  tasks that day.
 - **Savings pot.** In My coins he can put coins aside and take them out again at any time. For every 50 that stay in for a
   whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal.
 - **In bed on time.** The card says the lights-out time from Settings. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.

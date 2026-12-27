@@ -104,6 +104,7 @@ test('undo: it takes back the All done bonus and the sun that the tap caused', (
 
 test('undo: undoing an earlier tap leaves a bonus that another tap caused, and it is not paid twice', () => {
   const state = setup({ tasksOn: ['outside', 'help', 'ready'] });
+  state.tasks.find((t) => t.id === 'outside').after = 0;           // here it may come first
   const t0 = at(MON, '18:00');
   const a = ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: t0 }));
   ok(rules.completeTask(state, { taskId: 'help', how: 'solo', now: plus(t0, 60) }));

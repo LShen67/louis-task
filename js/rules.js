@@ -35,6 +35,7 @@ export const MESSAGES = {
   'future-day': 'That day has not come yet.',
   'too-old': 'That is more than 7 days ago.',
   'next-day-only': 'You can collect this one tomorrow.',
+  'others-first': 'Do some other tasks first. Then this one shows up.',
   'too-late': 'It is too late for that now.',
   'not-scheduled': 'That task is not on the list for that day.',
   'already-done': 'That one is already ticked.',
@@ -274,14 +275,30 @@ function finish(state, at, events, away) {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Why the child cannot answer this task for this day right now (an error code), or null when he can. */
+/**
+ * A card with `after` shows up once he has done that many other tasks that day. How many are still to go? 0: it is there.
+ * "Not today" is not doing one. With fewer tasks than that on the list, all of them are enough, so it can always be reached.
+ */
+export function othersFirst(state, task, day) {
+  if (!task.after || !isScheduled(state, task, day)) return 0;
+  const d = state.days[day] || EMPTY_DAY;
+  const ticked = (x) => (d.ticks[x.id] || []).length > 0;
+  if (ticked(task) || d.skips[task.id]) return 0;
+  const others = state.tasks.filter((x) => x.id !== task.id);
+  const done = others.filter(ticked).length;
+  const left = others.filter((x) => !ticked(x) && !x.after && !x.nextDayOnly && isScheduled(state, x, day) && !isNoneSet(d, x.id)).length;
+  return Math.min(Math.max(0, task.after - done), left);
+}
+
 function childGate(state, task, day, at) {
   const t = appDay(state, at);
+  if (day === t && othersFirst(state, task, day)) return 'others-first';
   if (day === t) return task.nextDayOnly ? 'next-day-only' : null;
   if (day > t) return 'future-day';
   if (day === addDays(t, -1)) {
     if (task.block !== 'evening' && !task.nextDayOnly) return 'wrong-day';
     if (at.getTime() >= goodnightStart(state.settings, t).getTime()) return 'too-late';
-    return null;
+    return othersFirst(state, task, day) ? 'others-first' : null;
   }
   return 'wrong-day';
 }
@@ -587,6 +604,7 @@ export function startTimer(state, { taskId, activity, now, replace, open } = {})
   if (!isScheduled(state, task, t)) return no('not-scheduled');
   if (type !== 'focus') {
     if (task.nextDayOnly) return no('next-day-only');
+    if (othersFirst(state, task, t)) return no('others-first');
     const d = state.days[t];
     if (d && (d.ticks[taskId] || []).length > 0) return no('already-done');
   }
@@ -1759,7 +1777,7 @@ function minutesOfDate(at) {
  * Works for past days too (the grown-ups' day repair uses card.canAdd).
  * { open: true }: a grown-up has opened the app, so timers can start during Goodnight too.
  */
-export function dayView(state, day, now, { open } = {}) {
+export function dayView(state, day, now, { open, all } = {}) {
   const at = toDate(now);
   const t = appDay(state, at);
   const theDay = isDayKey(day) ? day : t;
@@ -1839,7 +1857,8 @@ export function dayView(state, day, now, { open } = {}) {
     };
   };
 
-  const shown = tasksInOrder(state).filter((task) => isScheduled(state, task, theDay) || (d.ticks[task.id] || []).length > 0 || !!d.skips[task.id]);
+  // A card that comes after others is not there yet: he does not see it, a grown-up (all: true) does.
+  const shown = tasksInOrder(state).filter((task) => (isScheduled(state, task, theDay) && (all || !isToday || !othersFirst(state, task, theDay))) || (d.ticks[task.id] || []).length > 0 || !!d.skips[task.id]);
   const cards = shown.filter((task) => task.kind === 'must').map(makeCard);
   const fun = shown.filter((task) => task.kind === 'fun').map(makeCard);
 
@@ -1954,7 +1973,7 @@ export function lastNight(state, now) {
     for (const task of tasksInOrder(state)) {
       if (task.kind === 'focus') continue;
       if (task.block !== 'evening' && !task.nextDayOnly) continue;
-      if (!isScheduled(state, task, y)) continue;
+      if (!isScheduled(state, task, y) || othersFirst(state, task, y)) continue;
       const given = (d.ticks[task.id] || [])[0];
       const skipped = d.skips[task.id];
       if (given || skipped) {
@@ -2322,6 +2341,7 @@ export function sanitize(input, now) {
       fixed('trust or check');
       t.mode = def.mode;
     }
+    t.after = clampInt(t.after === undefined ? def.after : t.after, 0, 9, 0);
     const timer = normTimer(t.timer, kind);
     if (!timer) {
       fixed('the timer');

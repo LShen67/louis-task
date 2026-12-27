@@ -87,11 +87,28 @@ async function cards(browser) {
   check('the update: "Outside time" and "Read something I chose" are on, and the rest is as it was', now.filter((id) => !was.includes(id)).sort().join(',') === 'outside,read' && was.every((id) => now.includes(id)), now.join(','));
   check('the update: nothing had to be repaired', (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0);
   const today = await L.words(page);
-  check('the update: both are on Today', /Outside time/.test(today) && /Read something I chose/.test(today));
+  check('the update: reading is on Today, outside time not yet', /Read something I chose/.test(today) && !/Outside time/.test(today));
+  // Three others first: teeth, chess and play.
+  await L.engine(page, "return kit.must(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now }));");
+  for (const [i, id] of ['chess', 'play'].entries()) {
+    check(`after ${i + 1}: outside time is not there`, (await page.locator('#td-card-outside').count()) === 0);
+    await page.click('#td-fun-' + id);
+    await page.click('.sheet #td-done-fun');
+    await page.waitForTimeout(500);
+    await L.clearMoment(page);
+  }
+  check('after three it shows up by itself', (await page.locator('#td-card-outside').count()) === 1);
+  await L.checkLayout(page, 'Today with outside time');
   await L.shot(page, 'two-cards', true);
+  await page.click('#td-card-outside');
+  await page.click('#td-done-solo');
+  await page.waitForTimeout(500);
+  check('and he can tick it', ((await L.state(page)).days[MON].ticks.outside || []).length === 1);
+  await L.clearMoment(page);
   await L.unlock(page, '#/parent/tasks');
   await page.waitForTimeout(300);
   await page.locator('#task-list').getByText('Outside time').first().scrollIntoViewIfNeeded();
+  check('a grown-up sees the rule in Tasks', /Shows up after 3 other tasks/.test(await L.text(page, '#task-list')));
   await L.shot(page, 'two-cards-parent');
   await L.checkInvariants(page, 'the two cards');
   await context.close();

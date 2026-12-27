@@ -324,3 +324,74 @@ test('ticks: a "check" card answered the next morning waits for a grown-up until
   ok(rules.tick(state, at(WED, '07:00')));
   assert.deepEqual(rules.wallet(state), { balance: 10, pending: 0, lifetime: 10 });
 });
+
+test('ticks: "Outside time" shows up once he has done three other tasks that day', () => {
+  const state = setup({ all: true });
+  const there = (now, day = MON) => rules.dayView(state, day, now).cards.some((c) => c.taskId === 'outside');
+  const go = (now) => rules.completeTask(state, { taskId: 'outside', how: 'solo', now });
+  const left = rules.dayView(state, MON, at(MON, '07:00')).left.count;
+  assert.equal(there(at(MON, '07:00')), false);
+  bad(go(at(MON, '07:00')), 'others-first');
+  bad(rules.skipTask(state, { taskId: 'outside', reason: 'tired', now: at(MON, '07:01') }), 'others-first');
+
+  ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));                                             // 1
+  ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:00') }));             // 2, still to be checked
+  ok(rules.skipTask(state, { taskId: 'english', reason: 'tired', now: at(MON, '16:01') }));           // not done
+  assert.equal(there(at(MON, '16:02')), false, '"Not today" is not doing one');
+  const chess = ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '16:03') }));            // 3: from the Fun shelf counts too
+  assert.equal(there(at(MON, '16:04')), true);
+  assert.equal(rules.dayView(state, MON, at(MON, '16:04')).left.count, left - 3 + 1);
+
+  // Without the third it goes again; once he has done it, it stays.
+  ok(rules.undoTick(state, { tickId: chess.tickId, now: at(MON, '16:05') }));
+  assert.equal(there(at(MON, '16:05')), false);
+  const again = ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '16:06') }));
+  ok(go(at(MON, '16:10')));
+  ok(rules.undoTick(state, { tickId: again.tickId, now: at(MON, '16:12') }));
+  assert.equal(there(at(MON, '16:13')), true);
+
+  // The next day it starts again.
+  ok(rules.tick(state, at(TUE, '07:00')));
+  assert.equal(there(at(TUE, '07:00'), TUE), false);
+  checkInvariants(state, at(TUE, '07:00'));
+});
+
+test('ticks: with fewer than three other tasks on the list, all of them are enough', () => {
+  const state = setup({ tasksOn: ['brush-am', 'chess', 'outside', 'bed'] });
+  const there = (now) => rules.dayView(state, null, now).cards.some((c) => c.taskId === 'outside');
+  ok(rules.skipTask(state, { taskId: 'chess', reason: 'tired', now: at(MON, '07:00') }));
+  ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
+  assert.equal(there(at(MON, '07:11')), false, 'folding a card away is no way round it');
+  ok(rules.unskipTask(state, { taskId: 'chess', now: at(MON, '07:12') }));
+  ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '07:13') }));
+  assert.equal(there(at(MON, '07:14')), true, 'the bedtime card cannot be done today, so it is not waited for');
+  const alone = setup({ tasksOn: ['outside'] });
+  assert.equal(rules.dayView(alone, null, at(MON, '07:00')).cards.length, 1);
+  // Homework that was not set is not waited for either.
+  const none = setup({ tasksOn: ['maths', 'outside'] });
+  ok(rules.skipTask(none, { taskId: 'maths', reason: 'none-set', now: at(MON, '16:00') }));
+  assert.equal(rules.dayView(none, null, at(MON, '16:01')).cards.some((c) => c.taskId === 'outside'), true);
+});
+
+test('ticks: a grown-up sees "Outside time" at any time and can add it, and "All done" can still be reached', () => {
+  const state = setup({ tasksOn: ['brush-am', 'maths', 'chess', 'play', 'outside'] });
+  const now = at(MON, '16:00');
+  assert.equal(rules.dayView(state, MON, now, { all: true }).cards.find((c) => c.taskId === 'outside').canAdd, true);
+  for (const id of ['chess', 'play']) ok(rules.completeTask(state, { taskId: id, now }));
+  ok(brush(state, 'brush-am', 'solo', at(MON, '16:10')));
+  ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:12') }));
+  const r = ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: at(MON, '16:50') }));
+  assert.ok(r.events.some((e) => e.sub === 'allDone'));
+  const other = setup({ all: true });
+  ok(rules.completeTask(other, { taskId: 'outside', by: 'parent', now }));
+  checkInvariants(other, now);
+});
+
+test('older data: "Outside time" waits for three others from now on', () => {
+  const doc = JSON.parse(JSON.stringify(setup({ all: true })));
+  for (const t of doc.tasks) delete t.after;
+  doc.shop.set = 12;
+  const { state, notes } = rules.sanitize(doc, at(MON, '09:00'));
+  assert.deepEqual(notes, []);
+  assert.deepEqual(state.tasks.filter((t) => t.after).map((t) => [t.id, t.after]), [['outside', 3]]);
+});

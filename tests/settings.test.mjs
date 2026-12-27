@@ -95,7 +95,7 @@ test('today screen: every card says what can be done with it right now', () => {
   const v = rules.dayView(state, MON, now);
   const by = (id) => [...v.cards, ...v.fun].find((c) => c.taskId === id);
   // A plain card: ready to answer.
-  assert.deepEqual([by('outside').status, by('outside').canTick, by('outside').needsTimer, by('outside').blocked], ['todo', true, false, null]);
+  assert.deepEqual([by('help').status, by('help').canTick, by('help').needsTimer, by('help').blocked], ['todo', true, false, null]);
   // A timer card: the timer comes first.
   assert.deepEqual([by('piano').status, by('piano').canTick, by('piano').needsTimer], ['todo', false, true]);
   // Tomorrow morning's card.
