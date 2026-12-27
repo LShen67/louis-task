@@ -376,7 +376,7 @@ function takeBack(s, entry) {
 /** The wallet and the daily limits hold for all his devices together. */
 function spendOnce(s, mineNew) {
   const back = new Set(s.ledger.filter((e) => e.type === 'refund').map((e) => e.ref || e.ticketId));
-  const swaps = s.ledger.filter((e) => e.type === 'spend' && mineNew.has(e.id) && !back.has(e.id) && !back.has(e.ticketId)).reverse();
+  const swaps = s.ledger.filter((e) => e.type === 'spend' && e.sub !== 'open' && mineNew.has(e.id) && !back.has(e.id) && !back.has(e.ticketId)).reverse();
   for (const reward of s.shop.rewards) {
     if (!reward.perDay) continue;
     const count = {};
@@ -392,6 +392,11 @@ function spendOnce(s, mineNew) {
         swaps.splice(swaps.indexOf(e), 1);
       }
     }
+  }
+  // Coins for opening the app go back first, from either device: they never cost him a thing he has bought.
+  for (const e of s.ledger.filter((x) => x.type === 'spend' && x.sub === 'open' && !back.has(x.id)).reverse()) {
+    if (balanceOf(s) >= 0) break;
+    s.ledger = s.ledger.filter((x) => x !== e);
   }
   for (const e of swaps) {
     if (balanceOf(s) >= 0) break;

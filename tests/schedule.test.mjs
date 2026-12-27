@@ -483,3 +483,11 @@ test('schedule: the school holiday switch leaves the days before and after it al
   const copy = rules.sanitize(JSON.parse(JSON.stringify(state)), at(THU, '08:00'));
   assert.deepEqual([copy.notes, copy.state.settings], [[], state.settings]);
 });
+
+test('schedule: a holiday that was on before its first day was written down keeps its days too', () => {
+  const state = setup();
+  state.settings.schoolHoliday = true;
+  ok(rules.tick(state, at(FRI, '07:00')));
+  ok(rules.saveSettings(state, { patch: { schoolHoliday: false }, now: at(FRI, '07:01') }));
+  assert.deepEqual([MON, THU, FRI].map((day) => isScheduled(state, state.tasks.find((t) => t.id === 'maths'), day)), [false, false, true]);
+});

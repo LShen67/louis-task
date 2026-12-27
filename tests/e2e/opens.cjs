@@ -16,9 +16,9 @@ async function flow(browser, size, tag) {
   const balance = async () => (await L.wallet(page)).balance;
   let hour = 10;
   /** Away for a while, then back: a new opening. */
-  const again = async () => {
-    hour += 0.25;
-    await L.jumpTo(page, L.at(MON, `${String(Math.floor(hour)).padStart(2, '0')}:${String((hour % 1) * 60).padStart(2, '0')}`));
+  const again = async (minutes) => {
+    hour += (minutes || 15) / 60;
+    await L.jumpTo(page, L.at(MON, `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`));
   };
   const stay = async () => {
     await page.waitForTimeout(1200);                     // the first look at the clock
@@ -70,11 +70,36 @@ async function flow(browser, size, tag) {
   await L.checkLayout(page, tag + 'Week');
   await L.shot(page, tag + 'opens-week');
 
+  // Still a grown-up's when the 10 minutes of "A grown-up is here" go on after a while away.
+  await page.evaluate(() => window.ltApp.go('#/parent'));
+  await page.waitForSelector('#home-preview');
+  await page.click('#home-preview');
+  await again(3);
+  await stay();
+  await L.forward(page, 1100, 200);
+  check(tag + 'away for a while with "A grown-up is here" on: not his', (await n()) === 10 && (await page.locator('[data-banner="preview"]').count()) === 1, String(await n()));
+
+  // A short look costs a coin too, and he is told when he is back.
+  await again();
+  await page.waitForTimeout(1200);
+  await L.forward(page, 5000, 1200);
+  const look = async (v) => page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, v);
+  const had = [await n(), await balance()];
+  await look('hidden');
+  await look('visible');
+  await page.waitForTimeout(300);
+  check(tag + 'a short look: counted as he leaves, told and shown when he is back', (await n()) === had[0] + 1 && (await balance()) === had[1] - 1
+    && /This time cost 1 coin/.test(await page.locator('body').innerText()) && Number(await L.text(page, '[data-wallet-n]')) === had[1] - 1, JSON.stringify([had, await n(), await balance(), await L.text(page, '[data-wallet-n]')]));
+  const last = await n();
+
   await L.jumpTo(page, L.at(MON, '19:30'));
   await page.evaluate(() => window.ltApp.go('#/today'));
   await stay();
   await L.forward(page, 1100, 200);
-  check(tag + 'looking at the Goodnight picture is not an opening', (await L.route(page)) === 'goodnight' && (await n()) === 10);
+  check(tag + 'looking at the Goodnight picture is not an opening', (await L.route(page)) === 'goodnight' && (await n()) === last);
   await L.checkInvariants(page, tag + 'after all that');
   await ctx.context.close();
   return ctx.problems;

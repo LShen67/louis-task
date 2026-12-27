@@ -446,7 +446,9 @@ export function undoTick(state, { tickId, now } = {}) {
   if (tick.by !== 'child' || tick.auto) return no('not-yours');
   if (!undoWindow(tick, at)) return fail('too-late', 'Undo is only for the first 10 minutes.');
   const cost = undoCost(state, found);
-  if (balanceOf(state) < cost.total) return no('spent');
+  if (balanceOf(state) + openCoins(state, tick.at) < cost.total) return no('spent');
+  // A coin that opening the app took since then does not stand in the way: it goes back.
+  for (const e of openCharges(state, tick.at)) if (balanceOf(state) < cost.total) giveBackOpen(state, e, at);
 
   const task = findTask(state, taskId);
   const name = nameOf(state, task);
@@ -1046,17 +1048,26 @@ export function countOpen(state, { now } = {}) {
   return done([], { n, day, charged, ledgerId: entry ? entry.id : null });
 }
 
+function giveBackOpen(state, entry, at) {
+  entry.hidden = true;
+  addEntry(state, { at: iso(at), day: entry.day, type: 'refund', amount: -entry.amount, by: 'app', sub: 'open', ref: entry.id, name: entry.name, hidden: true });
+}
+
+/** The coins that opening the app has cost since a moment, newest first. */
+function openCharges(state, since) {
+  return state.ledger.filter((e) => e.type === 'spend' && e.sub === 'open' && !e.hidden && e.at >= since).reverse();
+}
+function openCoins(state, since) {
+  return openCharges(state, since).reduce((n, e) => n - e.amount, 0);
+}
+
 /** It was a grown-up after all: the opening is not counted, and the coin goes back. */
 export function uncountOpen(state, { day, ledgerId, now } = {}) {
   if (!state.opens[day]) return no('no-entry');
   state.opens[day] -= 1;
   if (!state.opens[day]) delete state.opens[day];
   const entry = entryById(state, ledgerId);
-  if (entry && entry.sub === 'open' && !entry.hidden) {
-    const at = toDate(now);
-    entry.hidden = true;
-    addEntry(state, { at: iso(at), day: entry.day, type: 'refund', amount: -entry.amount, by: 'app', sub: 'open', ref: entry.id, name: entry.name, hidden: true });
-  }
+  if (entry && entry.sub === 'open' && !entry.hidden) giveBackOpen(state, entry, toDate(now));
   return done([]);
 }
 
@@ -1479,7 +1490,9 @@ export function saveSettings(state, { patch, now } = {}) {
   if (next.schoolHoliday === true && !was.schoolHoliday) next.holidaySince = day;
   if (next.schoolHoliday === false && was.schoolHoliday) {
     const last = addDays(day, -1);
-    if (was.holidaySince && was.holidaySince <= last) next.holidays = [...(was.holidays || []), [was.holidaySince, last]].slice(-20);
+    // On since before the app wrote the day down: then all of it, which is what Week has shown until now.
+    const from = was.holidaySince || state.meta.setupOn || dayKey(state.meta.createdAt);
+    if (from <= last) next.holidays = [...(was.holidays || []), [from, last]].slice(-20);
     delete was.holidaySince;
   }
   Object.assign(state.settings, next);
@@ -1781,7 +1794,7 @@ export function dayView(state, day, now, { open } = {}) {
       undo = {
         tickId: tick.id, amount: cost,
         until: iso(new Date(new Date(tick.at).getTime() + UNDO_MINUTES * 60000)),
-        offered: undoWindow(tick, at) && balance >= cost,
+        offered: undoWindow(tick, at) && balance + openCoins(state, tick.at) >= cost,
       };
     }
     return {

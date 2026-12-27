@@ -7,7 +7,7 @@ import * as kids from '../js/kids.js';
 import * as rules from '../js/rules.js';
 import * as store from '../js/store.js';
 import * as backup from '../js/backup.js';
-import { STORAGE_KEY } from '../js/defaults.js';
+import { STORAGE_KEY, createState } from '../js/defaults.js';
 import { MON, at, ok, setup, checkInvariants, MemoryStorage, useStorage } from './kit.test.mjs';
 
 const now = at(MON, '16:00');
@@ -214,3 +214,11 @@ test('kids: what waits for a grown-up is counted for each', () => device((d) => 
   assert.deepEqual(kids.ready(page.state, now).map((k) => k.waiting), [1, 0]);
   assert.equal(kids.id(), alex);
 }));
+
+test('kids: one more child during a school holiday is on holiday from today', () => {
+  const now = new Date('2027-01-04T10:00:00');
+  const state = createState(now);
+  state.settings.schoolHoliday = true;
+  const { settings } = kids.blank(state, now);
+  assert.deepEqual([settings.schoolHoliday, settings.holidaySince], [true, '2027-01-04']);
+});

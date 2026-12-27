@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'b9e9863c67f0';
+const VERSION = 'ac013917fa9b';
 const FILES = {
   'css/base.css': 'ca6eadc67afdf07d673bef42f7c798601266ddea73642b7cbb7d5ffd9eae85cd',
   'css/child.css': '9affd3f57b48bc17880f4fe723bfe9c2cb16e11e14d4dd10a964cbd36f17aeb3',
@@ -31,16 +31,16 @@ const FILES = {
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
   'js/insight.js': 'a6e02db199b29a815328b47b7674cd2f24a6af551f1ec4d9fd62e5427a3c5631',
   'js/install.js': '2015fe31df5ed220f6d47e05a1001fbc7596515040ec87aaa931b0325e56a94a',
-  'js/kids.js': '0e952641153215da3ef255c117b7752eb8a30d58799f8e59f340d1a2a036777b',
+  'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
   'js/levels.js': '073f59f0b57d45be637b80fb745b1eb18ecf565ea377a44f5226fa82e20402ae',
   'js/lines.js': '32b9348b377a4a92cbc50d0d94d9b56c8e2c776a647607a8d35d498c56aa8671',
-  'js/main.js': '76f7b1d5f87b667c712dd49156b308112aea1c6a651777b20fd7ffd3c18f864d',
-  'js/merge.js': 'fd34822372a7008c3a007bef3db839a4447d94dda6845a3d0252a2b0624c81ef',
-  'js/opens.js': '8b0ba2355dc380942380df3079c8635866b48446e15ea43b7ecc4486017e81f6',
+  'js/main.js': 'b7e3efa9a9cba16600d08e367932921bafb36f2bf2ab6a5d410f78cef1930790',
+  'js/merge.js': '3d9461307740012c2a05e86c68492935ed4c8a81fe89d268dd6611836c4da4e9',
+  'js/opens.js': 'd7bd5632412cb99e798cfe9fe86557bc6924c45fcb1fd197a71a1bba58d3075a',
   'js/pet.js': '60032134009367f0ac4655490c1b20a391d8c727568c26fde88308f6dbb357b3',
   'js/petart.js': 'a27c00481305ada2afee5337f77fa57f367cbaed5913f448dfdba8774c984b81',
   'js/pin.js': 'bbd326ec8b615e4fb693d390bbf6d6c9bcad5da5028891cba339f48544ea89d1',
-  'js/rules.js': '8f0924c2f2f1081bc505a95434944dba3f2988187d9309d1f3895f69aa80a9be',
+  'js/rules.js': 'f602b3918dd3a8dd1e97d6ff99eb2d37a195be7cb1827adf6f3ffe3ea287815c',
   'js/shop.js': '2eb3e1768caacb89316dd39bf803d751e83890781bd795ee701a759106bbe841',
   'js/store.js': 'eff1349e231ef1d4f564ee20bc16ac79fcebcb99afd19d6924d9e9ea18a0e307',
   'js/sync.js': 'a7c0b7b94c57022c6870c6c31f8ac17732488eadc878ec9b8066ba396fb2da4f',

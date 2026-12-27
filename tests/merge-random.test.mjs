@@ -54,6 +54,7 @@ function anything(s, r, now, day) {
     case 19: case 20: pet.feed(s, { foodId: r.pick(FOODS).id, now }); return;
     case 21: pet.buyItem(s, { itemId: r.pick(PET_ITEMS).id, now }); return;
     case 22:
+      if (r.chance(0.5)) for (let i = 0; i < 6; i += 1) rules.countOpen(s, { now });
       if (r.chance(0.2)) pet.goTrip(s, { tripId: r.pick(['playground', 'school']), now });
       else if (r.chance(0.1)) pet.comeHome(s);
       pet.useItem(s, { itemId: r.pick(['own', 'meadow', ...PET_ITEMS.map((x) => x.id)]) }); return;

@@ -8,6 +8,8 @@ import { FREE_OPENS } from '../js/defaults.js';
 import { createOpens } from '../js/opens.js';
 import { mergeInto, sharedOf } from '../js/merge.js';
 import { weekSummary, digest } from '../js/insight.js';
+import * as shop from '../js/shop.js';
+import { coins, family, settle } from './devices.mjs';
 import { MON, TUE, at, plus, ok, setup, checkInvariants } from './kit.test.mjs';
 
 const balance = (s) => rules.wallet(s).balance;
@@ -69,10 +71,10 @@ test('opens: numbers from long ago are let go, and odd ones are put right', () =
 function device() {
   const kept = new Map();
   globalThis.sessionStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) };
-  const d = { n: 0, t: at(MON, '09:00'), his: true, timer: false, kid: 'main', opens: null, kept };
+  const d = { n: 0, t: at(MON, '09:00'), his: true, here: false, timer: false, kid: 'main', opens: null, kept };
   d.load = () => {
     d.opens = createOpens({
-      kid: () => d.kid, now: () => d.t.getTime(), his: () => d.his, busy: () => d.timer,
+      kid: () => d.kid, now: () => d.t.getTime(), his: () => d.his, busy: () => d.timer, here: () => d.here,
       count: () => { d.n += 1; return { ok: true, day: MON, ledgerId: null }; }, back: () => { d.n -= 1; },
     });
     d.opens.start();
@@ -138,4 +140,49 @@ test('opens: coming back to his own timer is the same visit; another child has o
   d.load();
   d.wait(20);
   assert.equal(d.n, 2);
+});
+
+test('opens: a grown-up who is still at it after a while away; brothers and sisters taking turns', () => {
+  const d = device();
+  d.here = true;                                        // unlocked, making a key on another page
+  d.away(200);
+  d.here = false;
+  d.wait(30);
+  assert.equal(d.n, 0);
+  d.away(300);
+  d.wait(20);
+  assert.equal(d.n, 1);
+  const turn = (kid, seconds) => { d.opens.hidden(); d.kid = kid; d.load(); d.wait(seconds); };
+  turn('k2', 20);
+  assert.equal(d.n, 2);
+  turn('main', 20);
+  assert.equal(d.n, 2, 'back after a short turn of the other one: the same opening');
+  d.opens.grownup();
+  assert.equal(d.n, 0, 'the PIN makes the whole opening theirs');
+  turn('k2', 30);
+  assert.equal(d.n, 0, 'also on the other page');
+});
+
+test('opens: "Oops, undo" works although the opening took a coin after the tap', () => {
+  const state = setup();
+  for (let i = 0; i < 10; i += 1) ok(rules.countOpen(state, { now: at(MON, '09:00') }));
+  const tick = ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '10:00') }));
+  ok(rules.countOpen(state, { now: at(MON, '10:01') }));
+  assert.equal(balance(state), 9);
+  assert.equal(rules.dayView(state, MON, at(MON, '10:02')).fun.find((c) => c.taskId === 'chess').undo.offered, true);
+  ok(rules.undoTick(state, { tickId: tick.tickId, now: at(MON, '10:02') }));
+  assert.equal(balance(state), 0);
+  checkInvariants(state, at(MON, '10:03'));
+});
+
+test('opens: with sync, a coin for opening never takes back a thing he bought', () => {
+  const start = coins(setup(), 30);
+  for (let i = 0; i < 10; i += 1) ok(rules.countOpen(start, { now: at(MON, '09:00') }));
+  for (const order of [[0, 1], [1, 0]]) {
+    const { cloud, devices } = family(start);
+    ok(shop.buy(devices[1].state, { rewardId: 'r-music', now: at(MON, '15:00') }));
+    ok(rules.countOpen(devices[0].state, { now: at(MON, '16:00') }));
+    settle(cloud, order.map((i) => devices[i]), at(MON, '17:00'));
+    for (const d of devices) assert.deepEqual([d.state.shop.tickets.length, balance(d.state)], [1, 0]);
+  }
 });

@@ -4,7 +4,7 @@
 
 import { STORAGE_KEY, createState } from './defaults.js';
 import { levelView } from './levels.js';
-import { toDate } from './time.js';
+import { dayKey, toDate } from './time.js';
 import { load, save, readKey, writeKey, removeKey, useKey } from './store.js';
 
 export const FIRST = 'main';
@@ -182,6 +182,7 @@ export function blank(state, now) {
   for (const k of ['wake', 'lightsOut', 'schoolDays', 'schoolHoliday', 'reduceMotion']) {
     if (from[k] !== undefined) next.settings[k] = JSON.parse(JSON.stringify(from[k]));
   }
+  if (next.settings.schoolHoliday) next.settings.holidaySince = dayKey(toDate(now));
   return next;
 }
 

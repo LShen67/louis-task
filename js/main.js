@@ -532,22 +532,37 @@ const opens = createOpens({
   kid: () => engine.kids.id(),
   now: () => Date.now(),
   busy: () => !!(app.state && app.state.timer),
-  his: () => !!(document.visibilityState === 'visible' || leaving) && !switching && !!app.state && isSetUp() && !!app.state.meta.welcomeDone
-    && !lockState.unlocked && !!shown && shown.area === 'child' && !['who', 'goodnight', 'welcome'].includes(shown.name),
+  his: () => opensHis(),
+  here: () => lockState.unlocked || lockState.preview,
   count: () => {
     const result = app.commit((state) => engine.rules.countOpen(state, { now: app.now() }), { silent: true });
-    if (!result.ok || leaving) return result;
-    if (result.charged) {
-      timeRender(false);
-      app.toast('You opened the app ' + result.n + ' times today. This time cost 1 coin.', { ms: 6000 });
-    } else if (result.n === engine.rules.opensOn(app.state, result.day).free) {
-      app.toast('That was your last free opening today. The next one costs 1 coin.', { ms: 6000 });
-    }
+    if (result.ok && leaving) unsaid = result;           // he is told when he comes back
+    else if (result.ok) sayOpen(result);
     return result;
   },
-  back: (counted) => { app.commit((state) => engine.rules.uncountOpen(state, { ...counted, now: app.now() }), { silent: true }); },
+  back: (counted, kid) => {
+    const undo = (state) => engine.rules.uncountOpen(state, { ...counted, now: app.now() });
+    if (kid === engine.kids.id()) app.commit(undo, { silent: true });
+    else engine.kids.open(kid, app.now()).write(undo);
+  },
 });
+/** Is one of his screens on, with no grown-up at it? */
+function opensHis() {
+  return !!(document.visibilityState === 'visible' || leaving) && !switching && !!app.state && isSetUp() && !!app.state.meta.welcomeDone
+    && !lockState.unlocked && !!shown && shown.area === 'child' && !['who', 'goodnight', 'welcome'].includes(shown.name);
+}
 let leaving = false;
+let unsaid = null;
+
+/** Tells him about his last free opening, and about each one that cost a coin. */
+function sayOpen(result) {
+  if (result.charged) {
+    timeRender(false);
+    app.toast('You opened the app ' + result.n + ' times today. This time cost 1 coin.', { ms: 6000 });
+  } else if (result.n === engine.rules.opensOn(app.state, result.day).free) {
+    app.toast('That was your last free opening today. The next one costs 1 coin.', { ms: 6000 });
+  }
+}
 
 function touch() {
   lastActivity = Date.now();
@@ -638,7 +653,6 @@ function scheduleMinute() {
 
 function onVisible() {
   if (!app.state) return;
-  opens.visible();                         // before the tick, which may end a timer
   const longAway = !!hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS;
   hiddenAt = 0;
   if (holdUntil) {
@@ -648,6 +662,8 @@ function onVisible() {
     holdUntil = 0;
     if (inTime) touch();
   }
+  checkDeadlines();                        // is a grown-up still at it?
+  opens.visible();                         // before the tick, which may end a timer
   const wasNight = lastSig.endsWith('|night');
   const replaced = syncFromStorage();
   const changed = runTick();
@@ -664,6 +680,10 @@ function onVisible() {
   const nightBegan = !wasNight && sig.endsWith('|night') && onChildPage && !lockState.preview;
   if (replaced || changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan || replaced);
   scheduleMinute();
+  const told = unsaid;
+  unsaid = null;
+  if (told && opensHis()) sayOpen(told);
+  else if (told && told.charged) pendingRender = true;
   if (app.sync) app.sync.visible();
   syncOthers();
 }
