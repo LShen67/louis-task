@@ -12,7 +12,7 @@ import {
 import {
   SCHEMA, MIN_COINS, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
-  CAPTAIN_BONUS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
+  ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
   REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
@@ -132,7 +132,7 @@ function nameOf(state, task) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// One day: stars, sunny, Captain, All done
+// One day: stars, sunny, All done
 // ---------------------------------------------------------------------------------------------------------------
 
 function isNoneSet(d, taskId) {
@@ -182,12 +182,10 @@ export function dayFacts(state, day) {
   const threshold = Math.min(wanted, possible);
   const filled = fills.length;
   const qualifies = possible >= 1 && filled >= threshold;
-  const captainNeed = Math.min(3, counted.length);
-  const captainReached = captainNeed >= 1 && soloCount >= captainNeed;
   const allTicked = counted.length >= 1 && counted.every((t) => (d.ticks[t.id] || []).length > 0);
   return {
     musts, counted, focusTask, fills, filled, possible, threshold, qualifies,
-    soloCount, captainNeed, captainReached, allTicked,
+    soloCount, allTicked,
   };
 }
 
@@ -201,7 +199,7 @@ function payBonus(state, { sub, key, amount, day, at, cause, away, reason, taskI
 
 /**
  * Looks at one day again after its ticks changed: sets the sun when the day first qualifies (and pays the Sun chest
- * on every 5th sunny day), and pays Captain and All done once each. Returns the events.
+ * on every 5th sunny day), and pays All done once. Returns the events.
  */
 function evaluateDay(state, day, at, ctx) {
   const events = [];
@@ -225,15 +223,6 @@ function evaluateDay(state, day, at, ctx) {
           sub: 'sunChest', key, amount: SUN_CHEST_BONUS, day, at, cause, away, reason: `${reached} sunny days`,
         }));
       }
-    }
-  }
-  if (f.captainReached) {
-    const key = `captain:${day}`;
-    if (!bonusActive(state, key)) {
-      events.push(payBonus(state, {
-        sub: 'captain', key, amount: CAPTAIN_BONUS, day, at, cause, away,
-        reason: f.captainNeed === 1 ? '1 star by myself' : `${f.captainNeed} stars by myself`,
-      }));
     }
   }
   if (d.sunny && f.allTicked) {
@@ -431,7 +420,7 @@ function undoCost(state, { tick, day, taskId }) {
   const ownLive = own && !isReversed(state, own.id) ? own : null;
   const caused = state.ledger.filter((e) => e.type === 'bonus' && e.cause === tick.id && !isReversed(state, e.id));
   const rest = caused.length ? factsWithout(state, day, taskId, tick) : null;
-  const stands = (e) => (e.sub === 'sunChest' && rest.qualifies) || (e.sub === 'captain' && rest.captainReached)
+  const stands = (e) => (e.sub === 'sunChest' && rest.qualifies)
     || (e.sub === 'allDone' && rest.qualifies && rest.allTicked);
   const bonuses = caused.filter((e) => !stands(e));
   const total = (ownLive ? ownLive.amount : 0) + bonuses.reduce((s, e) => s + e.amount, 0);
@@ -1091,8 +1080,7 @@ export function correctableList(state, now) {
 }
 
 /**
- * A grown-up changes a star to a tick, or back, within 7 days. Coins never move and a Captain bonus already paid
- * stays paid. His history shows "Changed to 'with a reminder' by a grown-up".
+ * A grown-up changes a star to a tick, or back, within 7 days. Coins never move. His history shows "Changed to 'with a reminder' by a grown-up".
  */
 export function setHow(state, { tickId, how, now } = {}) {
   const at = toDate(now);
@@ -1556,6 +1544,7 @@ function entryLine(state, e) {
     return { icon, kind: 'earn', text: `${name}${mini}` };
   }
   if (e.type === 'bonus') {
+    // Paid until December 2026.
     if (e.sub === 'captain') return { icon: '🧢', kind: 'bonus', text: `Captain bonus: ${e.reason || 'stars by myself'}` };
     if (e.sub === 'allDone') return { icon: '🎉', kind: 'bonus', text: 'All done bonus: every must-do ticked' };
     if (e.sub === 'sunChest') return { icon: '🌞', kind: 'bonus', text: `Sun chest: ${e.reason || 'sunny days'}` };
@@ -1804,7 +1793,6 @@ export function dayView(state, day, now, { open } = {}) {
   const todo = cards.filter((c) => c.status === 'todo');
   const forMorning = cards.filter((c) => c.status === 'nextDay');
   const current = tabs.find((x) => x.id === tab);
-  const captainPaid = bonusActive(state, `captain:${theDay}`);
   const allDonePaid = bonusActive(state, `allDone:${theDay}`);
 
   const monday = mondayOf(theDay);
@@ -1831,10 +1819,6 @@ export function dayView(state, day, now, { open } = {}) {
     stars,
     sunny: !!d.sunny,
     restDay: !!d.restDay,
-    captain: {
-      paid: captainPaid, solo: facts.soloCount, need: facts.captainNeed,
-      toGo: Math.max(0, facts.captainNeed - facts.soloCount), hat: captainPaid && isToday,
-    },
     allDone: {
       paid: allDonePaid, complete: facts.allTicked,
       nothingLeft: cards.length > 0 && todo.length === 0,

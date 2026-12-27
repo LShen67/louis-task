@@ -2,7 +2,7 @@
 //   celebrate(app, events, opts)   the events an engine call returned
 //   deliver(app, delivery, opts)   what arrived while he was away (rules.delivery)
 // Coins fly into the wallet, the number counts up and one line names what he did.
-// Bigger moments (a sunny day, Captain, a Sun chest, a new egg, his pet growing) get a
+// Bigger moments (a sunny day, a Sun chest, a new egg, his pet growing) get a
 // full-screen version. Fun tasks get a small quiet "+10".
 // A tap anywhere closes it. The small ones also close by themselves; the full-screen
 // one stays until it is tapped, so there is always time to read it. With reduced
@@ -143,11 +143,7 @@ export function describe(app, events) {
       lead(40, 'sunny', 'Sunny day!');
     } else if (e.type === 'bonus') {
       const amount = Number(e.amount) || 0;
-      if (e.sub === 'captain') {
-        const why = String(e.reason || '3 stars by myself').replace('by myself', 'by yourself');
-        rows.push({ kind: 'captain', icon: '🧢', title: 'Captain!', text: stop(why), amount });
-        lead(50, 'captain', 'Captain!');
-      } else if (e.sub === 'allDone') {
+      if (e.sub === 'allDone') {
         rows.push({ kind: 'allDone', icon: '🎉', title: 'All done!', text: 'Every must-do ticked.', amount });
         lead(30, 'allDone', 'All done!');
       } else if (e.sub === 'sunChest') {
@@ -348,7 +344,6 @@ function heroNode(app, plan) {
   const c = plan.companion || {};
   if (!hero) return null;
   if (hero.kind === 'sunny') return artNode(ui.artMarkup('sunSvg'), 'fx-art--sun');
-  if (hero.kind === 'captain') return ui.monster(app, { mood: 'cheer', hat: 'captain', size: 'lg', class: 'fx-art--monster' });
   if (hero.kind === 'grow') return ui.monster(app, { mood: 'cheer', size: 'lg', class: 'fx-art--monster' });
   if (hero.kind === 'sunChest') return artNode(chestMarkup(), 'fx-art--chest');
   if (hero.kind === 'egg') {

@@ -37,7 +37,7 @@ function heroNode(app, view, mem, now) {
   const text = recent ? mem.said.text : hungry ? `My tummy is rumbling${view.childName ? `, ${view.childName}` : ''}. Can you feed me?` : greeting;
   const says = ui.monsterSays(app, {
     text, stage: c.stage, hat: c.hat === undefined ? undefined : c.hat,
-    mood: hungry && !recent ? 'hungry' : view.captain.hat || view.allDone.nothingLeft ? 'cheer' : 'happy', wrapClass: 'td-hero__says',
+    mood: hungry && !recent ? 'hungry' : view.allDone.nothingLeft ? 'cheer' : 'happy', wrapClass: 'td-hero__says',
   });
   const bubble = says.querySelector('.bubble');
   if (bubble) {

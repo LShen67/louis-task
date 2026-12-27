@@ -74,14 +74,13 @@ test('merge: an undo or a correction reaches the other device, and counts once',
   assert.equal(balance(x.state), 0);
 });
 
-test('merge: stars earned on two devices together make the bonus', () => {
-  const { cloud, devices: [a, b] } = family(setup());
+test('merge: stars earned on two devices together make the sun, and the bonus once', () => {
+  const { cloud, devices: [a, b] } = family(setup({ tasksOn: ['brush-am', 'piano', 'violin'] }));
   ok(doTask(a.state, 'brush-am', MON, '07:10'));
   ok(doTask(a.state, 'piano', MON, '16:30'));
-  ok(doTask(b.state, 'maths', MON, '16:30'));
+  ok(doTask(b.state, 'violin', MON, '16:30'));
   settle(cloud, [a, b], at(MON, '17:30'));
-  const paid = cloud.doc.ledger.filter((e) => e.type === 'bonus' && e.sub === 'captain');
-  assert.equal(paid.length, 1);
+  assert.equal(cloud.doc.ledger.filter((e) => e.type === 'bonus' && e.sub === 'allDone').length, 1);
   assert.equal(cloud.doc.days[MON].sunny, true);
 });
 

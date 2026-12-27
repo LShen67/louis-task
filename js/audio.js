@@ -113,7 +113,7 @@ export function coin() {
   ]);
 }
 
-/** A bigger fanfare: a sunny day, Captain, a Sun chest, a new floor. */
+/** A bigger fanfare: a sunny day, a Sun chest, a new floor. */
 export function fanfare() {
   return play([
     { freq: 523.25, dur: 0.16, gain: 0.2, type: 'triangle' },

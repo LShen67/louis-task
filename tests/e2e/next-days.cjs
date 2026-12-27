@@ -126,7 +126,7 @@ L.run(async (browser) => {
       kit.playDay(state, '${MON}', { approve: false, skip: ['brush-pm'] });
     ` });
     let w = await L.wallet(page);
-    check('Monday evening: 80 coins, 40 on their way, the bedtime brush still to do', w.balance === 80 && w.pending === 40 && (await page.getAttribute('#td-card-brush-pm', 'data-status')) === 'todo');
+    check('Monday evening: 70 coins, 40 on their way, the bedtime brush still to do', w.balance === 70 && w.pending === 40 && (await page.getAttribute('#td-card-brush-pm', 'data-status')) === 'todo');
 
     // ---- Goodnight starts one hour before lights-out, by itself. ----
     await page.click('#td-card-brush-pm');
@@ -198,7 +198,7 @@ L.run(async (browser) => {
     await L.clearMoment(page);
     check('the delivery is shown once', (await L.read(page, 'return rules.delivery(state).count;')) === 0);
     w = await L.wallet(page);
-    check('before wake-up time the English homework is still waiting', w.balance === 100 && w.pending === 20);
+    check('before wake-up time the English homework is still waiting', w.balance === 90 && w.pending === 20);
 
     // ---- The Last night strip: the evening card is claimed today, for full coins, for yesterday. ----
     const strip = await L.text(page, '.td-ln');
@@ -223,7 +223,7 @@ L.run(async (browser) => {
     await page.waitForSelector('.fx-moment[data-fx="delivery"]');
     d = await L.text(page, '.fx-moment');
     w = await L.wallet(page);
-    check('at wake-up time the English coins land by themselves', w.pending === 0 && w.balance === 140 && /English homework: your coins have landed/.test(d), JSON.stringify(w) + ' ' + d);
+    check('at wake-up time the English coins land by themselves', w.pending === 0 && w.balance === 130 && /English homework: your coins have landed/.test(d), JSON.stringify(w) + ' ' + d);
     await L.clearMoment(page);
     check('the strip goes when the 10 minutes for "Oops, undo" are over', (await page.locator('.td-ln').count()) === 0);
     s = await L.state(page);

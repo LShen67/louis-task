@@ -21,27 +21,25 @@ test('economy 3.7: with the ten named cards, a day pays at most 140 (155 on puzz
   }
   assert.deepEqual(perDay, [140, 140, 155, 140, 140, 115, 115]);
   assert.equal(perDay.reduce((s, n) => s + n, 0), 945);
-  // Played like this, every day earns Captain and All done, and the fifth sunny day opens a Sun chest.
-  assert.equal(bonusCoins(state, 'captain'), 70);
+  // Played like this, every day earns All done, and the fifth sunny day opens a Sun chest.
   assert.equal(bonusCoins(state, 'allDone'), 70);
   assert.equal(bonusCoins(state, 'sunChest'), 30);
-  assert.equal(rules.wallet(state).balance, 945 + 70 + 70 + 30);
-  assert.equal(rules.wallet(state).lifetime, 1115);
+  assert.equal(rules.wallet(state).balance, 945 + 70 + 30);
+  assert.equal(rules.wallet(state).lifetime, 1045);
 });
 
-test('economy 3.7: scheduled bonuses are at most about 180 a week (Captain 70, All done 70, Sun chests about 42)', () => {
+test('economy 3.7: scheduled bonuses are at most about 110 a week (All done 70, Sun chests about 42)', () => {
   const state = setup();
   // Five weeks of perfect days: 35 sunny days, so 7 chests.
   for (let i = 0; i < 35; i += 1) playFullDay(state, addDays(MON, i));
-  assert.equal(bonusCoins(state, 'captain'), 35 * 10);
   assert.equal(bonusCoins(state, 'allDone'), 35 * 10);
   assert.equal(bonusCoins(state, 'sunChest'), 7 * 30);
-  const perWeek = (bonusCoins(state, 'captain') + bonusCoins(state, 'allDone') + bonusCoins(state, 'sunChest')) / 5;
-  assert.equal(perWeek, 182);
-  // Tasks stay the main source: bonuses are about a sixth of what a perfect week earns.
+  const perWeek = (bonusCoins(state, 'allDone') + bonusCoins(state, 'sunChest')) / 5;
+  assert.equal(perWeek, 112);
+  // Tasks stay the main source: bonuses are about a tenth of what a perfect week earns.
   const tasks = WEEK.reduce((s, d) => s + taskCoins(state, d), 0);
   assert.equal(tasks, 945);
-  assert.ok(perWeek / (tasks + perWeek) < 0.17);
+  assert.ok(perWeek / (tasks + perWeek) < 0.11);
 });
 
 test('economy 3.7: Gentle start pays at most 80 on a school day and 40 at the weekend', () => {

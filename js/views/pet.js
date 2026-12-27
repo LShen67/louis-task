@@ -226,8 +226,42 @@ function show(app) {
 export function clothesNode(app, v) {
   const mem = petMem(app);
   const hats = shopOf(app).hats.map((x) => ({ ...x, on: x.wearing }));
-  return h('div.pt-tiles', { id: 'sh-clothes' },
-    [...v.clothes, ...v.extras].map((x) => tile(app, v, mem, 'extra', x)), hats.map((x) => tile(app, v, mem, 'hat', x)));
+  const all = [...v.clothes, ...v.extras, ...hats.map((x) => ({ ...x, slot: 'hat' }))];
+  const some = firstSix(all);
+  return {
+    count: all.length,
+    el: h('div.stack', null,
+      h('div.pt-tiles', { id: 'sh-clothes' }, (mem.allShop ? all : some).map((x) => tile(app, v, mem, x.slot === 'hat' ? 'hat' : 'extra', x))),
+      seeAll(app, mem, 'allShop', all.length, some.length)),
+  };
+}
+
+const FIRST = 6;
+const KINDS = ['hat', 'top', 'shoes', 'hands', 'extra', 'neck', 'socks'];
+
+/** Six things to begin with: one of each kind, and what he does not have yet before what he has. */
+function firstSix(all) {
+  const left = [...all].sort((a, b) => Number(a.owned) - Number(b.owned));
+  const out = [];
+  while (left.length && out.length < FIRST) {
+    for (const kind of KINDS) {
+      const i = left.findIndex((x) => x.slot === kind);
+      if (i >= 0 && out.length < FIRST) out.push(...left.splice(i, 1));
+    }
+  }
+  return out;
+}
+
+/** "See all 20 clothes" and "Show less". Nothing when all of them are on the page anyway. */
+function seeAll(app, mem, key, total, shown) {
+  if (total <= shown) return null;
+  return ui.button(mem[key] ? 'Show less' : 'See all ' + total + ' clothes', {
+    kind: 'ghost', block: true, id: 'pt-' + key.toLowerCase(), icon: ui.icon(mem[key] ? 'up' : 'down'),
+    onClick: () => {
+      mem[key] = !mem[key];
+      app.rerender();
+    },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -312,7 +346,11 @@ function wardrobe(app, v, mem) {
   const shop = shopOf(app);
   const tab = TABS.some((t) => t.value === mem.tab) ? mem.tab : 'paint';
   const hats = shop.hats.map((x) => ({ ...x, on: x.wearing }));
-  const items = { paint: v.paints, hat: hats, extra: [...v.clothes, ...v.extras], room: v.rooms, toy: v.toys }[tab];
+  // Clothes: everything he has, and a few that he does not have yet.
+  const clothes = [...v.clothes, ...v.extras].sort((a, b) => Number(b.owned) - Number(a.owned));
+  const his = clothes.filter((x) => x.owned);
+  const few = [...his, ...firstSix(clothes.filter((x) => !x.owned)).slice(0, Math.max(0, FIRST - his.length))];
+  const items = { paint: v.paints, hat: hats, extra: mem.allClothes ? clothes : few, room: v.rooms, toy: v.toys }[tab];
   const undo = v.undo || (shop.hatUndo ? { ledgerId: shop.hatUndo.ledgerId, hat: true, until: shop.hatUndo.until, name: (hats.find((x) => x.hatId === shop.hatUndo.hatId) || {}).name || 'hat' } : null);
   const sec = h('div.stack', null,
     ui.segmented({ label: 'What to change', value: tab, class: 'pt-tabs', options: TABS, onChange: (value) => { mem.tab = value; app.rerender(); } }),
@@ -326,8 +364,8 @@ function wardrobe(app, v, mem) {
           app.toast(result.ok ? ui.coinsText(result.amount) + ' are back in your wallet.' : result.message);
         },
       })) : null,
-    h('div', { class: ['pt-tiles', tab === 'room' && 'pt-tiles--rooms'], id: 'pt-tiles', dataset: { tab } }, items.map((x) => tile(app, v, mem, tab, x))));
-  if (tab === 'hat' && v.companion.captain) sec.append(h('p.pt-hint', null, 'The captain\'s hat is on today. Your own hat comes back tomorrow.'));
+    h('div', { class: ['pt-tiles', tab === 'room' && 'pt-tiles--rooms'], id: 'pt-tiles', dataset: { tab } }, items.map((x) => tile(app, v, mem, tab, x))),
+    tab === 'extra' ? seeAll(app, mem, 'allClothes', clothes.length, few.length) : null);
   const el = ui.fold({
     id: 'pt-dress', title: 'Make it yours', count: v.freePaint ? 'Free colour' : 0, open: mem.dress, class: 'pt-dress',
     onToggle: (on) => { mem.dress = on; },

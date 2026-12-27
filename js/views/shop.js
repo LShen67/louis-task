@@ -198,8 +198,8 @@ function monsterSection(app, mem) {
   const clothes = clothesNode(app, v);
   return h('div.stack', { id: 'sh-monster' },
     ui.fold({
-      id: 'sh-wear', title: 'Clothes for ' + v.name, count: clothes.children.length, open: mem.wear, onToggle: (on) => { mem.wear = on; },
-    }, clothes),
+      id: 'sh-wear', title: 'Clothes for ' + v.name, count: clothes.count, open: mem.wear, onToggle: (on) => { mem.wear = on; },
+    }, clothes.el),
     tripsNode(app, v));
 }
 

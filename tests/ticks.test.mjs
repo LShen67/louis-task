@@ -194,13 +194,12 @@ test('ticks: "not yet" returns the card to to-do with no fine', () => {
   checkInvariants(state, at(MON, '18:01'), []);
 });
 
-test('ticks: "not yet" keeps a sun and a bonus that were already given', () => {
+test('ticks: "not yet" keeps a sun that was already given', () => {
   const state = setup();
   ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
   ok(music(state, 'piano', 'solo', at(MON, '16:00')));
   const m = ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:30') }));
   assert.ok(m.events.some((e) => e.type === 'sunny'), 'a waiting homework tick counts for the sun');
-  assert.ok(m.events.some((e) => e.type === 'bonus' && e.sub === 'captain'));
   const before = rules.wallet(state).balance;
   ok(rules.notYet(state, { tickId: m.tickId, now: at(MON, '18:00') }));
   assert.equal(state.days[MON].sunny, true);
@@ -280,8 +279,8 @@ test('ticks: the balance always equals the ledger sum through a busy day', () =>
   step(at(MON, '17:00'));
   ok(rules.grownupBonus(state, { amount: 20, reason: 'started', now: at(MON, '17:05') }));
   step(at(MON, '17:05'));
-  // brush 10 + chess 10 + play 10 + maths 20 + piano 15 + violin mini 10 + captain 10 + surprise 20
-  assert.equal(rules.wallet(state).balance, 105);
+  // brush 10 + chess 10 + play 10 + maths 20 + piano 15 + violin mini 10 + surprise 20
+  assert.equal(rules.wallet(state).balance, 95);
 });
 
 test('ticks: the job he picked is kept with the tick', () => {

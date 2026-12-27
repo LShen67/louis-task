@@ -54,13 +54,13 @@ test('levels: the first floor arrives on day one, with an egg', () => {
   assert.deepEqual(v.progress, { from: 0, to: 50, have: 45, percent: 90 });
   assert.deepEqual(v.offer, [], 'no egg to open yet');
 
-  const violin = ok(music(state, 'violin', 'solo', at(MON, '16:15'))); // 60 + Captain 10
-  assert.deepEqual(violin.events.filter((e) => e.type === 'floor'), [{ type: 'floor', floor: 1, lifetime: 70 }]);
+  const violin = ok(music(state, 'violin', 'solo', at(MON, '16:15'))); // 60
+  assert.deepEqual(violin.events.filter((e) => e.type === 'floor'), [{ type: 'floor', floor: 1, lifetime: 60 }]);
   assert.deepEqual(violin.events.filter((e) => e.type === 'egg'), [{ type: 'egg', n: 1, floor: 1 }]);
   v = levels.levelView(state, at(MON, '16:30'));
-  assert.deepEqual([v.lifetime, v.floor, v.eggs], [70, 1, 1]);
-  assert.deepEqual(v.nextFloor, { n: 2, at: 200, toGo: 130, flag: false, egg: true });
-  assert.deepEqual(v.progress, { from: 50, to: 200, have: 20, percent: 13 });
+  assert.deepEqual([v.lifetime, v.floor, v.eggs], [60, 1, 1]);
+  assert.deepEqual(v.nextFloor, { n: 2, at: 200, toGo: 140, flag: false, egg: true });
+  assert.deepEqual(v.progress, { from: 50, to: 200, have: 10, percent: 7 });
   assert.deepEqual(v.floors.map((f) => f.reached), [true, false, false, false, false, false, false, false, false, false, false]);
   assert.equal(state.monsters.floorReached, 1);
   checkInvariants(state, at(MON, '16:30'), []);
@@ -314,7 +314,7 @@ test('levels: sunny-day medals at 10, 25, 50, 75, 100, 150 and 200', () => {
   assert.deepEqual(state.records.medals, SUN_MEDALS);
 });
 
-test('levels: hats he owns can be worn or taken off; the captain hat shows on a Captain day', () => {
+test('levels: hats he owns can be worn or taken off', () => {
   const state = setup();
   give(state, 60);
   bad(levels.wearHat(state, { hatId: 'crown' }), 'no-hat');
@@ -330,14 +330,8 @@ test('levels: hats he owns can be worn or taken off; the captain hat shows on a 
   bad(levels.wearHat(state, { hatId: 'captain' }), 'no-hat');
   ok(levels.wearHat(state, { hatId: 'crown' }));
 
-  ok(brush(state, 'brush-am', 'solo', at(MON, '12:10')));
-  ok(music(state, 'piano', 'solo', at(MON, '16:00')));
-  ok(music(state, 'violin', 'solo', at(MON, '16:15')));
   v = levels.levelView(state, at(MON, '16:30'));
-  assert.deepEqual([v.companion.hat, v.companion.captain, v.companion.wearing], ['captain', true, 'crown']);
-  // The next day his own hat is back.
-  v = levels.levelView(state, at(addDays(MON, 1), '08:00'));
-  assert.deepEqual([v.companion.hat, v.companion.captain], ['crown', false]);
+  assert.deepEqual([v.companion.hat, v.companion.wearing], ['crown', 'crown']);
 });
 
 test('levels: graduated tasks are listed as "Things I just do"', () => {

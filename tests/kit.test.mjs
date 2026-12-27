@@ -164,7 +164,7 @@ export function taskCoins(state, day) {
   return state.ledger.filter((e) => e.day === day && (e.type === 'earn' || (e.type === 'undo' && !e.sub))).reduce((s, e) => s + e.amount, 0);
 }
 
-/** Bonus coins for one day, by sub ('captain', 'allDone', 'sunChest', 'grownup', 'graduation'). */
+/** Bonus coins for one day, by sub ('allDone', 'sunChest', 'grownup', 'graduation'). */
 export function bonusCoins(state, sub, day) {
   return state.ledger
     .filter((e) => e.type === 'bonus' && e.sub === sub && (!day || e.day === day))

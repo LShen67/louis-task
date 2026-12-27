@@ -12,13 +12,14 @@ const FRI = '2027-01-08';
 const BUILD = `
   shop.setGoal(state, { rewardId: 'r-book' });
   for (const d of ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07']) kit.playDay(state, d);
+  for (const amount of [30, 10]) kit.must(rules.grownupBonus(state, { amount, reason: 'started', now: kit.at('2027-01-07', '19:00') }));
   rules.markDelivered(state);
   return rules.wallet(state);
 `;
 
 async function shopFlow(page, tag) {
   const start = await L.wallet(page);
-  check(tag + 'four played days leave 575 coins', start.balance === 575 && start.lifetime === 575, JSON.stringify(start));
+  check(tag + 'four played days and two surprises leave 575 coins', start.balance === 575 && start.lifetime === 575, JSON.stringify(start));
 
   // ---- The page ----
   let words = await L.words(page);

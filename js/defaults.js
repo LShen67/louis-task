@@ -21,7 +21,6 @@ export const SOLO_STEPS = [10, 30, 70, 130, 210];
 /** Sunny-day totals that are kept as medals (they are no longer shown). */
 export const SUN_MEDALS = [10, 25, 50, 75, 100, 150, 200];
 
-export const CAPTAIN_BONUS = 10;
 export const ALL_DONE_BONUS = 10;
 export const SUN_CHEST_BONUS = 30;
 export const SUN_CHEST_EVERY = 5;
@@ -70,7 +69,7 @@ export const MONSTERS = [
 /** The three monsters to choose from at the welcome. */
 export const STARTERS = ['pawnkin', 'blinkle', 'mossle'];
 
-/** Hats for sale (30 coins each). The captain's hat is never for sale: see CAPTAIN_HAT. */
+/** Hats for sale (30 coins each). */
 export const HATS = [
   { id: 'crown', name: 'Crown', icon: '👑', price: HAT_PRICE },
   { id: 'wizard', name: 'Wizard hat', icon: '🧙', price: HAT_PRICE },
@@ -156,9 +155,6 @@ export const TRICKS = [
 ];
 /** Earlier versions taught them by bites alone. What a pet had learned then, it keeps. */
 export const TRICKS_BY_BITES = [3, 10, 20, 35, 60, 100];
-
-/** Worn for the rest of the day after the Captain bonus. */
-export const CAPTAIN_HAT = 'captain';
 
 export const THEMES = [
   { id: 'lagoon', name: 'Lagoon' },

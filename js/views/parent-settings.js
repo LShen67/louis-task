@@ -641,7 +641,7 @@ function notesCard(app) {
       bullets([
         'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo an entry in Week within 7 days.',
         'Homework waits for a grown-up. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
-        'The "by myself" star is his own answer and cannot be checked. At most 10 coins a day depend on it.',
+        'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'No photo proof is asked for, ever.',
       ])));
 

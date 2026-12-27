@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { addEntry } from '../js/defaults.js';
 import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
 import * as insight from '../js/insight.js';
@@ -68,44 +69,22 @@ test('bonuses: fun tasks give no star; the first focus session gives one, later 
   assert.ok(third.events.some((e) => e.type === 'sunny'));
 });
 
-test('bonuses: Captain pays +10 on the third "by myself" star, once a day, with its key and cause', () => {
+test('bonuses: stars by himself are stars, and pay no coins of their own', () => {
   const state = setup();
   ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
-  ok(music(state, 'piano', 'reminded', at(MON, '16:00')));
-  const second = ok(music(state, 'violin', 'solo', at(MON, '16:15')));
-  assert.deepEqual(types(second), ['earn', 'sunny'], 'two solo stars and a tick: sunny, but no Captain yet');
-  let v = rules.dayView(state, MON, at(MON, '16:30'));
-  assert.deepEqual(v.captain, { paid: false, solo: 2, need: 3, toGo: 1, hat: false });
+  ok(music(state, 'piano', 'solo', at(MON, '16:00')));
+  const third = ok(music(state, 'violin', 'solo', at(MON, '16:15')));
+  assert.deepEqual(types(third), ['earn', 'sunny']);
+  assert.equal(rules.wallet(state).balance, 10 + 15 + 15);
+});
 
-  const third = ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:40') }));
-  assert.deepEqual(types(third), ['pending', 'bonus:captain']);
-  const cap = bonuses(state, 'captain');
-  assert.equal(cap.length, 1);
-  assert.equal(cap[0].amount, 10);
-  assert.equal(cap[0].key, `captain:${MON}`);
-  assert.equal(cap[0].cause, third.tickId);
-  assert.equal(cap[0].day, MON);
-  assert.equal(cap[0].by, 'app');
-  v = rules.dayView(state, MON, at(MON, '16:41'));
-  assert.equal(v.captain.paid, true);
-  assert.equal(v.captain.hat, true);
-  assert.equal(v.companion.hat, 'captain', 'his monster wears the captain hat for the rest of the day');
-
-  // More solo stars the same day pay nothing more.
-  const fourth = ok(rules.completeTask(state, { taskId: 'english', how: 'solo', now: at(MON, '16:50') }));
-  assert.deepEqual(types(fourth), ['pending']);
-  const fifth = ok(brush(state, 'brush-pm', 'solo', at(MON, '18:30')));
-  assert.ok(!fifth.events.some((e) => e.sub === 'captain'));
-  assert.equal(bonuses(state, 'captain').length, 1);
-
-  // A new day, a new Captain; yesterday's hat is gone.
-  ok(rules.tick(state, at(TUE, '07:00')));
-  assert.equal(rules.dayView(state, TUE, at(TUE, '07:00')).companion.hat, null);
-  ok(brush(state, 'brush-am', 'solo', at(TUE, '07:10')));
-  ok(music(state, 'piano', 'solo', at(TUE, '16:00')));
-  ok(music(state, 'violin', 'solo', at(TUE, '16:15')));
-  assert.deepEqual(bonuses(state, 'captain').map((e) => e.key), [`captain:${MON}`, `captain:${TUE}`]);
-  checkInvariants(state, at(TUE, '16:30'), []);
+test('bonuses: a Captain bonus from before December 2026 stays his, and is still named in his history', () => {
+  const state = setup();
+  addEntry(state, { at: at(MON, '16:15').toISOString(), day: MON, type: 'bonus', sub: 'captain', key: `captain:${MON}`, amount: 10, reason: '3 stars by myself', by: 'app' });
+  const { state: now, notes } = rules.sanitize(JSON.parse(JSON.stringify(state)), at(TUE, '08:00'));
+  assert.deepEqual(notes, []);
+  assert.equal(rules.wallet(now).balance, 10);
+  assert.equal(rules.history(now)[0].text, 'Captain bonus: 3 stars by myself');
 });
 
 test('bonuses: All done pays +10 once when the day is sunny and every must-do is ticked', () => {
@@ -130,7 +109,6 @@ test('bonuses: All done pays +10 once when the day is sunny and every must-do is
   v = rules.dayView(state, MON, at(MON, '18:33'));
   assert.deepEqual([v.allDone.paid, v.allDone.complete, v.allDone.nothingLeft], [true, true, true]);
   assert.equal(v.left.count, 0);
-  assert.equal(bonuses(state, 'captain').length, 0, 'no solo stars, no Captain');
 
   // Fun tasks and focus sessions are never required, and doing them afterwards pays no second bonus.
   ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '18:40') }));
@@ -170,7 +148,7 @@ test('bonuses: homework marked "Nothing set today" does not block All done and d
   assert.equal(v.stars.possible, 2, 'only the two brushes can be done today');
   assert.equal(v.stars.threshold, 2);
   const pm = ok(brush(state, 'brush-pm', 'solo', at(MON, '18:30')));
-  assert.deepEqual(types(pm), ['earn', 'sunny', 'bonus:captain', 'bonus:allDone']);
+  assert.deepEqual(types(pm), ['earn', 'sunny', 'bonus:allDone']);
   assert.equal(state.days[MON].sunny, true);
 });
 
@@ -198,20 +176,19 @@ test('bonuses: the sunny threshold drops when fewer star tasks are scheduled', (
   assert.equal(v.stars.possible, 2);
   assert.equal(v.stars.threshold, 2);
   assert.equal(v.stars.slots.length, 2);
-  assert.equal(v.captain.need, 2);
   ok(brush(gentle, 'brush-am', 'solo', at(SAT, '08:10')));
   assert.equal(gentle.days[SAT].sunny, false);
   const pm = ok(brush(gentle, 'brush-pm', 'solo', at(SAT, '18:00')));
-  assert.deepEqual(types(pm), ['earn', 'sunny', 'bonus:captain', 'bonus:allDone']);
+  assert.deepEqual(types(pm), ['earn', 'sunny', 'bonus:allDone']);
 
   // One must-do only: one tick makes the day.
   const one = setup({ tasksOn: ['brush-am', 'chess'] });
   v = rules.dayView(one, MON, at(MON, '07:00'));
-  assert.deepEqual([v.stars.possible, v.stars.threshold, v.captain.need], [1, 1, 1]);
+  assert.deepEqual([v.stars.possible, v.stars.threshold], [1, 1]);
   const r = ok(brush(one, 'brush-am', 'solo', at(MON, '07:10')));
-  assert.deepEqual(types(r), ['earn', 'sunny', 'bonus:captain', 'bonus:allDone']);
+  assert.deepEqual(types(r), ['earn', 'sunny', 'bonus:allDone']);
 
-  // One must-do, ticked with a reminder: sunny and all done, but no Captain.
+  // One must-do, ticked with a reminder: sunny and all done just the same.
   const reminded = setup({ tasksOn: ['brush-am'] });
   assert.deepEqual(types(ok(brush(reminded, 'brush-am', 'reminded', at(MON, '07:10')))), ['earn', 'sunny', 'bonus:allDone']);
 
@@ -312,19 +289,16 @@ test('bonuses: a bonus for yesterday that completes this morning is paid this mo
   ok(rules.completeTask(state, { taskId: 'english', how: 'reminded', now: at(MON, '16:10') }));
   ok(music(state, 'piano', 'reminded', at(MON, '16:20')));
   ok(music(state, 'violin', 'reminded', at(MON, '16:35')));
-  assert.equal(bonuses(state, 'captain').length, 0);
   assert.equal(bonuses(state, 'allDone').length, 0);
-  // Tuesday morning, the Last night strip: bedtime brushing, by himself. That is Monday's third solo star and last card.
+  // Tuesday morning, the Last night strip: bedtime brushing, by himself. That is Monday's last card.
   ok(rules.tick(state, at(TUE, '07:00')));
   const now = at(TUE, '07:05');
   const r = ok(rules.completeTask(state, { taskId: 'brush-pm', day: MON, how: 'solo', now }));
-  assert.deepEqual(types(r), ['earn', 'bonus:captain', 'bonus:allDone']);
-  const cap = bonuses(state, 'captain')[0];
-  assert.equal(cap.key, `captain:${MON}`);
-  assert.equal(cap.day, MON);
-  assert.equal(cap.at, now.toISOString());
-  assert.equal(bonuses(state, 'allDone')[0].key, `allDone:${MON}`);
-  assert.equal(rules.dayView(state, TUE, now).captain.paid, false, "yesterday's Captain is not today's");
+  assert.deepEqual(types(r), ['earn', 'bonus:allDone']);
+  const paid = bonuses(state, 'allDone')[0];
+  assert.equal(paid.key, `allDone:${MON}`);
+  assert.equal(paid.day, MON);
+  assert.equal(paid.at, now.toISOString());
 });
 
 test('bonuses: a surprise from a grown-up is 10, 20 or 30 with a reason', () => {
@@ -429,7 +403,6 @@ test('bonuses: nothing but tasks and the listed bonuses ever adds coins on an or
     total += ok(doTask(state, id, MON, time, 'solo')).events.filter((e) => e.type === 'earn').reduce((s, e) => s + e.amount, 0);
   }
   assert.equal(total, 50);
-  assert.equal(bonusCoins(state, 'captain', MON), 10);
   assert.equal(bonusCoins(state, 'allDone', MON), 0, 'homework was not done');
-  assert.equal(rules.wallet(state).balance, 60);
+  assert.equal(rules.wallet(state).balance, 50);
 });

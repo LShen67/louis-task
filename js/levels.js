@@ -4,7 +4,7 @@
 
 import { addDays, mondayOf, dayKey } from './time.js';
 import {
-  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, CAPTAIN_HAT, OWN_PAINT, LIMITS,
+  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, OWN_PAINT, LIMITS,
   appDay, oneScarf, seqOf, cleanText, fail, done, taskName, tasksInOrder,
 } from './defaults.js';
 
@@ -300,7 +300,6 @@ export function levelView(state, now) {
   const growth = growthOf(state);
   const stage = Math.max(m.stage || 0, stageOf(growth));
   const companionOwned = (m.owned || []).find((o) => o.id === m.companionId) || null;
-  const captainToday = bonusActive(state, `captain:${today}`);
   const companion = companionOwned
     ? {
       id: companionOwned.id,
@@ -310,8 +309,7 @@ export function levelView(state, now) {
       extra: (state.pet && state.pet.extra) || null,
       wear: (state.pet && state.pet.wear) || [],
       wearing: m.wearing || null,
-      captain: captainToday,
-      hat: captainToday ? CAPTAIN_HAT : (m.wearing || null),
+      hat: m.wearing || null,
     }
     : null;
   let nextGrow = null;

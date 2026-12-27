@@ -1,5 +1,5 @@
 // A full school day, tapped through as he would: morning brush with its timer, homework on its way,
-// the third star and the sunny day, Captain, a mini music session, a focus session, the Fun shelf,
+// the third star and the sunny day, a mini music session, a focus session, the Fun shelf,
 // "Not today", "Oops, undo", and the bedtime brush that brings All done and the hammock.
 // Run: node tests/e2e/school-day.cjs [base address]     (default http://127.0.0.1:9331/)
 'use strict';
@@ -132,7 +132,7 @@ async function fullDay(page, tag) {
   await page.waitForFunction(() => document.querySelector('#td-card-violin').dataset.status === 'todo');
   await L.closeSheets(page);
 
-  // Piano, the full session: the third "by myself" star brings Captain.
+  // Piano, the full session: another star by himself.
   await runTimerFor(page, 'piano', 5 * 60000 + 2000);
   check(tag + 'from 5:00 the mini is offered while the ring keeps going', (await page.locator('#tm-mini').count()) === 1 && (await page.locator('#tm-full').count()) === 0);
   await L.forward(page, 5 * 60000);
@@ -142,9 +142,8 @@ async function fullDay(page, tag) {
   await page.click('#tm-done-solo');
   await page.waitForFunction(() => window.ltApp.route.name === 'today');
   m = await moment(page);
-  check(tag + 'Captain: 15 for the piano and +10 for the third star by himself', m.title === 'Captain!' && m.total === 25 && m.rows.includes('captain'), m.title + ' ' + m.total + ' ' + m.rows);
-  check(tag + 'his monster wears the captain\'s hat', (await L.read(page, 'return rules.dayView(state, null, now).companion.hat;')) === 'captain');
-  check(tag + 'the wallet shows 35', (await walletShown(page)) === 35);
+  check(tag + 'the piano pays its 15, and a star by himself brings no extra coins', m.total === 15, m.title + ' ' + m.total + ' ' + m.rows);
+  check(tag + 'the wallet shows 25', (await walletShown(page)) === 25);
 
   // Violin, a mini.
   await runTimerFor(page, 'violin', 5 * 60000 + 2000);
@@ -155,21 +154,21 @@ async function fullDay(page, tag) {
   check(tag + 'a mini session pays 10, with a warm line for the honest answer', m.total === 10 && m.kind === 'small' && m.honest.length > 5, m.text);
   check(tag + 'the violin card says "Mini session" and cannot be done again today', /Mini session/.test(await L.text(page, '#td-card-violin')) && (await L.read(page, "return rules.dayView(state, null, now).cards.find((c) => c.taskId === 'violin').canTick;")) === false);
 
-  // The Fun shelf: one button, no star. This first fun tick takes the coins earned past 50: the first egg.
+  // The Fun shelf: one button, no star. The second fun tick takes the coins earned past 50: the first egg.
   await page.click('#td-fun-chess');
   await page.waitForSelector('#td-done-fun');
   check(tag + 'a fun tile has one Done button and no "Not today"', (await page.locator('#td-done-solo').count()) === 0 && (await page.locator('.sheet #td-not-today').count()) === 0);
   const starsBefore = await page.getAttribute('.td-stars', 'data-filled');
   await page.click('#td-done-fun');
   m = await moment(page);
-  check(tag + 'passing 50 coins earned: a new egg', m.title === 'A new egg!' && /waiting in My Pet/.test(m.text), m.title + ' ' + m.rows);
+  check(tag + 'a fun tick is a small quiet +10', m.kind === 'quiet' && m.total === 10, m.kind + ' ' + m.total);
   check(tag + 'a fun tick fills no star slot', (await page.getAttribute('.td-stars', 'data-filled')) === starsBefore);
   await page.click('#td-fun-play');
   await page.waitForSelector('#td-done-fun');
   check(tag + 'the playmate\'s name from setup is on the card', /Play with Alex/.test(await L.text(page, '.sheet')));
   await page.click('#td-done-fun');
   m = await moment(page);
-  check(tag + 'a fun tick is a small quiet +10', m.kind === 'quiet' && m.total === 10, m.kind + ' ' + m.total);
+  check(tag + 'passing 50 coins earned: a new egg', m.title === 'A new egg!' && /waiting in My Pet/.test(m.text), m.title + ' ' + m.rows);
 
   // A focus session from the round button.
   await page.click('#td-focus');
@@ -204,13 +203,13 @@ async function fullDay(page, tag) {
   await L.checkLayout(page, tag + 'the hammock');
   await L.shot(page, tag + 'hammock', true);
 
-  // The sums: 10 + 15 + 10 (Captain) + 10 + 10 + 10 + 10 + 10 + 10 (All done) = 95, with 40 on their way.
+  // The sums: 10 + 15 + 10 + 10 + 10 + 10 + 10 + 10 (All done) = 85, with 40 on their way.
   w = await L.wallet(page);
-  check(tag + 'the day adds up: 95 coins, 40 on their way, 95 earned so far', w.balance === 95 && w.pending === 40 && w.lifetime === 95, JSON.stringify(w));
-  check(tag + 'the wallet on screen shows the balance', (await walletShown(page)) === 95);
+  check(tag + 'the day adds up: 85 coins, 40 on their way, 85 earned so far', w.balance === 85 && w.pending === 40 && w.lifetime === 85, JSON.stringify(w));
+  check(tag + 'the wallet on screen shows the balance', (await walletShown(page)) === 85);
   const s = await L.state(page);
   const keys = s.ledger.filter((e) => e.type === 'bonus').map((e) => e.key);
-  check(tag + 'Captain and All done were each paid once', keys.filter((k) => k === 'captain:' + MON).length === 1 && keys.filter((k) => k === 'allDone:' + MON).length === 1, keys.join(' '));
+  check(tag + 'All done was paid once', keys.filter((k) => k === 'allDone:' + MON).length === 1, keys.join(' '));
   check(tag + 'one tick per task for the day', Object.values(s.days[MON].ticks).every((list) => list.length === 1));
   check(tag + 'every coin entry is 10 or more', s.ledger.every((e) => e.amount >= 10));
   await L.checkInvariants(page, tag + 'at the end of the day');
@@ -219,7 +218,7 @@ async function fullDay(page, tag) {
   await page.click('[data-wallet]');
   await page.waitForFunction(() => window.ltApp.route.name === 'coins');
   const coins = await L.words(page);
-  check(tag + 'My coins lists what he earned, with the bonuses and their reasons', /All done bonus: every must-do ticked/.test(coins) && /Captain bonus: 3 stars by myself/.test(coins) && /Play piano/.test(coins) && /Play violin \(mini\)/.test(coins));
+  check(tag + 'My coins lists what he earned, with the bonuses and their reasons', /All done bonus: every must-do ticked/.test(coins) && /Play piano/.test(coins) && /Play violin \(mini\)/.test(coins));
   check(tag + 'My coins shows what is on its way', /40/.test((await L.text(page, '.co-top__pending')) || ''));
   await L.checkLayout(page, tag + 'My coins');
   await L.shot(page, tag + 'coins', true);

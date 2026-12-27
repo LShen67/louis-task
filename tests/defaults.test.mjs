@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   SCHEMA, STORAGE_KEY, MIN_COINS, COIN_CHOICES, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, THEMES,
-  SKIP_REASONS, BONUS_REASONS, CORRECTION_REASONS, EMOJI, CAPTAIN_HAT, NAMED_TASKS, GENTLE_TASKS, LIMITS,
+  SKIP_REASONS, BONUS_REASONS, CORRECTION_REASONS, EMOJI, NAMED_TASKS, GENTLE_TASKS, LIMITS,
   taskLibrary, defaultRewards, createState, taskName, fillNames, cleanText, fixCoins, fmtCoins, coinWord,
   isScheduled, coinsOn, miniCoinsOn, nextId, seqOf, blankTask, coinsForward, shelfRoom,
 } from '../js/defaults.js';
@@ -29,8 +29,6 @@ test('defaults: the fixed ids that the drawings rely on', () => {
   assert.deepEqual(STARTERS, ['pawnkin', 'blinkle', 'mossle']);
   assert.deepEqual(HATS.map((h) => h.id), ['crown', 'wizard', 'knight', 'pirate', 'party', 'scarf']);
   assert.ok(HATS.every((h) => h.price === 30));
-  assert.equal(CAPTAIN_HAT, 'captain');
-  assert.ok(!HATS.some((h) => h.id === 'captain'), 'the captain hat is never for sale');
   assert.deepEqual(THEMES.map((t) => t.id), ['lagoon', 'mint', 'deepsea']);
   assert.deepEqual(SKIP_REASONS.map((r) => r.id), ['tired', 'tricky', 'no-time', 'none-set', 'not-last-night']);
   assert.deepEqual(CORRECTION_REASONS.map((r) => r.text), ['Tapped by mistake', 'Not finished yet, have another go', 'Counted twice']);

@@ -444,12 +444,12 @@ test('schedule: switching the last open cards off makes the day count at once', 
   ok(rules.setTaskActive(state, { taskId: 'piano', active: false, now: at(MON, '16:01') }));
   ok(rules.saveTask(state, { task: { id: 'violin', active: false }, now: at(MON, '16:02') }));
   assert.equal(state.days[MON].sunny, true);
-  assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone', 'captain']);
+  assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone']);
 });
 
 test('schedule: moving the last open card to the things he just does makes the day count too', () => {
   const state = setup({ tasksOn: ['brush-am', 'piano', 'violin'] });
   for (const taskId of ['brush-am', 'piano']) ok(rules.completeTask(state, { taskId, how: 'solo', already: true, now: at(MON, '16:00') }));
   ok(rules.graduateTask(state, { taskId: 'violin', now: at(MON, '16:01') }));
-  assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone', 'captain', 'graduation']);
+  assert.deepEqual(state.ledger.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['allDone', 'graduation']);
 });

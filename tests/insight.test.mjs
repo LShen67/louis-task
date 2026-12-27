@@ -42,7 +42,6 @@ test('history: plain lines, newest first, one picture each', () => {
     ['🎟️', 'Ticket: Choose the music in the car', -30],
     ['🎁', 'Surprise from a grown-up: Carried the shopping in', 20],
     ['♟️', 'Play a game of chess', 10],
-    ['🧢', 'Captain bonus: 3 stars by myself', 10],
     ['🎻', 'Play violin', 15],
     ['🎹', 'Play piano (mini)', 10],
     ['🪥', 'Brush teeth (morning)', 10],
@@ -55,14 +54,14 @@ test('history: plain lines, newest first, one picture each', () => {
   assert.equal(lines.reduce((s, l) => s + l.amount, 0), rules.wallet(state).balance, 'the visible lines add up to the wallet');
   assert.equal(lines[2].day, MON, 'the day a line is for can differ from the day it was logged');
   assert.deepEqual(rules.history(state, { limit: 3 }).map((l) => l.id), lines.slice(0, 3).map((l) => l.id));
-  assert.equal(rules.history(state).length, 14, 'the options are optional');
+  assert.equal(rules.history(state).length, 13, 'the options are optional');
   checkInvariants(state, at(TUE, '18:00'), []);
 });
 
 test('history: the other bonus lines, and nothing of an undone tap', () => {
   const state = setup({ gentle: true, day: SAT });
   ok(brush(state, 'brush-am', 'solo', at(SAT, '08:00')));
-  ok(brush(state, 'brush-pm', 'solo', at(SAT, '18:00'))); // sunny, Captain (2 of 2), All done
+  ok(brush(state, 'brush-pm', 'solo', at(SAT, '18:00'))); // sunny, All done
   const oops = ok(rules.completeTask(state, { taskId: 'chess', now: at(SAT, '18:10') }));
   ok(rules.undoTick(state, { tickId: oops.tickId, now: at(SAT, '18:12') }));
   ok(rules.graduateTask(state, { taskId: 'play', now: at(SAT, '18:20') }));
@@ -70,7 +69,6 @@ test('history: the other bonus lines, and nothing of an undone tap', () => {
   assert.deepEqual(texts, [
     'Graduation gift: Play with Alex is now something you just do',
     'All done bonus: every must-do ticked',
-    'Captain bonus: 2 stars by myself',
     'Brush teeth (bedtime)',
     'Brush teeth (morning)',
   ]);
@@ -157,15 +155,14 @@ test('delivery: an approval can bring a bonus with it, and both are delivered', 
   ok(rules.skipTask(state, { taskId: 'maths', reason: 'tired', now: at(MON, '18:05') }));
   ok(rules.skipTask(state, { taskId: 'english', reason: 'tired', now: at(MON, '18:06') }));
   ok(rules.markDelivered(state));
-  // On Tuesday a grown-up adds the two homeworks he had in fact done: Monday's Captain and All done complete.
+  // On Tuesday a grown-up adds the two homeworks he had in fact done: Monday's All done completes.
   ok(rules.tick(state, at(TUE, '07:00')));
   ok(rules.completeTask(state, { taskId: 'maths', day: MON, how: 'solo', by: 'parent', now: at(TUE, '20:00') }));
   ok(rules.completeTask(state, { taskId: 'english', day: MON, how: 'reminded', by: 'parent', now: at(TUE, '20:01') }));
   const d = rules.delivery(state);
-  assert.deepEqual(d.items.map((i) => [i.kind, i.amount]), [['added', 20], ['bonus', 10], ['added', 20], ['bonus', 10]]);
-  assert.match(d.items[1].text, /Captain bonus/);
-  assert.match(d.items[3].text, /All done bonus/);
-  assert.equal(d.coins, 60);
+  assert.deepEqual(d.items.map((i) => [i.kind, i.amount]), [['added', 20], ['added', 20], ['bonus', 10]]);
+  assert.match(d.items[2].text, /All done bonus/);
+  assert.equal(d.coins, 50);
 });
 
 test('week: the My Week grid, one row a task and one cell a day', () => {

@@ -248,7 +248,7 @@ export function petView(state, now) {
     const owned = pet.items.includes(item.id);
     const price = priceOf(state, item);
     return {
-      id: item.id, kind: item.kind, name: item.name, price, free: !owned && price === 0,
+      id: item.id, kind: item.kind, slot: item.slot || item.kind, name: item.name, price, free: !owned && price === 0,
       owned, on: owned && inUse(state, item),
       canBuy: !owned && balance >= price, toGo: owned ? 0 : Math.max(0, price - balance),
     };

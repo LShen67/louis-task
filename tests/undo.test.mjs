@@ -64,16 +64,16 @@ test('undo: outside 10 minutes the child cannot undo', () => {
   assert.equal(state.days[MON].ticks.chess.length, 1);
 });
 
-test('undo: it takes back the Captain bonus and the sun that the tap caused', () => {
-  const state = setup();
+test('undo: it takes back the All done bonus and the sun that the tap caused', () => {
+  const state = setup({ tasksOn: ['brush-am', 'piano', 'violin'] });
   ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
   ok(music(state, 'piano', 'solo', at(MON, '16:00')));
   const third = ok(music(state, 'violin', 'solo', at(MON, '16:15')));
   const done = plus(at(MON, '16:15'), 601);
   assert.ok(third.events.some((e) => e.type === 'sunny'));
-  assert.ok(third.events.some((e) => e.sub === 'captain'));
+  assert.ok(third.events.some((e) => e.sub === 'allDone'));
   assert.equal(rules.wallet(state).balance, 10 + 15 + 15 + 10);
-  assert.equal(card(state, MON, 'violin', done).undo.amount, 25, 'its own 15 and the Captain 10');
+  assert.equal(card(state, MON, 'violin', done).undo.amount, 25, 'its own 15 and the All done 10');
   assert.equal(levels.soloStars(state), 3);
 
   ok(rules.undoTick(state, { tickId: third.tickId, now: plus(done, 120) }));
@@ -82,53 +82,49 @@ test('undo: it takes back the Captain bonus and the sun that the tap caused', ()
   assert.equal(state.days[MON].sunny, false, 'the day no longer qualifies');
   assert.equal(levels.sunnyTotal(state), 0);
   assert.equal(levels.soloStars(state), 2);
-  assert.equal(levels.bonusActive(state, `captain:${MON}`), false);
+  assert.equal(levels.bonusActive(state, `allDone:${MON}`), false);
   let v = rules.dayView(state, MON, plus(done, 121));
-  assert.equal(v.captain.paid, false);
+  assert.equal(v.allDone.paid, false);
   assert.equal(v.stars.filled, 2);
   assert.equal(v.sunny, false);
   assert.equal(rules.history(state, {}).length, 2, 'only the two ticks that stand');
 
-  // Doing it again, properly this time, gives the sun and the Captain again: once.
+  // Doing it again, properly this time, gives the sun and the bonus again: once.
   const again = ok(music(state, 'violin', 'solo', plus(done, 200)));
   assert.ok(again.events.some((e) => e.type === 'sunny'));
-  assert.ok(again.events.some((e) => e.sub === 'captain'));
+  assert.ok(again.events.some((e) => e.sub === 'allDone'));
   assert.equal(rules.wallet(state).balance, 50);
-  assert.equal(bonuses(state, 'captain').length, 2, 'two entries in the data');
-  assert.equal(bonuses(state, 'captain').filter((e) => !e.hidden).length, 1, 'one that stands');
+  assert.equal(bonuses(state, 'allDone').length, 2, 'two entries in the data');
+  assert.equal(bonuses(state, 'allDone').filter((e) => !e.hidden).length, 1, 'one that stands');
   v = rules.dayView(state, MON, plus(done, 900));
-  assert.equal(v.captain.paid, true);
+  assert.equal(v.allDone.paid, true);
   assert.equal(levels.sunnyTotal(state), 1);
   checkInvariants(state, plus(done, 900), []);
 });
 
 test('undo: undoing an earlier tap leaves a bonus that another tap caused, and it is not paid twice', () => {
-  const state = setup();
-  // Three quick solo taps on cards without timers (all 16 on gives enough of them).
-  const all = setup({ all: true });
+  const state = setup({ tasksOn: ['outside', 'help', 'ready'] });
   const t0 = at(MON, '18:00');
-  const a = ok(rules.completeTask(all, { taskId: 'outside', how: 'solo', now: t0 }));
-  ok(rules.completeTask(all, { taskId: 'help', how: 'solo', now: plus(t0, 60) }));
-  const c = ok(rules.completeTask(all, { taskId: 'bag', how: 'solo', now: plus(t0, 120) }));
-  assert.ok(c.events.some((e) => e.sub === 'captain'));
-  assert.equal(all.days[MON].sunny, true);
-  assert.equal(rules.wallet(all).balance, 15 + 10 + 10 + 10);
+  const a = ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: t0 }));
+  ok(rules.completeTask(state, { taskId: 'help', how: 'solo', now: plus(t0, 60) }));
+  const c = ok(rules.completeTask(state, { taskId: 'ready', how: 'solo', now: plus(t0, 120) }));
+  assert.ok(c.events.some((e) => e.sub === 'allDone'));
+  assert.equal(rules.wallet(state).balance, 15 + 10 + 10 + 10);
 
-  // Undo the first one: only its own 15 coins go. The Captain bonus was caused by the third tap and stays.
-  assert.equal(rules.dayView(all, MON, plus(t0, 180)).cards.find((x) => x.taskId === 'outside').undo.amount, 15);
-  ok(rules.undoTick(all, { tickId: a.tickId, now: plus(t0, 180) }));
-  assert.equal(rules.wallet(all).balance, 30);
-  assert.equal(levels.bonusActive(all, `captain:${MON}`), true);
-  assert.equal(all.days[MON].sunny, false, 'two stars are not enough, so the sun goes');
+  // Undo the first one: only its own 15 coins go. The bonus was caused by the third tap and stays.
+  assert.equal(card(state, MON, 'outside', plus(t0, 180)).undo.amount, 15);
+  ok(rules.undoTick(state, { tickId: a.tickId, now: plus(t0, 180) }));
+  assert.equal(rules.wallet(state).balance, 30);
+  assert.equal(levels.bonusActive(state, `allDone:${MON}`), true);
+  assert.equal(state.days[MON].sunny, false, 'two stars are not enough, so the sun goes');
 
-  // Ticking it again brings the sun back and pays no second Captain.
-  const again = ok(rules.completeTask(all, { taskId: 'outside', how: 'solo', now: plus(t0, 240) }));
+  // Ticking it again brings the sun back and pays no second bonus.
+  const again = ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: plus(t0, 240) }));
   assert.ok(again.events.some((e) => e.type === 'sunny'));
   assert.ok(!again.events.some((e) => e.type === 'bonus'));
-  assert.equal(rules.wallet(all).balance, 45);
-  assert.equal(bonuses(all, 'captain').length, 1);
-  checkInvariants(all, plus(t0, 240), []);
-  assert.equal(state.ledger.length, 0);
+  assert.equal(rules.wallet(state).balance, 45);
+  assert.equal(bonuses(state, 'allDone').length, 1);
+  checkInvariants(state, plus(t0, 240), []);
 });
 
 test('undo: it takes back a Sun chest it caused, and the chest is paid again when the day is sunny again', () => {
@@ -209,11 +205,11 @@ test('undo: a focus session can be undone in its first 10 minutes', () => {
 });
 
 test('correction: a grown-up can undo an entry within 7 days, with a reason he can read', () => {
-  const state = setup();
+  const state = setup({ tasksOn: ['brush-am', 'piano', 'violin'] });
   ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
   ok(music(state, 'piano', 'solo', at(MON, '16:00')));
   const third = ok(music(state, 'violin', 'solo', at(MON, '16:15')));
-  assert.equal(rules.wallet(state).balance, 50); // 10 + 15 + 15 + Captain 10
+  assert.equal(rules.wallet(state).balance, 50); // 10 + 15 + 15 + All done 10
   const entry = state.ledger.find((e) => e.tickId === third.tickId && e.type === 'earn');
   ok(rules.tick(state, at(WED, '07:00')));
   const now = at(WED, '20:00');
@@ -234,7 +230,7 @@ test('correction: a grown-up can undo an entry within 7 days, with a reason he c
   assert.equal(rules.wallet(state).balance, 35);
   assert.equal(rules.wallet(state).lifetime, 50, 'corrections do not touch lifetime coins');
   assert.equal(state.days[MON].sunny, true);
-  assert.equal(levels.bonusActive(state, `captain:${MON}`), true);
+  assert.equal(levels.bonusActive(state, `allDone:${MON}`), true);
   assert.equal(state.days[MON].ticks.violin, undefined, 'the tick is removed');
   assert.equal(rules.dayView(state, MON, now).cards.find((c) => c.taskId === 'violin').status, 'todo');
 
@@ -248,8 +244,8 @@ test('correction: a grown-up can undo an entry within 7 days, with a reason he c
 
   bad(rules.correctEntry(state, { ledgerId: entry.id, reason: 'mistake', now }), 'already-corrected');
   bad(rules.correctEntry(state, { ledgerId: 'L999999', reason: 'mistake', now }), 'no-entry');
-  const captain = state.ledger.find((e) => e.sub === 'captain');
-  bad(rules.correctEntry(state, { ledgerId: captain.id, reason: 'mistake', now }), 'not-correctable');
+  const bonus = state.ledger.find((e) => e.sub === 'allDone');
+  bad(rules.correctEntry(state, { ledgerId: bonus.id, reason: 'mistake', now }), 'not-correctable');
   bad(rules.correctEntry(state, { ledgerId: fix.id, reason: 'mistake', now }), 'not-correctable');
   checkInvariants(state, now, []);
 });
@@ -322,7 +318,7 @@ test('star to tick: a grown-up can change "by myself" to "with a reminder" and b
   ok(music(state, 'piano', 'solo', at(MON, '16:00')));
   const third = ok(music(state, 'violin', 'solo', at(MON, '16:15')));
   const before = rules.wallet(state);
-  assert.equal(before.balance, 50);
+  assert.equal(before.balance, 40);
   const now = at(MON, '20:00');
 
   const r = ok(rules.setHow(state, { tickId: third.tickId, how: 'reminded', now }));
@@ -330,8 +326,6 @@ test('star to tick: a grown-up can change "by myself" to "with a reminder" and b
   assert.deepEqual(rules.wallet(state), before, 'coins never move');
   assert.equal(state.days[MON].ticks.violin[0].how, 'reminded');
   assert.equal(rules.dayView(state, MON, now).cards.find((c) => c.taskId === 'violin').status, 'reminded');
-  assert.equal(levels.bonusActive(state, `captain:${MON}`), true, 'a Captain bonus already paid stays paid');
-  assert.equal(rules.dayView(state, MON, now).captain.solo, 2);
   assert.equal(levels.soloStars(state), 2);
   const line = rules.history(state, {})[0];
   assert.equal(line.amount, 0);
@@ -343,7 +337,6 @@ test('star to tick: a grown-up can change "by myself" to "with a reminder" and b
   assert.equal(levels.soloStars(state), 3);
   assert.match(rules.history(state, {})[0].text, /Changed to 'by myself' by a grown-up/);
   assert.deepEqual(rules.wallet(state), before);
-  assert.equal(state.ledger.filter((e) => e.sub === 'captain').length, 1);
 
   bad(rules.setHow(state, { tickId: third.tickId, how: 'maybe', now }), 'bad-how');
   bad(rules.setHow(state, { tickId: 'K000999', how: 'solo', now }), 'no-tick');
@@ -362,7 +355,6 @@ test('star to tick: changing a tick to a star never pays a bonus by itself', () 
   const before = rules.wallet(state).balance;
   ok(rules.setHow(state, { tickId: third.tickId, how: 'solo', now: at(MON, '20:00') }));
   assert.equal(rules.wallet(state).balance, before);
-  assert.equal(state.ledger.filter((e) => e.sub === 'captain').length, 0);
 });
 
 test('rest days: a grown-up can mark any of the last 14 days, and unmark it', () => {
@@ -439,7 +431,7 @@ test('undo: a bonus stays when the day has earned it without that tap, and nothi
   ok(brush(state, 'brush-am', 'solo', at(FRI, '07:10')));
   ok(music(state, 'piano', 'solo', at(FRI, '16:00')));
   const third = ok(music(state, 'violin', 'solo', at(FRI, '16:15')));
-  assert.deepEqual(third.events.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['captain', 'sunChest']);
+  assert.deepEqual(third.events.filter((e) => e.type === 'bonus').map((e) => e.sub).sort(), ['sunChest']);
   ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(FRI, '16:27') }));
   const before = rules.wallet(state).balance;
 
@@ -448,7 +440,6 @@ test('undo: a bonus stays when the day has earned it without that tap, and nothi
   ok(rules.undoTick(state, { tickId: third.tickId, now: at(FRI, '16:28') }));
   assert.equal(rules.wallet(state).balance, before - 15);
   assert.equal(levels.bonusActive(state, 'sunChest:5'), true);
-  assert.equal(levels.bonusActive(state, `captain:${FRI}`), true);
   assert.equal(state.days[FRI].sunny, true);
   const again = ok(music(state, 'violin', 'solo', at(FRI, '16:29')));
   assert.ok(!again.events.some((e) => e.type === 'bonus'), 'no bonus is paid twice');
@@ -456,7 +447,7 @@ test('undo: a bonus stays when the day has earned it without that tap, and nothi
   checkInvariants(state, at(FRI, '16:45'), []);
 });
 
-test('undo: when every star is undone, in any order, the Captain bonus goes too', () => {
+test('undo: when every star is undone, in any order, no coins stay behind', () => {
   const state = setup();
   const ids = ['brush-am', 'piano', 'violin', 'brush-pm'].map((taskId, i) => ok(rules.completeTask(state, { taskId, how: 'solo', already: true, now: at(MON, `16:0${i}`) })).tickId);
   for (const i of [2, 3, 1, 0]) ok(rules.undoTick(state, { tickId: ids[i], now: at(MON, '16:05') }));

@@ -19,7 +19,7 @@ const NIGHT = '#0A4F55';
 
 export const MONSTER_IDS = ['pawnkin', 'rookle', 'hoppit', 'slantle', 'zoomra', 'kingle', 'blinkle', 'fuzzbrush', 'tootle',
   'mossle', 'pagewig', 'snoozle'];
-export const HAT_IDS = ['crown', 'wizard', 'knight', 'pirate', 'party', 'scarf', 'captain'];
+export const HAT_IDS = ['crown', 'wizard', 'knight', 'pirate', 'party', 'scarf'];
 export const MOODS = ['happy', 'asleep', 'cheer', 'hungry'];
 /** Other colours for a monster: [body, light, accent]. 'own' (or anything unknown) is the monster's own colour. */
 const PAINTS = {
@@ -352,10 +352,6 @@ const HATS = {
     ['p', 'M-9.2 -8L7 -14L5 -20L-7 -14Z', YEL, 0], ['p', 'M-4.9 -20L2.8 -26L1.2 -31L-2.8 -26Z', YEL, 0],
     ['p', 'M-12 -1L-1.5 -33Q0 -36 1.5 -33L12 -1Q0 4 -12 -1Z', 'none'],
     ['c', 0, -36, 4.6, YEL]],
-  captain: [['p', 'M-16.5 -8C-26 -25 26 -25 16.5 -8Z', '#FFFDF6'],
-    ['p', 'M-16 -9.5Q0 -5 16 -9.5V-3Q0 2 -16 -3Z', '#1F3A5F'],
-    ['p', 'M-19 -2.5Q0 3 19 -2.5Q14 6 0 6.5Q-14 6 -19 -2.5Z', '#16294A'],
-    ['c', 0, -5.6, 3.5, GOLD, 2, GOLD_D]],
 };
 
 // The scarf follows the monster's width, so it is drawn from the neck point rather than scaled.
@@ -647,8 +643,7 @@ export function hatSvg(hatId, opts = {}) {
   if (hatId === 'scarf') inner = G('translate(32 26) scale(1.25)', scarf(0, 0, 34, 0));
   else {
     const key = own(HATS, hatId) ? hatId : 'party', h = HATS[key], C = { k: [], topHat: 0 };
-    const place = { crown: [32, 47, 1.15], wizard: [31, 57, 1.25], knight: [30, 50, 1.4], pirate: [32, 47, 1.15], party: [32, 56, 1.2],
-      captain: [32, 46, 1.3] }[key];
+    const place = { crown: [32, 47, 1.15], wizard: [31, 57, 1.25], knight: [30, 50, 1.4], pirate: [32, 47, 1.15], party: [32, 56, 1.2] }[key];
     inner = G(`translate(${place[0]} ${place[1]}) scale(${place[2]})`, h.map((n) => node(n, C)).join(''));
   }
   return svg(64, 64, rim(inner, rimColour(opts), 1.6) + inner, opts, 'hat');

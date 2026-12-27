@@ -210,7 +210,7 @@ async function changeHow(app, entry, card) {
       h('p', null, toTick
         ? '"' + card.name + '" will show as done with a reminder.'
         : '"' + card.name + '" will show as done by himself.'),
-      h('p', null, 'Coins never move, and a Captain bonus already paid stays paid. His history says a grown-up changed it.'),
+      h('p', null, 'Coins never move. His history says a grown-up changed it.'),
       toTick ? h('p.muted.small', null, 'If a star looks wrong, ask about it. Do not fine it.') : null),
     yes: toTick ? 'Change to a tick' : 'Change to a star', no: 'Leave it',
   });

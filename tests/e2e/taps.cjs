@@ -108,13 +108,13 @@ async function delivery(browser, o) {
 async function bigMoment(browser, o) {
   const tag = `${o.w}x${o.h}${o.still ? ' still' : ''}: `;
   const { context, page, problems } = await device(browser, { ...o, time: L.at(MON, '16:30') });
-  await L.seed(page, { start: L.at(MON, '06:45'), build: `kit.doTask(state, 'brush-am', '${MON}', '07:10'); kit.doTask(state, 'maths', '${MON}', '16:00');` });
-  await page.click('#td-card-english');
+  await L.seed(page, { start: L.at(MON, '06:45'), tasksOn: ['brush-am', 'maths', 'outside'], build: `kit.doTask(state, 'brush-am', '${MON}', '07:10'); kit.doTask(state, 'maths', '${MON}', '16:00');` });
+  await page.click('#td-card-outside');
   await twice(page, '#td-done-solo', { gap: o.gap, touch: o.touch });
   await page.waitForTimeout(500);
   const big = page.locator('.fx-moment--big');
   check(tag + 'a double tap on the answer does not close the big moment unseen', (await big.count()) === 1);
-  check(tag + 'it says how many coins, for a screen reader too', /Captain!.* 10 coins\./.test((await big.getAttribute('aria-label')) || ''), await big.getAttribute('aria-label'));
+  check(tag + 'it says how many coins, for a screen reader too', /Sunny day!.* 25 coins\./.test((await big.getAttribute('aria-label')) || ''), await big.getAttribute('aria-label'));
   await page.clock.fastForward(60000);
   await page.waitForTimeout(200);
   check(tag + 'it is still there a minute later', (await big.count()) === 1);

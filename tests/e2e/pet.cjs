@@ -93,6 +93,9 @@ async function looks(browser, size, tag) {
   await tab('extra');
   await L.checkLayout(page, tag + 'the clothes');
   await L.shot(page, tag + 'pet-clothes', true);
+  check(tag + 'six clothes to begin with', (await page.locator('#pt-tiles .pt-tile').count()) === 6 && /See all 14 clothes/.test(await L.text(page, '#pt-allclothes')));
+  await page.click('#pt-allclothes');
+  check(tag + 'and all of them behind "See all"', (await page.locator('#pt-tiles .pt-tile').count()) === 14);
   await get('cape');
   await tab('toy');
   await get('ball');
@@ -177,6 +180,8 @@ async function shopping(browser, size, tag) {
   await L.openFold(page, 'sh-wear');
   await L.checkLayout(page, tag + 'the Shop with clothes and trips');
   await L.shot(page, tag + 'shop-monster', true);
+  check(tag + 'the Shop begins with six', (await page.locator('#sh-clothes .pt-tile').count()) === 6 && /See all 20 clothes/.test(await L.text(page, '#pt-allshop')));
+  await page.click('#pt-allshop');
   const names = await page.$$eval('#sh-clothes .pt-tile__name', (els) => els.map((e) => e.textContent).join('|'));
   check(tag + 'the Shop has hats, glasses, scarf, socks, shoes, gloves, coats and T-shirts', ['Crown', 'glasses', 'scarf', 'socks', 'shoes', 'gloves', 'coat', 'T-shirt'].every((x) => names.includes(x)), names);
   for (const id of ['wintercoat', 'trainers', 'gloves']) {

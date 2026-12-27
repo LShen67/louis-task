@@ -34,7 +34,7 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | Script | What it walks through |
 |---|---|
 | `first-run.cjs` | Setup's four steps with their refusals, the PIN kept only as a hash, the hand-over, the child's welcome; first opened during Goodnight; a name typed with markup |
-| `school-day.cjs` | A whole school day on Today: the brush timer, homework on its way, the third star, Captain, a mini session, the Fun shelf, a focus session, "Not today", "Oops, undo", All done and the hammock |
+| `school-day.cjs` | A whole school day on Today: the brush timer, homework on its way, the third star, a mini session, the Fun shelf, a focus session, "Not today", "Oops, undo", All done and the hammock |
 | `timers.cjs` | Brush, music and focus timers to the end and stopped early, across a reload, the 10-minute rule and the daily cap, "I have already done it", and what Goodnight does to a running timer |
 | `shop.cjs` | The goal bar, the swap sheet, "See all", a ticket and its refund, wishes, a new goal, hatching an egg, changing the pet, shop hours and "A grown-up is here" |
 | `grown-ups.cjs` | The PIN pad and recovery word, approve and "not yet", tickets, wishes, bonus coins, day repair and corrections, tasks (the 10-coin floor), rewards, settings, the locks and the delivery he sees afterwards |
