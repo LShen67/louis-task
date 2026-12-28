@@ -499,3 +499,23 @@ test('week: a card for one date is in the week of that date only', () => {
   const shown = (day) => insight.weekView(state, day, at(addDays(MON, 21), '09:00')).rows.some((r) => r.taskId === card.id);
   assert.deepEqual([shown(MON), shown(addDays(MON, 21))], [true, false]);
 });
+
+test('insight: days on which "Outside time" never showed up are not held against him', () => {
+  const state = setup({ tasksOn: ['brush-am', 'brush-pm', 'chess', 'play', 'piano', 'outside'] });
+  for (let i = 0; i < 16; i += 1) {
+    const day = addDays(MON, i);
+    ok(rules.tick(state, at(day, '07:00')));
+    ok(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now: at(day, '07:10') }));
+    ok(rules.completeTask(state, { taskId: 'chess', now: at(day, '16:00') }));
+    if (i % 4 === 0) {                                     // it shows up on these days only
+      ok(rules.completeTask(state, { taskId: 'play', now: at(day, '16:10') }));
+      if (i) ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: at(day, '17:00') }));
+    }
+  }
+  const now = at(addDays(MON, 15), '19:00');
+  const row = insight.taskStats(state, now).find((r) => r.taskId === 'outside');
+  assert.deepEqual([row.done10, row.of10], [3, 4]);
+  assert.ok(!insight.flags(state, now).some((f) => f.taskId === 'outside'));
+  const cells = insight.weekView(state, MON, now).rows.find((r) => r.taskId === 'outside').cells.map((c) => c.status);
+  assert.deepEqual(cells, ['blank', 'off', 'off', 'off', 'solo', 'off', 'off']);
+});

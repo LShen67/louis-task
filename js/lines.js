@@ -288,6 +288,10 @@ const GREET = {
     'All done for now, {name}. {Things} later today.',
     'Nothing to do right now, {name}. {Things} later today.',
   ],
+  between: [
+    'All done for now, {name}.',
+    'Nothing to do right now, {name}.',
+  ],
   nothing: [
     "That's everything, {name}. Go and play.",
     'All ticked, {name}. The rest of the day is yours.',
@@ -416,8 +420,8 @@ export function greeting(g) {
   if (!o.cards) pool = GREET.empty;
   else if (o.nothingLeft) pool = GREET.nothing;
   else if (n <= 0) {
-    pool = GREET.elsewhere;
     n = Number(o.leftAll) || 0;
+    pool = n > 0 ? GREET.elsewhere : GREET.between;
   } else pool = GREET[o.part] || GREET.morning;
   const words = things(n);
   let text = pick(pool, `greet|${o.seed || ''}|${o.part || ''}`)

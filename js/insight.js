@@ -7,7 +7,7 @@ import {
 } from './defaults.js';
 import { sunnyTotal, levelView } from './levels.js';
 import { economyWarnings } from './shop.js';
-import { grownupBonusWeek } from './rules.js';
+import { grownupBonusWeek, othersFirst } from './rules.js';
 
 const EMPTY = { ticks: {}, skips: {}, steps: {}, sunny: false, restDay: false };
 
@@ -42,7 +42,8 @@ function cellFor(state, task, day, today) {
     };
   }
   if (skip) return { ...base, status: 'skipped', reason: skip.reason, label: skipLabel(skip.reason) };
-  if (!scheduled) return { ...base, status: 'off' };
+  // A card that comes after others never showed up that day.
+  if (!scheduled || (day < today && othersFirst(state, task, day))) return { ...base, status: 'off' };
   return { ...base, status: 'blank' };
 }
 
@@ -136,6 +137,7 @@ export function taskStats(state, now) {
       let counted = ticked || isScheduled(state, task, day);
       if (skip && skip.reason === 'none-set') counted = false;
       if (d.restDay && !ticked) counted = false;
+      if (othersFirst(state, task, day)) counted = false;       // it never showed up that day
       if (back === 0 && !ticked) counted = false;
       if (!counted) continue;
       row.of10 += 1;

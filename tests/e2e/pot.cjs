@@ -51,6 +51,12 @@ async function pot(browser, size, tag) {
   check(tag + '"Leave them" changes nothing', (await inPot()) === 150);
   await go('#/shop');
   check(tag + 'the Shop says what is in it', /150 coins in it/.test(await L.text(page, '#sh-to-pot')));
+  await page.click('#sh-all');
+  await page.click('#sh-see-r-film, #sh-see-r-outing');
+  await page.waitForTimeout(300);
+  check(tag + 'a reward that is still too dear says what is in the pot', /to go\. You have 150 coins in your savings pot\./.test(await L.text(page, '#sh-after')), await L.text(page, '#sh-after'));
+  await L.closeSheets(page);
+  await page.click('#sh-all');
   await L.checkLayout(page, tag + 'the Shop with the pot');
   await L.shot(page, tag + 'pot-shop', true);
 
@@ -64,6 +70,15 @@ async function pot(browser, size, tag) {
   await L.unlock(page, '#/parent');
   await page.waitForTimeout(300);
   check(tag + 'a grown-up sees it on Home', /In his savings pot: 165 coins\./.test(await L.text(page, '#home-pot')));
+  // Very large text and a big wallet: the key stays on the screen.
+  await L.engine(page, "rules.addCoins(state, { amount: 10000, now }); rules.addCoins(state, { amount: 2345, now }); rules.markDelivered(state); return { ok: true };");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await go('#/coins');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '30px'; });
+  await page.waitForTimeout(150);
+  await L.checkLayout(page, tag + 'five digits and very large text');
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await page.setViewportSize({ width: size.width, height: size.height });
   await L.checkInvariants(page, tag + 'the pot');
   await context.close();
   return problems;

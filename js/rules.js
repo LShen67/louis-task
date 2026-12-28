@@ -1423,6 +1423,7 @@ export function moveTask(state, { taskId, dir } = {}) {
     list[other] = tmp;
   }
   list.forEach((x, i) => { x.order = i + 1; });
+  state.tasks.sort((a, b) => a.order - b.order);           // kept in the order it is saved in
   return done([], { order: list.map((x) => x.id) });
 }
 
@@ -1906,6 +1907,9 @@ export function dayView(state, day, now, { open, all } = {}) {
   };
 
   const todo = cards.filter((c) => c.status === 'todo');
+  // A must-do that comes after others is still to come, as long as there is something he can do to reach it.
+  const toCome = isToday && !all && state.tasks.some((x) => x.kind === 'must' && othersFirst(state, x, theDay))
+    && (fun.some((c) => c.status === 'todo') || (!!focus && focus.canStart && !focus.total));
   const forMorning = cards.filter((c) => c.status === 'nextDay');
   const current = tabs.find((x) => x.id === tab);
   const allDonePaid = bonusActive(state, `allDone:${theDay}`);
@@ -1936,7 +1940,7 @@ export function dayView(state, day, now, { open, all } = {}) {
     restDay: !!d.restDay,
     allDone: {
       paid: allDonePaid, complete: facts.allTicked,
-      nothingLeft: cards.length > 0 && todo.length === 0,
+      nothingLeft: cards.length > 0 && todo.length === 0 && !toCome,
       forMorning: forMorning.map((c) => ({ taskId: c.taskId, name: c.name, icon: c.icon })),
     },
     left: {
@@ -2066,6 +2070,7 @@ export function tick(state, now) {
 
   if (endTimers(state, at)) changed = true;
   if (growPot(state, at)) changed = true;
+  settleToday(state, at);                     // a card that left his list can have made the day complete
   if (!state.meta.tag && foldHistory(state)) changed = true;      // with sync on, sync.js does this just before it shares
   // Fed while the device date was wrong: the pet's day starts again from now.
   if (new Date(state.pet.at).getTime() > at.getTime() + 60000) {

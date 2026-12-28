@@ -48,6 +48,7 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | `sync.cjs` | Two and three devices with a pretend GitHub: setting up, joining from setup, playing on both, no internet, choosing between two lots of progress, a key that has run out, stopping |
 | `family.cjs` | Several children: adding one, "Who is here?", keeping them apart, one PIN, taking one off; two devices that began with different children, or with the same two, sharing them all (its three parts can be run alone: add `oneDevice`, `twoHomes` or `sameTwice` after the address) |
 | `pot.cjs` | His savings pot: coins in and out, what grows on Monday, the way there from the Shop, what a grown-up sees; a device in use when the pot, outside time and reading came in; outside time shows up after three others |
+| `update.cjs` | A new version published while a sheet is open: it waits, his tap counts, and it takes over at the next opening. Serves a copy of the app itself |
 | `opens.cjs` | How often he opens the app: his openings and a grown-up's, ten free, then a coin, and where the number shows |
 | `backup.cjs` | Export (no PIN in the file), wrong files, import with repairs reported, undo, "Start fresh", and import into an empty browser |
 

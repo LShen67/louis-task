@@ -480,7 +480,7 @@ export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 mi
 export const NAMED_TASKS = ['brush-am', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'outside', 'read', 'bed'];
 export const GENTLE_TASKS = ['brush-am', 'piano', 'chess', 'play', 'cutlery', 'brush-pm'];
 /** After a Gentle start, add one a week in this order. */
-export const GENTLE_NEXT = ['violin', 'focus', 'puzzles', 'bed'];
+export const GENTLE_NEXT = ['violin', 'outside', 'read', 'focus', 'puzzles', 'bed'];
 /** Suggested order for the five extras, one a week. */
 export const EXTRAS_ORDER = ['ready', 'help', 'bag'];
 

@@ -395,3 +395,20 @@ test('older data: "Outside time" waits for three others from now on', () => {
   assert.deepEqual(notes, []);
   assert.deepEqual(state.tasks.filter((t) => t.after).map((t) => [t.id, t.after]), [['outside', 3]]);
 });
+
+test('ticks: "That is everything" is not said while "Outside time" can still show up', () => {
+  const state = setup({ tasksOn: ['brush-am', 'brush-pm', 'chess', 'play', 'outside'] });
+  ok(brush(state, 'brush-am', 'solo', at(MON, '07:10')));
+  ok(brush(state, 'brush-pm', 'solo', at(MON, '18:00')));
+  const all = (now) => rules.dayView(state, null, now).allDone.nothingLeft;
+  assert.equal(all(at(MON, '18:05')), false, 'one more, and it is there');
+  ok(rules.completeTask(state, { taskId: 'chess', now: at(MON, '18:10') }));
+  assert.equal(all(at(MON, '18:11')), false);
+  ok(rules.completeTask(state, { taskId: 'outside', how: 'solo', now: at(MON, '18:20') }));
+  assert.equal(all(at(MON, '18:21')), true);
+  // With nothing he could still do to reach it, the day is over.
+  const other = setup({ tasksOn: ['brush-am', 'piano', 'violin', 'outside'] });
+  ok(brush(other, 'brush-am', 'solo', at(MON, '07:10')));
+  for (const id of ['piano', 'violin']) ok(rules.skipTask(other, { taskId: id, reason: 'tired', now: at(MON, '16:00') }));
+  assert.equal(rules.dayView(other, null, at(MON, '16:01')).allDone.nothingLeft, true);
+});

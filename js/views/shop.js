@@ -130,6 +130,7 @@ function openReward(app, rewardId, tap) {
     return;
   }
   const buying = item.canBuy && !!item.after;
+  const pot = potView(app.state, app.now()).coins;
   let got = null;
   const goal = item.shelf === 'big' && !item.isGoal ? {
     label: 'Make this my goal', kind: buying ? 'ghost' : 'primary', id: 'sh-goal-' + item.id,
@@ -147,7 +148,7 @@ function openReward(app, rewardId, tap) {
       buying
         ? h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for: ' + item.name + '?')
         : h('p.sh-sheet__ask', { id: 'sh-ask' }, 'It costs ' + ui.fmt(item.price) + ' coins.'),
-      h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' : item.limitText || ''),
+      h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' + (pot ? ' You have ' + ui.coinsText(pot) + ' in your savings pot.' : '') : item.limitText || ''),
     ],
     actions: [
       buying ? {

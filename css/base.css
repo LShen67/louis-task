@@ -651,7 +651,7 @@ html.has-banner .topbar {
   height: 30px;
 }
 .wallet-chip__n {
-  font-size: var(--fs-xl);
+  font-size: min(var(--fs-xl), 7vw);      /* with very large text five digits still leave room for the key */
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;

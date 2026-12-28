@@ -650,7 +650,7 @@ function notesCard(app) {
   const never = fold('note-never', 'What this app will never do',
     bullets([
       'Pay less than 10 coins for a task. The floor is checked when a task is saved, every time the app loads, and when a backup is imported.',
-      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he opens the app more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
+      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he puts coins in his savings pot, when he opens the app more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
       'Pay before the task, or raise a price on the day.',
       'Ask anything of him late in the evening while Goodnight mode is on. Evening cards are asked about the next morning for full coins, and a grown-up can add anything else in Week.',
       'Send notifications or reminders, or ask him to come back.',

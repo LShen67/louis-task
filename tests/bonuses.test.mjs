@@ -406,3 +406,16 @@ test('bonuses: nothing but tasks and the listed bonuses ever adds coins on an or
   assert.equal(bonusCoins(state, 'allDone', MON), 0, 'homework was not done');
   assert.equal(rules.wallet(state).balance, 50);
 });
+
+test('bonuses: when an update takes a card off his list and all the others are done, the day is complete', () => {
+  const state = setup({ tasksOn: ['brush-am', 'maths', 'chess'] });
+  ok(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now: at(MON, '07:10') }));
+  const doc = JSON.parse(JSON.stringify(state));
+  doc.shop.set = 13;                                       // the version before homework came off
+  const later = rules.sanitize(doc, at(MON, '16:00')).state;
+  ok(rules.tick(later, at(MON, '16:00')));
+  assert.deepEqual([later.days[MON].sunny, rules.wallet(later).balance], [true, 20]);
+  ok(rules.tick(later, at(MON, '16:01')));
+  assert.equal(rules.wallet(later).balance, 20, 'once');
+  checkInvariants(later, at(MON, '16:01'));
+});
