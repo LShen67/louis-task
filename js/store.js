@@ -178,3 +178,8 @@ export function removeKey(key) {
   if (!ls) return;
   try { ls.removeItem(key); } catch { /* nothing to do */ }
 }
+
+export function allKeys() {
+  const ls = storage();
+  try { return ls ? Array.from({ length: ls.length }, (_, i) => ls.key(i)) : []; } catch { return []; }
+}

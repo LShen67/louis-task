@@ -85,7 +85,7 @@ const app = {
   /**
    * Change the state. fn(state) mutates it and returns the engine's result; the state is then
    * saved, the current view is drawn again and the result is returned.
-   * commit(fn, { silent: true }) saves without drawing again. fn may be async.
+   * commit(fn, { silent: true }) saves without drawing again; { itself: true }: the app does it, not he. fn may be async.
    */
   commit(fn, opts) {
     const wasSetUp = isSetUp();
@@ -94,7 +94,7 @@ const app = {
     try {
       result = fn(app.state);
       const more = hisDeeds() - before;
-      if (more && !lockState.unlocked) opens.did(more);
+      if (more && !lockState.unlocked && !(opts && opts.itself)) opens.did(more);
     } catch (err) {
       console.error('[app] commit failed', err);
       afterCommit(wasSetUp, opts);
@@ -113,6 +113,9 @@ const app = {
     afterCommit(wasSetUp, opts);
     return result;
   },
+
+  /** Asks Lichess now -> a promise of { day: games }, or null when no name is filled in. */
+  chessNow: () => lookForChess(true),
 
   /** Swap the whole state document (backup import, undo of an import, start fresh). Saves and draws again. */
   replaceState(next) {
@@ -643,6 +646,32 @@ function timeRender(mustNow) {
   render();
 }
 
+/** Has he played on Lichess? (chess.js) Off until a grown-up fills in a name. */
+let chess = null;
+function lookForChess(force) {
+  const on = app.state && app.state.settings.chess;
+  if (!on || !isSetUp() || (!force && document.visibilityState !== 'visible')) return Promise.resolve(null);
+  if (!chess) {
+    chess = import('./chess.js').then((mod) => mod.watchChess({
+      get: () => ({ ...(app.state.settings.chess || {}), need: (day) => engine.rules.wantsChess(app.state, day) }),
+      played: (days) => {
+        app.commit((state) => days.map((day) => engine.rules.chessPlayed(state, { day, now: app.now() })).pop(), { silent: true, itself: true });
+        if (!shown || shown.name !== 'pin') timeRender(false);          // half a PIN, or half a word, is not wiped
+      },
+      now: () => app.now(),
+      fetch: (url, options) => window.fetch(url, options),
+    }));
+    chess.catch(() => { chess = null; });
+  }
+  const job = chess.then((watch) => watch.look(force));
+  return force ? job : job.catch((err) => { console.info('[app] Lichess did not answer', err && err.message); return null; });
+}
+
+/** First what the other devices have to say (sync): a grown-up may have undone the card there. */
+function chessAfterSync() {
+  Promise.resolve(app.sync ? app.sync.visible() : null).then(() => lookForChess());
+}
+
 function onMinute() {
   const wasNight = lastSig.endsWith('|night');
   const changed = runTick();
@@ -653,6 +682,7 @@ function onMinute() {
   // Grown-up pages only draw again when the tick changed something (they do not depend on the part of the day).
   if (changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan);
   scheduleMinute();
+  lookForChess();
 }
 
 function scheduleMinute() {
@@ -661,9 +691,18 @@ function scheduleMinute() {
   minuteTimer = setTimeout(onMinute, wait);
 }
 
+/** Is he still busy with a timer? One that ended long ago says nothing about who is here now. */
+function timerGoes() {
+  const t = engine.rules.timerView(app.state, app.now());
+  if (!t) return false;
+  if (t.type === 'focus') return t.phase !== 'late';
+  return t.elapsed * 1000 < (t.type === 'music' ? t.fullAt : t.total) * 1000 + ASK_AGAIN_MS;
+}
+
 function onVisible() {
   if (!app.state) return;
   const longAway = !!hiddenAt && Date.now() - hiddenAt >= ASK_AGAIN_MS;
+  const stale = !!hiddenAt && Date.now() - hiddenAt >= 60000;      // timers of the page stood still while the device slept
   hiddenAt = 0;
   if (holdUntil) {
     // Back from a file chooser or the print dialog: that counts as activity, but only inside the time
@@ -679,7 +718,7 @@ function onVisible() {
   const changed = runTick();
   checkDeadlines();
   // After the tick, which ends a timer that was forgotten. On a grown-ups' page (locked by now) it comes when they leave it.
-  if (longAway && !asking && isSetUp() && app.state.meta.welcomeDone && !lockState.unlocked && !app.state.timer
+  if (longAway && !asking && isSetUp() && app.state.meta.welcomeDone && !lockState.unlocked && !timerGoes()
     && engine.kids.asks() && app.kids.several()) {
     asking = true;
     pendingRender = true;
@@ -688,13 +727,13 @@ function onVisible() {
   const sig = timeSignature();
   const onChildPage = !!(shown && shown.area === 'child');
   const nightBegan = !wasNight && sig.endsWith('|night') && onChildPage && !lockState.preview;
-  if (replaced || changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan || replaced);
+  if (replaced || changed || pendingRender || ((stale || sig !== lastSig) && onChildPage)) timeRender(nightBegan || replaced);
   scheduleMinute();
   const told = unsaid;
   unsaid = null;
   if (told && opensHis()) sayOpen(told);
   else if (told && told.charged) pendingRender = true;
-  if (app.sync) app.sync.visible();
+  chessAfterSync();
   syncOthers();
 }
 
@@ -916,6 +955,10 @@ function resolve(depth) {
 
   // 1. Setup first.
   if (!meta.setupDone) {
+    // One more child on a device that is in use: a grown-up's work, so once the area has locked the PIN comes first.
+    if (!lockState.unlocked && app.kids.adding()) {
+      return { name: 'pin', view: 'pinpad', area: 'grownup', params: { next: '#/setup' }, wanted: 'setup' };
+    }
     if (wanted.name !== 'setup') replaceHash('#/setup');
     return { name: 'setup', view: 'setup', area: 'grownup', params: wanted.name === 'setup' ? wanted.params : {}, wanted: 'setup' };
   }
@@ -1288,6 +1331,7 @@ async function boot() {
   setInterval(watchFocusTimer, 1000);
   setInterval(opens.beat, 1000);
   scheduleMinute();
+  setTimeout(chessAfterSync, 2500);
 
   try {
     if (typeof engine.store.onExternalChange === 'function') {

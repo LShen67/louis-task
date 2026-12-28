@@ -793,6 +793,7 @@
 .pa-grid__dayname,
 .pa-grid__date {
   display: block;
+  font-size: min(var(--fs-xs), 3.1vw);      /* seven side by side, also on a small phone or with large text */
 }
 .pa-grid__sun,
 .pa-grid__rest {
@@ -889,6 +890,54 @@
 }
 .pa-stat {
   white-space: nowrap;
+}
+/* The week in words: one bar for each week, the share he did by himself. */
+.pa-trend {
+  display: flex;
+  gap: 6px;
+  max-width: 420px;
+}
+.pa-trend__week {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-s);
+}
+.pa-trend__room {
+  width: 100%;
+  max-width: 44px;
+  height: 90px;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 2px solid var(--line-strong);
+}
+.pa-trend__bar {
+  display: block;
+  width: 100%;
+  background: var(--line-strong);
+  border-radius: 5px 5px 0 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;       /* a printer leaves backgrounds out otherwise, and these are the bars */
+}
+.pa-trend__week.is-here .pa-trend__bar {
+  background: var(--teal);
+}
+.pa-trend__week.is-here .pa-trend__n {
+  font-weight: 700;
+}
+.pa-trend__week-label {
+  text-align: center;
+  line-height: 1.2;
+}
+.pa-reportline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
 }
 .pa-fix__mark {
   display: inline-grid;

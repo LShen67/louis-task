@@ -50,6 +50,8 @@ LT_SHOTS=/tmp/shots node tests/e2e/school-day.cjs
 | `pot.cjs` | His savings pot: coins in and out, what grows on Monday, the way there from the Shop, what a grown-up sees; a device in use when the pot, outside time and reading came in; outside time shows up after three others |
 | `update.cjs` | A new version published while a sheet is open: it waits, his tap counts, and it takes over at the next opening. Serves a copy of the app itself |
 | `opens.cjs` | How often he opens the app: his openings and a grown-up's, ten free, then a coin, and where the number shows |
+| `chess-report.cjs` | A game on Lichess (a pretend one) that ticks its card; a name that nobody has; the week in words with its bars |
+| `guards.cjs` | The PIN when a second child's setup was left half way, double taps in the grown-ups' area, the task sheet on a phone held sideways |
 | `backup.cjs` | Export (no PIN in the file), wrong files, import with repairs reported, undo, "Start fresh", and import into an empty browser |
 
 Every script also checks that nothing is wider than the screen at phone size (390 x 844) and tablet size

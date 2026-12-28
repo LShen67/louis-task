@@ -76,6 +76,11 @@ function goalCard(app, v, mem) {
 // The rewards: one line each, a tap opens it
 // ---------------------------------------------------------------------------
 
+/** Would the coins in his savings pot make up what is missing? Then "N to go" is not true: his goal counts them too. */
+function potCovers(app, item) {
+  return item.toGo > 0 && potView(app.state, app.now()).coins >= item.toGo;
+}
+
 function rewardRow(app, item) {
   const rests = !item.canBuy && item.canAfford && item.limitText;
   let sub = null;
@@ -85,13 +90,13 @@ function rewardRow(app, item) {
   return h('button.sh-row', {
     type: 'button', id: (item.canBuy ? 'sh-get-' : 'sh-see-') + item.id, dataset: { reward: item.id },
     class: [item.canBuy && 'sh-row--can', item.isGoal && 'sh-row--goal'],
-    'aria-label': item.name + ', ' + ui.coinsText(item.price) + '. ' + (item.canBuy ? 'You can get this now' : rests ? item.limitText : ui.fmt(item.toGo) + ' to go'),
+    'aria-label': item.name + ', ' + ui.coinsText(item.price) + '. ' + (item.canBuy ? 'You can get this now' : rests ? item.limitText : potCovers(app, item) ? 'Use your pot' : ui.fmt(item.toGo) + ' to go'),
     onclick: (ev) => openReward(app, item.id, ev),
   },
   h('span.sh-row__icon.emoji', { 'aria-hidden': 'true' }, item.icon || '🎁'),
   h('span.sh-row__main', null, h('span.sh-card__name', null, item.name), sub ? h('span.sh-row__sub', null, sub) : null),
   h('span.sh-row__end', null, ui.coins(item.price, { size: 'sm' }),
-    item.canBuy || rests ? null : h('span.sh-row__togo', null, ui.fmt(item.toGo) + ' to go')));
+    item.canBuy || rests ? null : h('span.sh-row__togo', null, potCovers(app, item) ? 'Use your pot' : ui.fmt(item.toGo) + ' to go')));
 }
 
 function rows(app, items, shelf) {
@@ -148,7 +153,9 @@ function openReward(app, rewardId, tap) {
       buying
         ? h('p.sh-sheet__ask', { id: 'sh-ask' }, 'Swap ' + ui.fmt(item.price) + ' coins for: ' + item.name + '?')
         : h('p.sh-sheet__ask', { id: 'sh-ask' }, 'It costs ' + ui.fmt(item.price) + ' coins.'),
-      h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' + (pot ? ' You have ' + ui.coinsText(pot) + ' in your savings pot.' : '') : item.limitText || ''),
+      h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text
+        : potCovers(app, item) ? 'Take ' + ui.coinsText(item.toGo) + ' out of your pot to get it.'
+          : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' + (pot ? ' You have ' + ui.coinsText(pot) + ' in your savings pot.' : '') : item.limitText || ''),
     ],
     actions: [
       buying ? {

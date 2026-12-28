@@ -970,6 +970,7 @@ export function sheet(opts) {
 
   layerHost().append(backdrop);
   openLayer(api);
+  tapShield();                                 // the second tap of a double tap must not press a button of the sheet
   // Next frame, so the slide-up runs.
   void backdrop.offsetHeight;
   backdrop.classList.add('is-open');

@@ -39,6 +39,10 @@ to the home screen of a tablet, phone or Chromebook.
   cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
   During Goodnight a grown-up can open the app for 5 minutes (key, PIN, "Open for 5 minutes"). Everything works then: tasks,
   timers, coins and the shop. It closes again by itself; a timer that is still running may finish.
+- **Chess on Lichess.** With his Lichess name filled in (Grown-ups, Settings), a rapid or classical game there ticks "Play a
+  game of chess" by itself, once a day, up to six days back. A card a grown-up has undone stays undone.
+- **The week in words.** What he did by himself, what took a reminder, what was left out, and the weeks before it, to read,
+  copy into a message or print (Grown-ups, Week; from Monday to Wednesday also on Home).
 - **Grown-ups.** Behind a 4-digit PIN: approve what waits for a check, mark tickets as given, add coins or give a surprise bonus, edit tasks and
   rewards, see the week (one line on what is worth a look, and numbers for a task when you tap it), change settings, and
   export or import a backup.
@@ -108,7 +112,8 @@ When a change to the saved document would be dropped by an older version of the 
 
 - Everything is kept in the browser's own storage on the device, in one entry for each child. Unless sync is switched on, nothing is
   sent anywhere and the app makes no network requests except for its own files. With sync on it also talks to
-  `api.github.com`, and only about your own private repository.
+  `api.github.com`, and only about your own private repository. With a Lichess name filled in it asks `lichess.org` how many
+  games that name has played each day ([public, no key](https://lichess.org/api#tag/Users/operation/apiUserActivity)).
 - The names typed during setup are stored on the device (and in your shared copy, with sync on). They are not in this repository.
 - Clearing the browser's data, or removing the installed app, removes the data. Use **Grown-ups, Settings, Backup**
   to export a file now and then, and keep it somewhere safe. Import replaces what is on the device, and the app keeps
@@ -170,6 +175,7 @@ node tests/e2e/first-run.cjs
 | `js/store.js`, `js/backup.js`, `js/pin.js` | saving on the device, backup files, the PIN |
 | `js/opens.js` | whether an opening of the app is his or a grown-up's |
 | `js/kids.js` | the children on this device, each with a document of their own |
+| `js/chess.js` | a game on Lichess ticks its card |
 | `js/merge.js`, `js/sync.js` | putting two devices together, and the shared copy between them |
 | `js/art.js`, `js/petart.js`, `icons/` | the drawings (coin, monsters, eggs, hats, rooms, toys) and the app icons |
 | `js/views/` | one file per screen |

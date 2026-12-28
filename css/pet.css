@@ -56,7 +56,7 @@
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 8px 16px;
-  font-size: var(--fs-l);
+  font-size: min(var(--fs-l), 26px);      /* the room does not grow with the text, so the words must not cover the pet */
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -246,7 +246,7 @@
   gap: 0;
   min-width: 0;
   padding: 6px 2px;
-  font-size: var(--fs-s);
+  font-size: min(var(--fs-s), 4.4vw);      /* five side by side, also when the text is set very large */
 }
 .pt-tile.is-on {
   border-color: var(--ok);

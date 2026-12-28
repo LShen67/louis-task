@@ -9,7 +9,7 @@ import { toDate } from './time.js';
 import { STORAGE_KEY, HISTORY_DAYS } from './defaults.js';
 import { foldHistory } from './levels.js';
 import { keepPrevious, leaveSync, summarise } from './backup.js';
-import { readKey, writeKey, removeKey } from './store.js';
+import { readKey, writeKey, removeKey, allKeys } from './store.js';
 import { mergeInto, adopt, sharedOf, stable, textOf, isNewer, FORMAT } from './merge.js';
 
 const API = 'https://api.github.com';
@@ -84,6 +84,19 @@ function random(n) {
   const bytes = crypto.getRandomValues(new Uint8Array(n));
   return Array.from(bytes, (b, i) => from[b % (i ? from.length : 24)]).join('');     // the first is always a letter
 }
+
+/** A short mark of a shared copy, to know it again. */
+function markOf(doc) {
+  let a = 7;
+  let b = 11;
+  for (const c of textOf(doc)) {
+    a = Math.imul(a ^ c.codePointAt(0), 0x01000193);
+    b = Math.imul(b + c.codePointAt(0), 0x5bd1e995) ^ (b >>> 13);
+  }
+  return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}-${textOf(doc).length}`;
+}
+const OPENS = ['opens', 'useful'];
+const changedDays = (list, was) => Object.fromEntries(Object.entries(list || {}).filter(([day, n]) => n !== (was || {})[day]));
 
 /**
  * host: {
@@ -208,6 +221,7 @@ export function createSync(host) {
     if (tight || !writeKey(BASE_KEY(), JSON.stringify(agreed)).ok) removeKey(BASE_KEY());
     st.sha = sha;
     st.line = line;
+    delete st.tried;
     keep();
   }
 
@@ -238,14 +252,25 @@ export function createSync(host) {
     const mine = sharedOf(live);
     let doc = mine;
     let next = null;
-    if (there.doc) next = mergeInto(live, known, there.doc, now).state;
+    let from = known;
+    if (there.doc && known && st.tried && st.tried.mark === markOf(there.doc)) {
+      // This device saved that, and never heard that it had worked: the openings counted until then are in it already.
+      from = { ...known };
+      for (const k of OPENS) from[k] = { ...known[k], ...st.tried[k] };
+    }
+    if (there.doc) next = mergeInto(live, from, there.doc, now).state;
     else if (Object.keys(live.days).length > HISTORY_DAYS) next = JSON.parse(JSON.stringify(live));
     if (next) {
       foldHistory(next);
       doc = sharedOf(next);
     }
     let sha = there.sha;
-    if (!theirs || !sha || textOf(doc) !== textOf(theirs)) sha = await send(doc, line, there.sha);
+    if (!theirs || !sha || textOf(doc) !== textOf(theirs)) {
+      st.tried = { mark: markOf(doc) };
+      for (const k of OPENS) st.tried[k] = changedDays(mine[k], known && known[k]);
+      keep();
+      sha = await send(doc, line, there.sha);
+    }
     if (stopped()) return false;
     let changed = textOf(doc) !== textOf(mine);
     if (seen !== fromHere || textOf(sharedOf(host.state())) !== textOf(mine)) {
@@ -352,20 +377,24 @@ export function createSync(host) {
     },
     /** The device is full: his progress comes first, so the copy that sync keeps for itself goes. */
     makeRoom() {
-      if (!isOn() || tight) return false;
+      const copies = allKeys().filter((k) => k.startsWith(STORAGE_KEY) && k.endsWith(':sync-base'));      // the other children's too
+      const first = isOn() && !tight;
       tight = true;
-      removeKey(BASE_KEY());
-      return true;
+      for (const k of [BASE_KEY(), ...copies]) removeKey(k);
+      return first || copies.length > 0;
     },
     /** The app is open and in view: look for changes made elsewhere now and then. */
     look() {
       if (isOn() && !going && status !== 'trouble' && clock() - lastTry >= LOOK_MS) now();
     },
-    /** Out of sight: send what is waiting straight away. Back in view: look at once. */
+    /** Out of sight: send what is waiting straight away. Back in view: look at once (resolves when that is done). */
     hidden() { if (timer && status !== 'waiting') now(); },
     /** Another child is about to be chosen: resolves once what is waiting has been sent, or could not be. */
     flush: () => going || (isOn() && timer && status !== 'waiting' ? now() : Promise.resolve(true)),
-    visible() { if (isOn() && !going && clock() - lastTry > 5000) now(); },
+    visible() {
+      if (isOn() && !going && clock() - lastTry > 5000) now();
+      return going || Promise.resolve(false);
+    },
 
     /**
      * Tries a key and says what is there. Nothing is changed yet, here or there.

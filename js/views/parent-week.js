@@ -7,7 +7,7 @@
 import * as ui from '../ui.js';
 import { CORRECTION_REASONS, SKIP_REASONS, LIMITS, PARENT_DAYS, REST_DAYS_BACK } from '../defaults.js';
 import { today, dayView, completeTask, canTickAgain, correctableList, correctEntry, setHow, setRestDay } from '../rules.js';
-import { weekView, weekLine } from '../insight.js';
+import { weekView, weekLine, weekReport } from '../insight.js';
 import { addDays, diffDays } from '../time.js';
 import { formError, reasonPicker, item } from './pinpad.js';
 
@@ -158,6 +158,47 @@ function openNumbers(row) {
 }
 
 // ---------------------------------------------------------------------------
+// The report: a week in words, and the weeks before it
+// ---------------------------------------------------------------------------
+
+/** One bar for each week: the share he did by himself. The number stands above it, the week below. */
+function trend(weeks) {
+  return h('div.pa-trend', { id: 'wk-report-trend', role: 'img', 'aria-label': 'By himself, week by week: ' + weeks.map((w) => w.label + ' ' + (w.share === null ? 'nothing yet' : w.share + '%')).join(', ') },
+    weeks.map((w, i) => h('div.pa-trend__week', { class: i === weeks.length - 1 ? 'is-here' : null, 'aria-hidden': 'true' },
+      h('span.pa-trend__n.num', null, w.share === null ? '–' : w.share + '%'),
+      h('span.pa-trend__room', null, h('span.pa-trend__bar', { style: { height: Math.max(2, w.share || 0) + '%' } })),
+      h('span.pa-trend__week-label', null, w.label))));
+}
+
+/** The report of a week, to read, to send to somebody else in the family, or to print. */
+export function openReport(app, monday) {
+  const r = weekReport(app.state, monday || null, app.now());
+  const words = [r.label, ...r.text].join('\n');
+  const body = () => [
+    h('p.bold', { id: 'wk-report-label' }, r.label),
+    h('div.stack.stack--tight', { id: 'wk-report-text' }, r.text.map((x) => h('p', null, x))),
+    r.weeks.filter((w) => w.share !== null).length > 1 ? h('div.stack.stack--tight', null, h('h3.pa-note-h', null, 'By himself, week by week'), trend(r.weeks)) : null,
+    h('p.muted.small', null, 'Only the must-do cards are counted. "By himself" is his own answer. Rest days and days off are left out.'),
+  ].filter(Boolean);
+  ui.sheet({
+    title: 'The week in words', parent: true, body: body(),
+    actions: [
+      { label: 'OK' },
+      {
+        label: 'Copy the words', kind: 'ghost', id: 'wk-report-copy',
+        onClick: () => {
+          const done = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(words) : Promise.reject(new Error('no clipboard'));
+          done.then(() => app.toast('Copied. You can paste it into a message.'), () => app.toast('Copying is not possible here. Press and hold the words instead.'));
+          return false;
+        },
+      },
+      { label: 'Print', kind: 'ghost', id: 'wk-report-print', onClick: () => { ui.printArea(app, h('div.pa-print', null, h('h1.pa-print__title', null, 'The week in words'), body())); return false; } },
+    ],
+  });
+  return r;
+}
+
+// ---------------------------------------------------------------------------
 // Fix a day: add a missed tick, rest day, undo an entry, star to tick
 // ---------------------------------------------------------------------------
 
@@ -222,6 +263,7 @@ async function changeHow(app, entry, card) {
 }
 
 function addTick(app, card, day, how) {
+  ui.tapShield();                              // "Undo this entry" comes in the same place: a double tap must not press it
   const result = app.commit((state) => completeTask(state, { taskId: card.taskId, day, how, by: 'parent', now: app.now() }));
   if (result && result.ok) {
     const coins = result.tick ? result.tick.coins : card.coins;
@@ -338,7 +380,8 @@ export function render(app, root) {
       pager(app, mem, view),
       tiles(view),
       grid(view),
-      h('p.muted.small', null, 'Tap a task for its numbers.')),
+      h('p.muted.small', null, 'Tap a task for its numbers.'),
+      h('div', null, ui.button('This week in words', { kind: 'ghost', small: true, id: 'wk-report', onClick: () => openReport(app, view.monday) }))),
     h('div.card', { id: 'wk-more' },
       fold('wk-fix', 'Fix a day', 0, fixDay(app, mem, t)),
       skips.length ? fold('wk-skips', '"Not today" this week', skips.length, h('ul.pa-bullets.small', null, skips.map((x) => h('li', null, x)))) : null,

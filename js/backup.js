@@ -157,6 +157,7 @@ export function restorePrevious(liveState) {
   const box = readPrevious();
   if (!box) return { ok: false, state: null, error: 'nothing-kept', message: 'There is nothing to bring back.' };
   const { state } = sanitize(box.state);
+  leaveSync(state);                          // sync has been switched off first
   removeKey(previousKey());
   if (liveState && typeof liveState === 'object') {
     replaceIn(liveState, state);
