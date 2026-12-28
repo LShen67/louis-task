@@ -5,9 +5,9 @@
 // taken back. Pure: no clock, no storage, no page.
 
 import { dayKey, toDate } from './time.js';
-import { oneEach, tripOf, REWARD_SET, SCHEMA, shelfRoom, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
-import { balanceOf, potOf } from './levels.js';
-import { sanitize, settleDays } from './rules.js';
+import { oneEach, tripOf, REWARD_SET, SCHEMA, shelfRoom, SUN_CHEST_EVERY, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
+import { balanceOf, potOf, sunnyTotal } from './levels.js';
+import { sanitize, settleDays, today } from './rules.js';
 
 /**
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
@@ -153,9 +153,10 @@ function joinBreaks(ticks, before, there, focus, swapped) {
 }
 
 /** One day. `swapped` collects ticks from here that gave way to the same tick made elsewhere: id -> the id that stays. */
-function joinDay(b, m, t, focusIds, swapped, focus) {
+function joinDay(b, m, t, focusIds, swapped, focus, refused, known) {
   const old = b || {};
   const out = { ...fields(b, m, t), ticks: {}, skips: fields(old.skips, m.skips, t.skips), steps: {} };
+  if (!b && known) out.restDay = !!(m.restDay || t.restDay);          // a day that is new on both
   for (const id of new Set([...Object.keys(m.skips || {}), ...Object.keys(t.skips || {})])) {
     const gone = old.skips && old.skips[id] && (!(m.skips || {})[id] || !(t.skips || {})[id]);
     if (gone) delete out.skips[id];
@@ -167,7 +168,8 @@ function joinDay(b, m, t, focusIds, swapped, focus) {
     out.steps[id] = here !== undefined && there !== undefined && was !== here && was !== there ? Math.max(here, there) : pick(was, here, there);
   }
   for (const id of new Set([...Object.keys(t.ticks || {}), ...Object.keys(m.ticks || {})])) {
-    let ticks = list((old.ticks || {})[id], (m.ticks || {})[id], (t.ticks || {})[id], joinTick);
+    // One that got "not yet" must not stand in for the same task ticked again after it.
+    let ticks = list((old.ticks || {})[id], (m.ticks || {})[id], (t.ticks || {})[id], joinTick).filter((x) => !refused.has(x.id));
     if (ticks.length > 1 && !focusIds.has(id)) {
       const there = byId((t.ticks || {})[id]);
       const stays = ticks.find((x) => there.has(x.id)) || ticks[0];
@@ -182,10 +184,10 @@ function joinDay(b, m, t, focusIds, swapped, focus) {
   return out;
 }
 
-function joinDays(b, m, t, focusIds, swapped, gone, focus) {
+function joinDays(b, m, t, focusIds, swapped, gone, focus, refused) {
   const out = {};
   for (const day of [...new Set([...Object.keys(t), ...Object.keys(m)])].sort()) {
-    if (m[day] && t[day]) out[day] = joinDay(b && b[day], m[day], t[day], focusIds, swapped, focus);
+    if (m[day] && t[day]) out[day] = joinDay(b && b[day], m[day], t[day], focusIds, swapped, focus, refused, !!b);
     else if (t[day]) out[day] = t[day];
     else if (!(b && b[day]) && !gone(day)) out[day] = m[day];     // otherwise it has been folded into the totals
   }
@@ -203,7 +205,9 @@ function joinLedger(b, m, t, gone, mineNew) {
   const fresh = [];
   for (const e of t) {
     const mine = ms.get(e.id);
-    const one = mine && mine.hidden && !e.hidden ? { ...e, hidden: true } : e;
+    if (!mine && bs.has(e.id) && e.type === 'pot' && e.sub === 'grow') continue;       // the clock was wrong: a grown-up put it right here
+    let one = mine && mine.hidden && !e.hidden ? { ...e, hidden: true } : e;
+    if (mine && e.type === 'pot' && e.key && mine.pot > e.pot) one = { ...one, pot: mine.pot };     // a week that turned out to grow more
     if (bs.has(e.id)) old.push(one);
     else fresh.push(one);
   }
@@ -222,10 +226,8 @@ function joinMonsters(b, m, t) {
   const mine = !old.owned.length && m.owned.length && t.owned.length ? m.owned.slice(1).filter((x) => x.id !== t.owned[0].id) : m.owned;
   out.owned = list(b ? b.owned : undefined, mine, t.owned, fields);
   if (!out.owned.some((x) => x.id === out.companionId)) out.companionId = t.companionId || m.companionId;
-  const hatched = (x) => Math.max(0, x.owned.length - old.owned.length - (old.owned.length || !x.owned.length ? 0 : 1));
-  const given = (x) => (x.eggs || 0) + hatched(x) - (old.eggs || 0);
-  const both = out.owned.length - old.owned.length - (old.owned.length || !out.owned.length ? 0 : 1);
-  out.eggs = b ? Math.max(0, (old.eggs || 0) + Math.max(given(m), given(t)) - Math.max(0, both)) : t.eggs;
+  const given = (x) => (x.eggs || 0) + Math.max(1, x.owned.length);     // every egg he ever got, hatched or not, and his first monster
+  out.eggs = Math.max(0, Math.max(given(m), given(t)) - Math.max(1, out.owned.length));
   for (const k of ['floorReached', 'flagsReached', 'stage']) out[k] = Math.max(m[k] || 0, t[k] || 0);
   const shift = Math.max(m.eggShift || 0, t.eggShift || 0);          // the head start he keeps from when eggs came sooner
   if (shift) out.eggShift = shift;
@@ -248,12 +250,16 @@ function joinOpens(b, m, t) {
   return out;
 }
 
-function joinPet(b, m, t) {
+const bitesOf = (entries) => entries.reduce((n, e) => n + ((FOODS.find((f) => f.id === e.foodId) || {}).bites || 0), 0);
+
+/**
+ * `mine`, `theirs`: the coin entries only one side has. Bites and lessons are counted from them, not from the totals: when the
+ * answer to a save never came, the shared copy holds what was done here already.
+ */
+function joinPet(b, m, t, mine, theirs) {
   const out = fields(b, m, t);
-  const was = b ? b.bites : Math.min(m.bites, t.bites);
-  out.bites = b ? Math.max(0, was + (m.bites - was) + (t.bites - was)) : Math.max(m.bites, t.bites);
-  const taught = b ? b.lessons || 0 : 0;                   // two visits on two devices are two lessons
-  out.lessons = b ? Math.max(0, (m.lessons || 0) + (t.lessons || 0) - taught) : Math.max(m.lessons || 0, t.lessons || 0);
+  out.bites = t.bites + bitesOf(mine);
+  out.lessons = (t.lessons || 0) + mine.filter((e) => tripOf(e) === 'school').length;        // two visits on two devices are two lessons
   const eaten = (x) => same([x.food, x.at], b ? [b.food, b.at] : null);
   if (eaten(m)) [out.food, out.at] = [t.food, t.at];
   else if (eaten(t)) [out.food, out.at] = [m.food, m.at];
@@ -261,7 +267,7 @@ function joinPet(b, m, t) {
     const last = time(m) > time(t) ? m : t;
     const other = last === m ? t : m;
     out.at = last.at;
-    out.food = same([m.food, m.at], [t.food, t.at]) || !b ? last.food : Math.min(TUMMY, last.food + Math.max(0, other.bites - was));
+    out.food = same([m.food, m.at], [t.food, t.at]) || !b ? last.food : Math.min(TUMMY, last.food + bitesOf(other === m ? mine : theirs));
   }
   out.items = words(b && b.items, m.items, t.items);
   out.out = words(b && b.out, m.out, t.out).filter((x) => out.items.includes(x));
@@ -277,8 +283,21 @@ function joinPet(b, m, t) {
 // Counting once
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * The ticks a grown-up said "not yet" to, and no grown-up approved on another device. Coins that both sides have already are
+ * his: an older version let them land, and he may have spent them.
+ */
+function refusedIn(mine, theirs) {
+  const ledger = [...mine, ...theirs];
+  const here = byId(mine);
+  const there = byId(theirs);
+  const refused = new Set(ledger.filter((e) => e.type === 'note' && e.sub === 'notYet').map((e) => e.tickId));
+  for (const e of ledger) if (e.type === 'earn' && (e.sub === 'approved' || (here.has(e.id) && there.has(e.id)))) refused.delete(e.tickId);
+  return refused;
+}
+
 /** Drops entries made here that say again what the shared copy already says. `drop(entry)` removes one. */
-function countOnce(s, mineNew, swapped) {
+function countOnce(s, mineNew, swapped, refused) {
   const dropped = new Set();
   const drop = (e) => { dropped.add(e.id); };
   const live = () => s.ledger.filter((e) => !dropped.has(e.id));
@@ -287,6 +306,8 @@ function countOnce(s, mineNew, swapped) {
     if (!swapped.has(e.tickId) || !mineNew.has(e.id)) continue;
     if (e.type !== 'bonus') drop(e);
   }
+  // "Not yet" on one device, and in the morning the other one, which had not heard, let the coins land by itself: it is not yet.
+  for (const e of s.ledger) if ((e.type === 'earn' && refused.has(e.tickId)) || (e.ref && dropped.has(e.ref))) drop(e);
   // In each group one entry stays: theirs if there is one, otherwise the first.
   const oneOf = (group, only) => {
     const seen = new Map();
@@ -341,7 +362,7 @@ function countOnce(s, mineNew, swapped) {
   const reversed = new Set(s.ledger.filter((e) => (e.type === 'undo' || e.type === 'correction') && e.ref).map((e) => e.ref));
   for (const d of Object.values(s.days)) {
     for (const id of Object.keys(d.ticks)) {
-      d.ticks[id] = d.ticks[id].filter((tick) => !(tick.ledgerId && reversed.has(tick.ledgerId)));
+      d.ticks[id] = d.ticks[id].filter((tick) => !refused.has(tick.id) && !(tick.ledgerId && reversed.has(tick.ledgerId)));
       if (!d.ticks[id].length) delete d.ticks[id];
     }
   }
@@ -450,7 +471,8 @@ function mergeShared(b, m, t) {
   s.tasks = list(base.tasks, m.tasks, t.tasks, (x, y, z) => together(fields(x, y, z), x, y, z, ['coins', 'coinsNext', 'coinsNextFrom', 'coinsPrev', 'coinsPrevUntil']))
     .sort((x, y) => x.order - y.order).map((x, i) => ({ ...x, order: i + 1 }));
   const focusIds = new Set(s.tasks.filter((x) => x.kind === 'focus').map((x) => x.id));
-  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone, { minutes: 20, paidPerDay: 3, ...s.settings.focus });
+  const refused = refusedIn(m.ledger, t.ledger);
+  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone, { minutes: 20, paidPerDay: 3, ...s.settings.focus }, refused);
   s.ledger = joinLedger(base.ledger, m.ledger, t.ledger, gone, mineNew);
   s.archive = t.archive;                    // only a device that is sharing folds old days away, just before it shares
   s.shop = {
@@ -471,7 +493,8 @@ function mergeShared(b, m, t) {
   const goal = s.shop.rewards.find((r) => r.id === s.shop.goalRewardId);
   if (!goal || !goal.active || goal.shelf === 'hat') s.shop.goalRewardId = null;
   s.monsters = joinMonsters(base.monsters, m.monsters, t.monsters);
-  s.pet = joinPet(base.pet, m.pet, t.pet);
+  const [known, here] = [byId(base.ledger), byId(m.ledger)];
+  s.pet = joinPet(base.pet, m.pet, t.pet, m.ledger.filter((e) => mineNew.has(e.id)), t.ledger.filter((e) => !known.has(e.id) && !here.has(e.id)));
   s.records = {
     ...fields(base.records, m.records, t.records), bestRun: Math.max(m.records.bestRun || 0, t.records.bestRun || 0),
     medals: [...new Set([...t.records.medals, ...m.records.medals])].sort((x, y) => x - y),
@@ -479,7 +502,7 @@ function mergeShared(b, m, t) {
   s.opens = joinOpens(base.opens, m.opens, t.opens);
   s.useful = joinOpens(base.useful, m.useful, t.useful);
   const doc = clone(s);
-  countOnce(doc, mineNew, swapped);
+  countOnce(doc, mineNew, swapped, refused);
   const { trip, wear } = doc.pet;
   spendOnce(doc, mineNew);
   // A swap made here was taken back: the trip or the clothes from the other device are there again.
@@ -527,6 +550,9 @@ function mergePresent(state, base, theirs, now) {
   }
   const s = withLocal(doc, state);
   s.meta.seq = Math.max(s.meta.seq, state.meta.seq);
+  // What is written down here may be shared before this device has it (he goes on meanwhile): its ids must not be used again.
+  const { tag } = s.meta;
+  if (tag) s.meta.tag = `${tag.slice(0, 5)}m`;
   const short = -balanceOf(s);
   if (short > 0) {                          // a tick was undone here after its coins were spent there: he starts from 0
     const at = toDate(now);
@@ -534,7 +560,11 @@ function mergePresent(state, base, theirs, now) {
   }
   announce(s, state, theirs);
   const fixed = sanitize(s, now);
-  if (days) settleDays(fixed.state, days, now);          // together they may have reached a new floor, a medal or a bonus
+  if (days) {                              // together they may have reached a new floor, a medal or a bonus
+    const chests = Math.max(...[mine, theirs].map((d) => Math.floor(sunnyTotal(d) / SUN_CHEST_EVERY)));
+    settleDays(fixed.state, [...new Set([...days, today(state, now)])], now, chests);
+  }
+  if (tag) fixed.state.meta.tag = tag;
   return fixed;
 }
 

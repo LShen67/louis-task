@@ -22,6 +22,9 @@ import {
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
+import { namesOf } from './chess.js';
+
+const CHESS_TASK = 'chess';                // the card a game on Lichess ticks
 
 // ---------------------------------------------------------------------------------------------------------------
 // Error codes and their plain-words messages
@@ -238,11 +241,19 @@ function evaluateDay(state, day, at, ctx) {
   return events;
 }
 
-/** Two devices were put together: on days both worked on, he may have earned a sun or a bonus that neither had alone. */
-export function settleDays(state, days, now) {
+/**
+ * Two devices were put together: on days both worked on, he may have earned a sun or a bonus that neither had alone.
+ * `chests`: how many Sun chests the sunny days on one of them had reached.
+ */
+export function settleDays(state, days, now, chests = Infinity) {
   const at = toDate(now);
   const events = [];
   for (const day of [...days].sort()) events.push(...evaluateDay(state, day, at, { cause: null, away: true }));
+  for (let n = (chests + 1) * SUN_CHEST_EVERY; n <= sunnyTotal(state); n += SUN_CHEST_EVERY) {
+    if (bonusActive(state, `sunChest:${n}`)) continue;
+    const day = Object.keys(state.days).filter((d) => state.days[d].sunny).sort().pop();
+    events.push(payBonus(state, { sub: 'sunChest', key: `sunChest:${n}`, amount: SUN_CHEST_BONUS, day, at, away: true, reason: `${n} sunny days` }));
+  }
   return finish(state, at, events, true);
 }
 
@@ -330,9 +341,9 @@ function musicLengths(task) {
  *   by 'parent': any of the last 7 days ("Added by a grown-up"); paid at once even for check tasks.
  * how: 'solo' | 'reminded' for must-dos. variant: 'mini' | 'full' for music tasks. job: the job he picked.
  * A child tick today on a brush or music task needs that task's timer to have run long enough, or `already`:
- * he says he has done it without the timer.
+ * he says he has done it without the timer. seen: Lichess says so (chessPlayed): nobody was asked "by myself?", and a check is still a check.
  */
-export function completeTask(state, { taskId, day, how, variant, job, now, by, already } = {}) {
+export function completeTask(state, { taskId, day, how, variant, job, now, by, already, seen } = {}) {
   const at = toDate(now);
   const t = appDay(state, at);
   const isParent = by === 'parent';
@@ -357,7 +368,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
   let answer = null;
   if (task.kind === 'must') {
     if (how === 'solo' || how === 'reminded') answer = how;
-    else if (isParent) answer = 'reminded';
+    else if (isParent) answer = seen ? null : 'reminded';
     else return no('need-how');
   }
 
@@ -383,7 +394,7 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
   }
 
   const coins = kindOfSession === 'mini' ? miniCoinsOn(task, theDay) : coinsOn(task, theDay);
-  const pending = task.mode === 'check' && task.kind === 'must' && !isParent;
+  const pending = task.mode === 'check' && task.kind === 'must' && (!isParent || !!seen);
   const d = getDay(state, theDay, true);
   const tick = {
     id: nextId(state, 'K', 6),
@@ -419,6 +430,30 @@ export function completeTask(state, { taskId, day, how, variant, job, now, by, a
   if (own && (usedTimer || already || (state.timer.day || t) === theDay)) state.timer = null;
   events.push(...evaluateDay(state, theDay, at, { cause: tick.id, away: isParent }));
   return done(finish(state, at, events, isParent), { tickId: tick.id, tick, day: theDay });
+}
+
+/** Is there still a chess card to tick for that day? Not one that was undone: a grown-up's word counts for more than Lichess. */
+export function wantsChess(state, day) {
+  const task = findTask(state, CHESS_TASK);
+  if (!task || !task.active || task.stage !== 'earning' || !isScheduled(state, task, day)) return false;
+  const d = state.days[day];
+  if (d && (d.ticks[CHESS_TASK] || []).length > 0) return false;
+  const undone = new Set(state.ledger.filter((e) => e.type === 'correction' && e.ref).map((e) => e.ref));
+  return !state.ledger.some((e) => e.taskId === CHESS_TASK && e.day === day
+    && ((e.type === 'earn' && (e.sub === 'lichess' || undone.has(e.id))) || (e.type === 'note' && e.sub === 'notYet')));
+}
+
+/** Lichess has a game of his on that day (chess.js): the card is ticked and paid, as if he had tapped it. */
+export function chessPlayed(state, { day, now } = {}) {
+  if (!isDayKey(day) || !wantsChess(state, day)) return no('already-done');
+  const res = completeTask(state, { taskId: CHESS_TASK, day, by: 'parent', seen: true, now });
+  if (!res.ok) return res;
+  res.tick.by = 'child';
+  if (res.tick.state === 'pending') return res;
+  const entry = entryById(state, res.tick.ledgerId);
+  entry.by = 'app';
+  entry.sub = 'lichess';
+  return res;
 }
 
 /** The facts of a day as they would be without one of its ticks. */
@@ -1469,7 +1504,7 @@ function normDays(value) {
 /**
  * Changes settings. `patch` may hold any of: childName, friendName, wake, lightsOut, schoolDays, schoolHoliday,
  * sunnyThreshold (2 to 5), autoApprove, goodnight, focus { minutes 15|20|25|30, lookSeconds 20|30|60, paidPerDay 1..4 },
- * sound, reduceMotion, petHunger, theme, and useDeviceDate: true (a grown-up accepts the device date after the clock looked odd).
+ * sound, reduceMotion, petHunger, theme, chess (his names on Lichess), and useDeviceDate: true (a grown-up accepts the device date after the clock looked odd).
  * Nothing is changed when any value is not valid.
  */
 export function saveSettings(state, { patch, now } = {}) {
@@ -1517,6 +1552,12 @@ export function saveSettings(state, { patch, now } = {}) {
         if (!(n >= 1 && n <= 4)) return bad('Paid eye breaks are 1 to 4 a day.');
         focus.paidPerDay = n;
       }
+    } else if (key === 'chess') {
+      const names = namesOf(v);
+      if (!names) return bad('Type his name on Lichess, as in lichess.org/@/name. More than one: put a comma between them.');
+      const had = state.settings.chess;
+      // Games from before it was switched on do not count, or a week of them would be paid at once.
+      next.chess = names.length ? { names, from: had ? had.from : appDay(state, at) } : null;
     } else if (key === 'theme') {
       if (!THEMES.some((th) => th.id === v)) return bad('Pick one of the three themes.');
       next.theme = v;
@@ -1533,10 +1574,15 @@ export function saveSettings(state, { patch, now } = {}) {
     delete was.holidaySince;
   }
   Object.assign(state.settings, next);
+  if (next.chess === null) delete state.settings.chess;
   if (focus) state.settings.focus = focus;
   if (patch.useDeviceDate === true) {
     state.meta.lastSeenDay = dayKey(at);
     state.meta.clockOdd = false;
+    // What the savings pot grew in weeks that have not come yet goes again, as far as it is still in there.
+    for (const e of state.ledger.filter((x) => x.type === 'pot' && x.sub === 'grow' && x.day > state.meta.lastSeenDay).reverse()) {
+      if (potOf(state) >= e.pot) state.ledger.splice(state.ledger.indexOf(e), 1);
+    }
   }
   if (state.meta.setupDone) settleToday(state, at);
   return done([], { settings: state.settings });
@@ -1648,6 +1694,7 @@ function entryLine(state, e) {
     const mini = e.variant === 'mini' ? ' (mini)' : '';
     if (e.sub === 'approved') return { icon, kind: 'approved', text: `${name}: checked by a grown-up` };
     if (e.sub === 'auto') return { icon, kind: 'auto', text: `${name}: your coins have landed` };
+    if (e.sub === 'lichess') return { icon, kind: 'auto', text: `${name}: I saw your game on Lichess` };
     if (e.sub === 'added') return { icon, kind: 'added', text: `${name}: Added by a grown-up` };
     if (e.sub === 'goodnight') return { icon, kind: 'mini', text: `${name}${mini}: saved at Goodnight` };
     return { icon, kind: 'earn', text: `${name}${mini}` };
@@ -2203,6 +2250,11 @@ export function sanitize(input, now) {
   if (st.holidays !== undefined) {
     st.holidays = (Array.isArray(st.holidays) ? st.holidays : []).filter((x) => Array.isArray(x) && x.length === 2 && x.every(isDayKey) && x[0] <= x[1]).slice(-20);
     if (!st.holidays.length) delete st.holidays;
+  }
+  if (st.chess !== undefined) {
+    const names = isObj(st.chess) && Array.isArray(st.chess.names) ? namesOf(st.chess.names.join(',')) : null;
+    if (names && names.length) st.chess = { names, from: isDayKey(st.chess.from) ? st.chess.from : dayKey(when) };
+    else delete st.chess;
   }
   for (const k of ['schoolHoliday', 'autoApprove', 'goodnight', 'sound']) {
     if (typeof st[k] !== 'boolean') {

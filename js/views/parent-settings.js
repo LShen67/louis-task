@@ -17,6 +17,7 @@ import { removeBroken } from '../store.js';
 import { formError, pinInput, pinChooser, weekdayChips } from './pinpad.js';
 import { syncCard, stopFirst } from './parent-sync.js';
 import { kidsCard } from './parent-kids.js';
+import { namesOf, unknownName } from '../chess.js';
 
 const { h } = ui;
 
@@ -396,6 +397,57 @@ function namesCard(app) {
     err.el, h('div', null, btn));
 }
 
+/** His name on Lichess: a game there ticks "Play a game of chess" by itself (chess.js). */
+function chessCard(app) {
+  const s = app.state.settings;
+  const card = app.state.tasks.find((x) => x.id === 'chess' && x.active && x.stage === 'earning');
+  const saved = s.chess ? s.chess.names.join(', ') : '';
+  const mem = drafts(app);
+  const err = formError('set-chess-error');
+  const say = h('p.small', { id: 'set-chess-say', role: 'status' }, mem.chessSaid || (saved ? 'On since ' + ui.fmtDate(s.chess.from) + '.' : ''));
+  const tell = (words) => { mem.chessSaid = words; say.textContent = words; };
+  const input = ui.textInput({
+    id: 'set-chess', value: mem.chess === undefined ? saved : mem.chess, maxLength: 120, autocapitalize: 'off', placeholder: 'For example: knight_rider',
+    onInput: (v) => { mem.chess = v; mem.chessSaid = ''; btn.disabled = v.trim() === saved; },
+  });
+  const btn = ui.button('Save', { id: 'set-chess-save', small: true, disabled: input.value.trim() === saved });
+  btn.addEventListener('click', async () => {
+    err.clear();
+    const asked = input.value;
+    const names = namesOf(asked);
+    if (!names) { err.show('Type his name on Lichess, as in lichess.org/@/name. More than one: put a comma between them.'); return; }
+    btn.disabled = true;
+    tell(names.length ? 'Asking Lichess…' : '');
+    let unknown = null;
+    let reached = true;
+    try { unknown = names.length ? await unknownName(names, (url, o) => window.fetch(url, o)) : null; } catch (e) { reached = false; }
+    if (unknown) {
+      btn.disabled = false;
+      tell('');
+      err.show('Nobody on Lichess is called ' + unknown + '.');
+      return;
+    }
+    if (mem.chess === asked) mem.chess = undefined;          // he may have typed on meanwhile
+    if (!save(app, { chess: names.join(', ') })) return;
+    let words = names.length ? 'Saved. Lichess did not answer just now; the app will ask again.' : 'Switched off.';
+    if (names.length && reached) {
+      try {
+        const n = ((await app.chessNow()) || {})[today(app.state, app.now())] || 0;
+        const ticked = ((app.state.days[today(app.state, app.now())] || { ticks: {} }).ticks.chess || []).length > 0;
+        words = n ? 'Saved. He has played ' + ui.plural(n, 'game') + ' today' + (ticked ? ', so the card is ticked.' : '.') : 'Saved. No game yet today.';
+      } catch (e) { /* as it says */ }
+    }
+    mem.chessSaid = words;
+    app.rerender();
+  });
+  return ui.card({ title: 'Chess on Lichess', id: 'set-chess-card' },
+    h('p.muted', null, 'When he has played a rapid or classical game on Lichess, "Play a game of chess" is ticked and paid by itself, once a day. The app looks when it is open.'),
+    card ? null : ui.note('The card "Play a game of chess" is not on his list. Switch it on in Tasks first.', { icon: '♟️' }),
+    ui.field('His name on Lichess', input, { hint: 'More than one: put a comma between them. Empty: off.' }),
+    err.el, h('div', null, btn), say,
+    h('p.muted.small', null, 'It asks lichess.org how many games that name played each day, which anybody can see. Nothing else about him is sent.'));
+}
+
 function backupCard(app) {
   const state = app.state;
   const now = app.now();
@@ -658,7 +710,7 @@ function notesCard(app) {
       'Use countdown offers, random prizes, streak warnings or a visible zero. A missed day produces no message and removes nothing.',
       'Compare him with anyone else. Only with his own past weeks.',
       'Ask for photo proof.',
-      'Send anything to anyone else. There are no accounts and no analytics. His data stays on this device, unless you switch on sync: then it also goes to your own private store on GitHub, and nowhere else.',
+      'Send anything to anyone else. There are no accounts and no analytics. His data stays on this device, unless you switch on sync: then it also goes to your own private store on GitHub, and nowhere else. With his Lichess name filled in, the app asks lichess.org for that name\'s games, and says nothing about him.',
     ]));
 
   return ui.card({ title: 'Three plain notes', id: 'set-notes' }, how, sure, never);
@@ -672,7 +724,7 @@ export function render(app, root, params) {
   // The backup comes to the front when it matters: this device cannot save, or something can still be brought back.
   const urgent = !!(app.storage && app.storage.saveError) || !!previousAvailable(app.now());
   body.append(
-    columns([clockCard(app), urgent ? backupCard(app) : null, timesCard(app), namesCard(app), kidsCard(app), syncCard(app)]),
+    columns([clockCard(app), urgent ? backupCard(app) : null, timesCard(app), namesCard(app), kidsCard(app), syncCard(app), chessCard(app)]),
     ui.fold({ id: 'set-more', title: 'More settings', open: mem.more, class: 'pa-more', onToggle: (on) => { mem.more = on; } },
       columns([
         schoolCard(app), rulesCard(app), focusCard(app), lookCard(app), urgent ? null : backupCard(app), deviceCard(app),

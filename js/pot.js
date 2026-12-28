@@ -79,7 +79,7 @@ export function growPot(state, now) {
   if (!first) return false;
   const at = toDate(now);
   const thisMonday = mondayOf(appDay(state, at));
-  const paid = new Set(state.ledger.filter((e) => e.type === 'pot' && e.key).map((e) => e.key));
+  const paid = new Map(state.ledger.filter((e) => e.type === 'pot' && e.key).map((e) => [e.key, e]));
   let held = start;
   let grew = false;
   for (let monday = mondayOf(first); monday < thisMonday; monday = addDays(monday, 7)) {
@@ -88,7 +88,13 @@ export function growPot(state, now) {
     const next = addDays(monday, 7);
     const key = 'grow:' + next;
     const more = growth(week.low);
-    if (!more || paid.has(key)) continue;
+    const had = paid.get(key);
+    if (had && more > had.pot) {              // paid before this device knew all that was in it (sync.js)
+      byDay[next] = (byDay[next] || 0) + more - had.pot;
+      had.pot = more;
+      grew = true;
+    }
+    if (!more || had) continue;
     addEntry(state, { at: at.toISOString(), day: next, type: 'pot', sub: 'grow', amount: 0, pot: more, key, by: 'app', away: true });
     byDay[next] = (byDay[next] || 0) + more;
     grew = true;

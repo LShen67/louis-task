@@ -10,7 +10,8 @@ import {
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { potOf } from '../levels.js';
-import { digest, flags } from '../insight.js';
+import { digest, flags, reportDue } from '../insight.js';
+import { openReport } from './parent-week.js';
 import { addDays, isGoodnight } from '../time.js';
 import { formError, reasonPicker, item, priceControl } from './pinpad.js';
 import { ticketItem, wishItem } from './parent-rewards.js';
@@ -88,6 +89,7 @@ function waitingCard(app, day) {
       list.length > 1 ? ui.button('Approve', {
         kind: 'ghost', small: true, id: 'home-approve-' + entry.tickId,
         onClick: () => {
+          ui.tapShield();                      // the next one moves up under the finger: a double tap is one approval
           const result = app.commit((s) => approve(s, { tickId: entry.tickId, now: app.now() }));
           if (result && result.ok) app.toast('Approved. ' + ui.coinsText(entry.coins) + ' are his.');
           else app.toast((result && result.message) || 'That did not work.');
@@ -98,6 +100,7 @@ function waitingCard(app, day) {
   card.append(ui.button(list.length > 1 ? 'Approve all (' + list.length + ')' : 'Approve', {
     id: 'home-approve-all', icon: ui.icon('check'), block: true,
     onClick: () => {
+      ui.tapShield();
       const result = app.commit((s) => approveAll(s, { now: app.now() }));
       if (result && result.ok) app.toast('Approved. ' + ui.coinsText(total) + ' land on his screen when he next opens the app.');
       else app.toast((result && result.message) || 'That did not work.');
@@ -377,8 +380,11 @@ export function render(app, root) {
   const body = ui.page(app, root, { kind: 'parent', title: 'Grown-ups', tab: 'home' });
 
   const night = isGoodnight(app.state.settings, now);       // then opening the app comes first
+  const last = reportDue(app.state, now);
   const main = h('div.stack.stack--loose', null,
     night ? screensCard(app) : null,
+    last ? h('div.card.pa-reportline', { id: 'home-report' }, h('span', null, h('span.emoji', { 'aria-hidden': 'true' }, '📖 '), 'Last week in words is ready.'),
+      ui.button('Read it', { kind: 'ghost', small: true, id: 'home-report-open', onClick: () => openReport(app, last) })) : null,
     waitingCard(app, day),
     ticketsCard(app, view),
     wishesCard(app, view),

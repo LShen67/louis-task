@@ -7,7 +7,7 @@ import {
 } from './defaults.js';
 import { sunnyTotal, levelView } from './levels.js';
 import { economyWarnings } from './shop.js';
-import { grownupBonusWeek } from './rules.js';
+import { grownupBonusWeek, othersFirst, canTickAgain } from './rules.js';
 
 const EMPTY = { ticks: {}, skips: {}, steps: {}, sunny: false, restDay: false };
 
@@ -133,7 +133,7 @@ export function taskStats(state, now) {
       const skip = d.skips[task.id] || null;
       if (skip && back < 28 && row.skips[skip.reason] !== undefined) row.skips[skip.reason] += 1;
       if (skip && skip.reason === 'tricky' && back < 14) row.tricky14 += 1;
-      let counted = ticked || isScheduled(state, task, day);
+      let counted = ticked || (isScheduled(state, task, day) && !othersFirst(state, task, day));      // a card that never showed up was not missed
       if (skip && skip.reason === 'none-set') counted = false;
       if (d.restDay && !ticked) counted = false;
       if (back === 0 && !ticked) counted = false;
@@ -238,6 +238,92 @@ export function weekView(state, monday, now) {
       nextMedal: level.nextMedal, medals: level.medals,
     },
   };
+}
+
+/**
+ * A week for a grown-up to read: what he did by himself, what took a reminder, what was left out, and how that compares
+ * with the weeks before. Only must-dos count: the other cards ask nobody "by myself?". Today counts once it is ticked.
+ * -> { monday, label, done, of, solo, reminded, share, before: { label, share } | null,
+ *      own: [name], reminders: [{ name, n, of }], left: [{ name, n, of }], weeks: [{ monday, label, share, done, sunny }], text: [lines] }
+ */
+export function weekReport(state, monday, now) {
+  const today = appDay(state, toDate(now));
+  const start = startOf(state) || today;
+  const tasks = tasksInOrder(state).filter((x) => x.kind === 'must');
+  const week = (mon) => {
+    const out = { monday: mon, label: dayLabel(mon), done: 0, of: 0, solo: 0, reminded: 0, sunny: 0, rows: [] };
+    for (let i = 0; i < 7; i += 1) if ((state.days[addDays(mon, i)] || EMPTY).sunny) out.sunny += 1;
+    for (const task of tasks) {
+      const row = { name: taskName(task, state.settings), icon: task.icon, done: 0, of: 0, solo: 0, reminded: 0 };
+      for (let i = 0; i < 7; i += 1) {
+        const day = addDays(mon, i);
+        if (day > today) break;
+        const d = state.days[day] || EMPTY;
+        const tick = (d.ticks[task.id] || [])[0];
+        const skip = d.skips[task.id];
+        if (!tick) {
+          const asked = day >= start && day !== today && task.active && task.stage === 'earning' && isScheduled(state, task, day)
+            && !othersFirst(state, task, day)                            // it never showed up
+            && !(!skip && day === addDays(today, -1) && canTickAgain(state, { taskId: task.id, day, now }));     // he is still asked about last night
+          if (!asked || d.restDay || (skip && skip.reason === 'none-set')) continue;
+        }
+        row.of += 1;
+        if (!tick) continue;
+        row.done += 1;
+        if (tick.how === 'solo') row.solo += 1;
+        else if (tick.how === 'reminded') row.reminded += 1;
+      }
+      if (!row.of) continue;
+      for (const k of ['done', 'of', 'solo', 'reminded']) out[k] += row[k];
+      out.rows.push(row);
+    }
+    out.share = out.solo + out.reminded ? Math.round((out.solo / (out.solo + out.reminded)) * 100) : null;
+    return out;
+  };
+  const mon = mondayOf(isDayKey(monday) ? monday : today);
+  const first = state.archive ? state.archive.before : mondayOf(start < today ? start : today);
+  const weeks = [];
+  for (let k = 5; k >= 0; k -= 1) if (addDays(mon, -7 * k) >= first) weeks.push(week(addDays(mon, -7 * k)));
+  const it = weeks.length ? weeks[weeks.length - 1] : week(mon);
+  const before = [...weeks].slice(0, -1).reverse().find((w) => w.share !== null) || null;
+  const own = it.rows.filter((r) => r.solo === r.of).map((r) => r.name);
+  const reminders = it.rows.filter((r) => r.reminded).sort((a, b) => b.reminded / b.done - a.reminded / a.done || b.reminded - a.reminded)
+    .map((r) => ({ name: r.name, n: r.reminded, of: r.done }));
+  const left = it.rows.filter((r) => r.done < r.of).sort((a, b) => (b.of - b.done) / b.of - (a.of - a.done) / a.of || (b.of - b.done) - (a.of - a.done))
+    .map((r) => ({ name: r.name, n: r.of - r.done, of: r.of }));
+
+  const name = (state.settings.childName || '').trim() || 'He';
+  const label = `${dayLabel(mon)} to ${dayLabel(addDays(mon, 6))}`;
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+  const text = [];
+  if (!it.done) text.push(`${name} has not ticked any must-do cards in this week.`);
+  else {
+    text.push(`${name} did ${it.done} of ${it.of} tasks${it.share === null ? '' : `, ${it.solo} of them by himself${it.solo + it.reminded === it.done ? ` (${it.share}%)` : ''}`}.`);
+    if (before && it.share !== null) {
+      const by = it.share - before.share;
+      text.push(Math.abs(by) < 5 ? `That is about the same as the week of ${before.label} (${before.share}%).`
+        : `That is ${by > 0 ? 'more' : 'less'} than in the week of ${before.label} (${before.share}%).`);
+    }
+    if (own.length) text.push(`Every time, and without a reminder: ${own.join(', ')}.`);
+    if (reminders.length) text.push(`With a reminder: ${reminders.slice(0, 4).map((r) => `${r.name} (${times(r.n)})`).join(', ')}.`);
+    if (left.length) text.push(`Left out: ${left.slice(0, 4).map((r) => `${r.name} (${times(r.n)})`).join(', ')}.`);
+    if (it.sunny) text.push(`Sunny days: ${it.sunny}.`);
+  }
+  return {
+    monday: mon, label, done: it.done, of: it.of, solo: it.solo, reminded: it.reminded, share: it.share, sunny: it.sunny,
+    before: before ? { label: before.label, share: before.share } : null, own, reminders, left,
+    weeks: weeks.map((w) => ({ monday: w.monday, label: w.label, share: w.share, done: w.done, of: w.of, sunny: w.sunny })), text,
+  };
+}
+
+/** From Monday to Wednesday: the Monday of last week, when that week has enough in it to report on. Else null. */
+export function reportDue(state, now) {
+  const today = appDay(state, toDate(now));
+  const mon = mondayOf(today);
+  if (diffDays(today, mon) > 2) return null;
+  const last = addDays(mon, -7);
+  if (state.archive && last < state.archive.before) return null;
+  return weekSummary(state, last).recorded >= 3 ? last : null;
 }
 
 /**

@@ -290,7 +290,7 @@ export function render(app, root, params) {
   const next = params && params.next;
   const stops = [];
   const alive = { on: true };
-  const body = ui.page(app, root, { kind: 'parent', title: 'Grown-ups', back: '#/today', done: false, class: 'pin-page' });
+  const body = ui.page(app, root, { kind: 'parent', title: 'Grown-ups', back: app.kids.adding() ? () => app.kids.cancel() : '#/today', done: false, class: 'pin-page' });
 
   if (!hasPin(app.state)) drawChoose(app, body, mem, next, alive);
   else if (mem.mode === 'forgot') drawForgot(app, body, mem, next, alive);
