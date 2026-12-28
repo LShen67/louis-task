@@ -187,7 +187,8 @@ async function seed(page, opts) {
       }
     }
     if (a.tasksOn) setup.tasksOn = a.tasksOn;
-    else if (a.gentle || a.fresh) setup.gentle = !!a.gentle;
+    else if (a.gentle && !a.fresh) setup.tasksOn = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
+    else if (a.fresh) setup.gentle = !!a.gentle;
     else setup.tasksOn = m.ten;
     kit.must(rules.finishSetup(state, setup));
     if (a.welcome) {

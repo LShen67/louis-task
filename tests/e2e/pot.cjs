@@ -69,7 +69,7 @@ async function pot(browser, size, tag) {
   return problems;
 }
 
-/** A device in use when these came in: both cards come on from that day, and nothing else on it changes. */
+/** A device in use when these came in: both cards come on from that day, homework comes off, and nothing else on it changes. */
 async function cards(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
   await L.seed(page, { start: L.at(MON, '06:45') });
@@ -84,9 +84,11 @@ async function cards(browser) {
   await L.ready(page);
   await L.clearMoment(page);
   const now = await list();
-  check('the update: "Outside time" and "Read something I chose" are on, and the rest is as it was', now.filter((id) => !was.includes(id)).sort().join(',') === 'outside,read' && was.every((id) => now.includes(id)), now.join(','));
+  check('the update: "Outside time" and "Read something I chose" are on, homework is off, and the rest is as it was', now.filter((id) => !was.includes(id)).sort().join(',') === 'outside,read'
+    && was.filter((id) => !now.includes(id)).sort().join(',') === 'english,maths', now.join(','));
   check('the update: nothing had to be repaired', (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0);
   const today = await L.words(page);
+  check('the update: no homework on Today', !/homework/i.test(today));
   check('the update: reading is on Today, outside time not yet', /Read something I chose/.test(today) && !/Outside time/.test(today));
   // Three others first: teeth, chess and play.
   await L.engine(page, "return kit.must(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now }));");

@@ -289,7 +289,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 13);
+  assert.equal(read.state.shop.set, 14);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -622,4 +622,33 @@ test('older data: outside time and reading come on, once, and what is on, off or
   assert.deepEqual([load(12).outside.active, load(12).read.active], [false, false], 'after that a grown-up decides');
   const done = load(11, (t) => { Object.assign(t('read'), { stage: 'graduated', graduatedOn: MON }); t('outside').coins = 25; });
   assert.deepEqual([done.read.active, done.outside.active, done.outside.coins], [false, true, 25]);
+});
+
+test('older data: homework comes off his list, once; what he did and what waits for a check stay', () => {
+  const state = setup();
+  ok(rules.saveTask(state, { task: { name: 'Science homework', coins: 10, block: 'afternoon' }, now: at(MON, '07:00') }));
+  ok(rules.saveTask(state, { task: { name: 'Water the homeworker plant', coins: 10, block: 'afternoon' }, now: at(MON, '07:00') }));
+  ok(rules.completeTask(state, { taskId: 'maths', how: 'solo', now: at(MON, '16:00') }));
+  const tickId = rules.waitingList(state)[0].tickId;
+  const load = (set, doc = state) => {
+    const d = JSON.parse(JSON.stringify(doc));
+    d.shop.set = set;
+    const out = rules.sanitize(d, at(MON, '17:00'));
+    assert.deepEqual(out.notes, []);
+    checkInvariants(out.state, at(MON, '17:00'));
+    return out.state;
+  };
+  const now = load(13);
+  const on = (s) => s.tasks.filter((t) => t.active).map((t) => t.name);
+  assert.deepEqual(on(state).filter((n) => !on(now).includes(n)).sort(), ['English homework', 'Maths homework', 'Science homework']);
+  // The one he had ticked still waits, and pays.
+  assert.equal(rules.wallet(now).pending, 20);
+  ok(rules.approve(now, { tickId, now: at(MON, '18:00') }));
+  assert.equal(rules.wallet(now).balance, 20);
+  assert.equal(rules.history(now)[0].text, 'Maths homework: checked by a grown-up');
+  // Tomorrow none of it is there. A grown-up can bring it back, and then it stays.
+  ok(rules.tick(now, at(TUE, '07:00')));
+  assert.ok(!rules.dayView(now, null, at(TUE, '16:00')).cards.some((c) => /homework\b/i.test(c.name)));
+  ok(rules.setTaskActive(now, { taskId: 'maths', active: true, now: at(TUE, '08:00') }));
+  assert.equal(load(14, now).tasks.find((t) => t.id === 'maths').active, true);
 });

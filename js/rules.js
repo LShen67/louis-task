@@ -2402,6 +2402,11 @@ export function sanitize(input, now) {
     for (const k of ['name', 'ask', 'doneMeans']) if (fixed[k] === BED_FIXED[k]) fixed[k] = libById.get('bed')[k];
     if (fixed.active && st.lightsOut === ds.lightsOut) st.lightsOut = BED_FIXED.lightsOut;
   }
+  // Homework comes off his list, also a card for it that the family made. Only switched off: his history and what waits for a check stay.
+  for (const x of from < 14 ? tasks : []) {
+    const homework = ['maths', 'english'].includes(x.id) || /\bhomework\b/i.test(x.name);
+    if (homework && x.active && x.stage === 'earning') switchTask(x, false, m.lastSeenDay);
+  }
   // Outside time and reading something he chose are on from the start now, and come on here too.
   for (const x of from < 12 ? tasks : []) {
     if (!['outside', 'read'].includes(x.id) || x.active || x.stage !== 'earning') continue;

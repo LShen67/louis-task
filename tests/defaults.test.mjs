@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   SCHEMA, STORAGE_KEY, MIN_COINS, COIN_CHOICES, FLOORS, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, THEMES,
-  SKIP_REASONS, BONUS_REASONS, CORRECTION_REASONS, EMOJI, NAMED_TASKS, GENTLE_TASKS, EXTRAS_ORDER, LIMITS,
+  SKIP_REASONS, BONUS_REASONS, CORRECTION_REASONS, EMOJI, NAMED_TASKS, GENTLE_TASKS, GENTLE_NEXT, EXTRAS_ORDER, LIMITS,
   taskLibrary, defaultRewards, createState, taskName, fillNames, cleanText, fixCoins, fmtCoins, coinWord,
   isScheduled, coinsOn, miniCoinsOn, nextId, seqOf, blankTask, coinsForward, shelfRoom,
 } from '../js/defaults.js';
@@ -46,8 +46,10 @@ test('defaults: the library has the 17 tasks, in order, with their ids', () => {
   ]);
   assert.deepEqual(lib.map((t) => t.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
   assert.deepEqual(lib.filter((t) => t.active).map((t) => t.id), NAMED_TASKS);
-  assert.deepEqual(lib.filter((t) => !t.active).map((t) => t.id).sort(), [...EXTRAS_ORDER].sort());
-  assert.deepEqual(GENTLE_TASKS, ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play']);
+  assert.deepEqual(lib.filter((t) => !t.active).map((t) => t.id).sort(), [...EXTRAS_ORDER, 'maths', 'english'].sort());
+  assert.deepEqual(GENTLE_TASKS, ['brush-am', 'piano', 'chess', 'play', 'cutlery', 'brush-pm']);
+  // Homework is there for a family that wants it, but it is never on by itself and never suggested.
+  for (const id of ['maths', 'english']) assert.ok(![...NAMED_TASKS, ...GENTLE_TASKS, ...GENTLE_NEXT, ...EXTRAS_ORDER].includes(id));
   // A fresh copy every time.
   lib[0].coins = 999;
   assert.equal(taskLibrary()[0].coins, 10);
@@ -295,8 +297,9 @@ test('defaults: isScheduled in a brand-new state', () => {
   const s = createState(at(MON));
   const by = Object.fromEntries(s.tasks.map((t) => [t.id, t]));
   assert.equal(isScheduled(s, by['brush-am'], MON), true);
-  assert.equal(isScheduled(s, by.maths, MON), true);
-  assert.equal(isScheduled(s, by.maths, SAT), false);
+  assert.equal(isScheduled(s, by.maths, MON), false, 'homework is off');
+  assert.equal(isScheduled(s, { ...by.maths, active: true }, MON), true);
+  assert.equal(isScheduled(s, { ...by.maths, active: true }, SAT), false);
   assert.equal(isScheduled(s, by.puzzles, MON), false);
   assert.equal(isScheduled(s, by.puzzles, WED), true);
   assert.equal(isScheduled(s, by.puzzles, SUN), true);

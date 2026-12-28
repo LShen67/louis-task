@@ -308,7 +308,7 @@ function rulesCard(app) {
         h('span.muted.small', null, 'Between 2 and 5. On a day with fewer tasks, the number drops to fit.')),
       ui.stepper({ value: s.sunnyThreshold, min: 2, max: 5, label: 'Tasks for a sunny day', onChange: (n) => save(app, { sunnyThreshold: n }) })),
     ui.toggle({
-      label: 'Homework coins land by themselves',
+      label: 'Coins that wait for a check land by themselves',
       hint: 'At wake-up time the next morning, if no grown-up has checked. He never waits more than one night. Switch off to always check first.',
       checked: s.autoApprove !== false, id: 'set-auto', onChange: (on) => save(app, { autoApprove: on }),
     }));
@@ -640,7 +640,7 @@ function notesCard(app) {
       h('h3.pa-note-h', null, 'What the app can and cannot check'),
       bullets([
         'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo an entry in Week within 7 days.',
-        'Homework waits for a grown-up. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
+        'A card set to "A grown-up checks" waits for you. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'The app counts how often he opens it. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
         'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs.',

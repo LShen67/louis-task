@@ -343,13 +343,13 @@ export function taskLibrary() {
       past: 'brushed your teeth this morning',
       active: true,
     }),
+    // Homework is off, and not suggested: a family that wants it on his list can switch it on.
     task('maths', 'Maths homework', '🔢', 'must', 'afternoon', 20, {
       repeat: { type: 'weekdays', days: [...WEEKDAYS_SCHOOL] },
       schoolOnly: true, mode: 'check', allowNoneSet: true,
       doneMeans: 'Every question set is finished and it is back in your bag.',
       why: "A little maths today makes tomorrow's lesson easier.",
       past: 'did your maths homework',
-      active: true,
     }),
     task('english', 'English homework', '✏️', 'must', 'afternoon', 20, {
       repeat: { type: 'weekdays', days: [...WEEKDAYS_SCHOOL] },
@@ -357,7 +357,6 @@ export function taskLibrary() {
       doneMeans: 'Everything set is finished and back in your bag.',
       why: 'Reading and writing help you say exactly what you mean.',
       past: 'did your English homework',
-      active: true,
     }),
     task('piano', 'Play piano', '🎹', 'must', 'afternoon', 15, {
       timer: { type: 'music', fullMinutes: 15, miniMinutes: 10, miniCoins: 10 },
@@ -478,10 +477,10 @@ export const BED_FIXED = { name: 'In bed by 8:30', ask: 'In bed by 8:30 last nig
 export const MUSIC_BEFORE = { fullMinutes: 10, miniMinutes: 5, doneMeans: '10 minutes of playing (5 on a busy day).' };
 
 /** The twelve cards that are on at first run, and the smaller "Gentle start" set. */
-export const NAMED_TASKS = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'outside', 'read', 'bed'];
-export const GENTLE_TASKS = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
+export const NAMED_TASKS = ['brush-am', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm', 'outside', 'read', 'bed'];
+export const GENTLE_TASKS = ['brush-am', 'piano', 'chess', 'play', 'cutlery', 'brush-pm'];
 /** After a Gentle start, add one a week in this order. */
-export const GENTLE_NEXT = ['cutlery', 'piano', 'violin', 'focus', 'puzzles', 'bed'];
+export const GENTLE_NEXT = ['violin', 'focus', 'puzzles', 'bed'];
 /** Suggested order for the five extras, one a week. */
 export const EXTRAS_ORDER = ['ready', 'help', 'bag'];
 
@@ -514,7 +513,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 13;
+export const REWARD_SET = 14;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

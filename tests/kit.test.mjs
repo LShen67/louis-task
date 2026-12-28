@@ -14,6 +14,8 @@ import * as levels from '../js/levels.js';
 /** Monday 4 January 2027. The week runs MON .. SUN = '2027-01-10'. */
 /** The ten cards and the eleven rewards most tests play with, whatever the app starts a new family with. */
 export const TEN = ['brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'brush-pm'];
+/** A short list with homework on it. */
+export const SIX = ['brush-am', 'maths', 'english', 'brush-pm', 'chess', 'play'];
 const EXAMPLE_REWARDS = [
   ['r-music', 'Choose the music in the car', '🎵', 'today', 30],
   ['r-story', "Choose tonight's story", '📚', 'today', 40],
@@ -71,7 +73,7 @@ export function bad(result, code) {
 /**
  * A state with setup and the welcome finished, on `day` at `time`.
  * It plays with the TEN cards, music of 10 and 5 minutes, 10 coins for chess and for playing, and the example rewards
- * above. before: true, with fresh, is a family that started when chess and playing paid 10, without outside time and reading (a typical day of 110). gentle: true for the six Gentle start cards; tasksOn: [ids]
+ * above. before: true, with fresh, is a family that started when chess and playing paid 10, with homework and without outside time and reading (a typical day of 110). gentle: true for the SIX cards; tasksOn: [ids]
  * for an exact list; all: true for the 16 older ones; fresh: true for exactly what the app gives a new family.
  */
 export function setup(opts = {}) {
@@ -85,8 +87,9 @@ export function setup(opts = {}) {
   if (!opts.fresh || opts.before) for (const t of state.tasks) if (['chess', 'play'].includes(t.id)) t.coins = 10;
   if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
-  else if (opts.before) args.tasksOn = NAMED_TASKS.filter((id) => !['outside', 'read'].includes(id));
-  else if (opts.gentle || opts.fresh) args.gentle = !!opts.gentle;
+  else if (opts.before) args.tasksOn = ['maths', 'english', ...NAMED_TASKS.filter((id) => !['outside', 'read'].includes(id))];
+  else if (opts.gentle && !opts.fresh) args.tasksOn = SIX;
+  else if (opts.fresh) args.gentle = !!opts.gentle;
   else args.tasksOn = TEN;
   if (opts.schoolDays) args.schoolDays = opts.schoolDays;
   ok(rules.finishSetup(state, args));

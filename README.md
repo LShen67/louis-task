@@ -17,7 +17,8 @@ to the home screen of a tablet, phone or Chromebook.
   whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal.
 - **In bed on time.** The card says the lights-out time from Settings. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
-  Homework coins wait for a grown-up to take a look, or land by themselves the next morning.
+  Coins for a card that a grown-up checks wait for a look, or land by themselves the next morning. Homework cards are there,
+  switched off.
 - **Opening the app.** It counts how often he opens it himself. When he ticks a task, runs a timer or feeds his pet it is
   free. Just to look, ten times a day are free, then each time costs 1 coin, never with an empty wallet. An opening during which a grown-up types the PIN does not count. Grown-ups see the number on
   Home and in Week.
@@ -38,7 +39,7 @@ to the home screen of a tablet, phone or Chromebook.
   cards are asked about the next morning, for full coins; a grown-up can add anything else in Week.
   During Goodnight a grown-up can open the app for 5 minutes (key, PIN, "Open for 5 minutes"). Everything works then: tasks,
   timers, coins and the shop. It closes again by itself; a timer that is still running may finish.
-- **Grown-ups.** Behind a 4-digit PIN: approve homework, mark tickets as given, add coins or give a surprise bonus, edit tasks and
+- **Grown-ups.** Behind a 4-digit PIN: approve what waits for a check, mark tickets as given, add coins or give a surprise bonus, edit tasks and
   rewards, see the week (one line on what is worth a look, and numbers for a task when you tap it), change settings, and
   export or import a backup.
 

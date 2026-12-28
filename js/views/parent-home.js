@@ -75,7 +75,7 @@ function waitingCard(app, day) {
   const list = waitingList(state);
   const card = ui.card({ title: 'Waiting for a grown-up', id: 'home-waiting' });
   if (!list.length) {
-    card.append(h('p.muted', { id: 'home-waiting-none' }, 'Nothing is waiting. Homework he ticks shows up here.'));
+    card.append(h('p.muted', { id: 'home-waiting-none' }, 'Nothing is waiting. Cards that a grown-up checks show up here.'));
     return card;
   }
   const total = list.reduce((sum, e) => sum + (Number(e.coins) || 0), 0);

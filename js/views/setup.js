@@ -218,7 +218,7 @@ function stepTwo(app, body, mem) {
     ui.card({ class: 'su-card' },
       h('h3.h3', null, 'School days'),
       weekdayChips({ value: mem.schoolDays, idPrefix: 'su-school', label: 'School days', onChange: (days) => { mem.schoolDays = days; } }),
-      h('p.muted.small', null, 'Homework and other school-only tasks show on these days. A holiday switch is in Settings.')),
+      h('p.muted.small', null, 'School-only tasks show on these days. A holiday switch is in Settings.')),
     err.el,
     actions(
       ui.button('Back', { kind: 'ghost', id: 'su-back', onClick: () => goStep(app, mem, 1) }),

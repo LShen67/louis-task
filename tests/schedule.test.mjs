@@ -19,7 +19,7 @@ const onDays = (state, id) => WEEK.filter((d) => isScheduled(state, task(state, 
 test('schedule: setup switches on the twelve named cards, or the six Gentle start cards', () => {
   const named = setup({ fresh: true });
   assert.deepEqual(named.tasks.filter((t) => t.active).map((t) => t.id), NAMED_TASKS);
-  const gentle = setup({ gentle: true });
+  const gentle = setup({ fresh: true, gentle: true });
   assert.deepEqual(gentle.tasks.filter((t) => t.active).map((t) => t.id).sort(), [...GENTLE_TASKS].sort());
   const all = setup({ all: true });
   assert.equal(all.tasks.filter((t) => t.active).length, 16);
