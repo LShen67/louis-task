@@ -122,7 +122,7 @@ test('last night: the bedtime card is answered only the next morning, never at n
   const now = at(TUE, '07:05');
   const strip = rules.lastNight(state, now);
   assert.deepEqual(strip.cards.map((x) => x.taskId), ['brush-pm', 'help', 'bag', 'read', 'bed']);
-  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed by 8:00 last night?');
+  assert.equal(strip.cards.find((x) => x.taskId === 'bed').question, 'In bed by 8:30 last night?');
   assert.deepEqual(strip.cards.find((x) => x.taskId === 'read').answers.map((a) => a.how), [null], 'a fun card has one yes');
   const r = ok(rules.completeTask(state, { taskId: 'bed', day: MON, now }));
   assert.equal(r.events[0].amount, 10);
@@ -235,20 +235,20 @@ test('last night: the bedtime coins can be collected all the next day, and a lat
 test('last night: a card with a new name is asked about by that name', () => {
   const state = setup({ tasksOn: ['brush-am', 'bed'] });
   ok(rules.saveTask(state, { task: { id: 'bed', note: 'x' }, now: at(MON, '08:00') }));
-  assert.equal(state.tasks.find((t) => t.id === 'bed').ask, 'In bed by {bedtime} last night?', 'another change leaves the question');
+  assert.equal(state.tasks.find((t) => t.id === 'bed').ask, 'In bed by 8:30 last night?', 'another change leaves the question');
   ok(rules.saveTask(state, { task: { id: 'bed', name: 'In bed by 9:00' }, now: at(MON, '08:00') }));
   ok(rules.tick(state, at(TUE, '07:00')));
   assert.equal(rules.lastNight(state, at(TUE, '07:05')).cards.find((c) => c.taskId === 'bed').question, 'In bed by 9:00 last night?');
 });
 
-test('last night: the bedtime card says the lights-out time from Settings', () => {
+test('last night: the bedtime card says 8:30, whatever lights-out is', () => {
   const state = setup({ tasksOn: ['brush-am', 'bed'] });
-  const card = () => rules.dayView(state, MON, at(MON, '09:00')).fun.find((c) => c.taskId === 'bed');
-  assert.equal(card().name, 'In bed by 8:00');
-  ok(rules.saveSettings(state, { patch: { lightsOut: '20:30' }, now: at(MON, '09:00') }));
-  assert.equal(card().name, 'In bed by 8:30');
+  for (const lightsOut of ['19:30', '20:00', '21:00']) {
+    ok(rules.saveSettings(state, { patch: { lightsOut }, now: at(MON, '09:00') }));
+    assert.equal(rules.dayView(state, MON, at(MON, '09:00')).fun.find((c) => c.taskId === 'bed').name, 'In bed by 8:30');
+  }
   ok(rules.tick(state, at(TUE, '07:00')));
   assert.equal(rules.lastNight(state, at(TUE, '07:05')).cards.find((c) => c.taskId === 'bed').question, 'In bed by 8:30 last night?');
   ok(rules.completeTask(state, { taskId: 'bed', day: MON, now: at(TUE, '07:06') }));
-  assert.equal(rules.history(state)[0].text, 'In bed by 8:30');
+  assert.deepEqual([rules.history(state)[0].text, rules.wallet(state).balance], ['In bed by 8:30', 10]);
 });

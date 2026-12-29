@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_FIXED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_TIMED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -2453,12 +2453,9 @@ export function sanitize(input, now) {
     if (!bed.active) Object.assign(bed, { active: true, activeFrom: m.lastSeenDay });
     settleTask(bed);
   }
-  // The bedtime card follows lights-out now. Where that was still the time the app starts with, the card had the right one.
-  const fixed = from === 9 ? tasks.find((x) => x.id === 'bed' && x.name === BED_FIXED.name) : null;
-  if (fixed) {
-    for (const k of ['name', 'ask', 'doneMeans']) if (fixed[k] === BED_FIXED[k]) fixed[k] = libById.get('bed')[k];
-    if (fixed.active && st.lightsOut === ds.lightsOut) st.lightsOut = BED_FIXED.lightsOut;
-  }
+  // The bedtime card says 8:30 by itself, whenever the lights go out: for some days it had followed that setting.
+  const timed = from < 15 ? tasks.find((x) => x.id === 'bed' && BED_TIMED.test(x.name)) : null;
+  if (timed) for (const k of ['name', 'ask', 'past', 'doneMeans']) timed[k] = libById.get('bed')[k];
   // Homework comes off his list, also a card for it that the family made. Only switched off: his history and what waits for a check stay.
   for (const x of from < 14 ? tasks : []) {
     const homework = ['maths', 'english'].includes(x.id) || /\bhomework\b/i.test(x.name);

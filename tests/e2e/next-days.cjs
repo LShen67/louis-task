@@ -262,7 +262,7 @@ L.run(async (browser) => {
     await L.clearMoment(page);
     check('a fun card and the bedtime card each pay their full 10 coins', (await L.wallet(page)).balance === before + 20);
     const tile = await L.text(page, '#td-fun-bed');
-    check('tonight\'s bedtime card says its coins come tomorrow', /In bed by 8:00/.test(tile) && /Tomorrow/.test(tile) && !/Done/.test(tile), tile);
+    check('tonight\'s bedtime card says its coins come tomorrow', /In bed by 8:30/.test(tile) && /Tomorrow/.test(tile) && !/Done/.test(tile), tile);
     await L.shot(page, 'bed-tile', true);
     await page.click('#td-fun-bed');
     check('and cannot be collected today', /You can collect this one tomorrow/.test(await L.words(page)) && (await page.locator('#td-done-fun').count()) === 0);

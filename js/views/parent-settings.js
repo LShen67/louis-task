@@ -7,7 +7,7 @@
 import * as ui from '../ui.js';
 import * as time from '../time.js';
 import * as install from '../install.js';
-import { THEMES, LIMITS, POT, bedtime } from '../defaults.js';
+import { THEMES, LIMITS, POT } from '../defaults.js';
 import { saveSettings, startFresh, today } from '../rules.js';
 import { typicalDay } from '../shop.js';
 import { flags } from '../insight.js';
@@ -46,7 +46,7 @@ export function timeFields(opts) {
     const parts = time.parts(values);
     sleep.textContent = 'Sleep window: ' + win.text + '.';
     sleep.classList.toggle('is-outside', !win.ok);
-    derived.textContent = 'The bedtime card says "In bed by ' + bedtime(values) + '". Goodnight mode runs from ' + ui.fmtTime(parts.goodnight) + ' to ' + ui.fmtTime(parts.morning)
+    derived.textContent = 'Goodnight mode runs from ' + ui.fmtTime(parts.goodnight) + ' to ' + ui.fmtTime(parts.morning)
       + '. The shop is open from ' + ui.fmtTime(parts.shopOpen) + ' to ' + ui.fmtTime(parts.shopClose) + '.';
   };
   const change = (key) => (value) => {
