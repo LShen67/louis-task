@@ -26,6 +26,7 @@ function begun() {
   ok(rules.setTaskActive(s, { taskId: 'bed', active: true, now: at(MON, '07:00') }));
   ok(rules.addCoins(s, { amount: 3000, now: at(MON, '08:00') }));
   s.monsters.eggs = 2;
+  s.pet.bites = 12;                                         // Size 2, so it has hearts
   ok(brush(s, 'brush-am', 'solo', at(MON, '08:10')));
   ok(rules.completeTask(s, { taskId: 'maths', how: 'solo', now: at(MON, '16:00') }));
   ok(rules.completeTask(s, { taskId: 'play', now: at(MON, '16:10') }));
@@ -90,7 +91,7 @@ const CHANGES = [
   ['food', (s) => ok(pet.feed(s, { foodId: 'apple', now: NOW })), (s) => s.pet.bites],
   ['something for the pet', (s) => ok(pet.buyItem(s, { itemId: PET_ITEMS.find((x) => x.kind === 'room' && x.price && !s.pet.items.includes(x.id)).id, now: NOW })), (s) => [...s.pet.items].sort()],
   ['what the pet wears', (s) => ok(levels.wearHat(s, { hatId: null })), (s) => s.monsters.wearing],
-  ['a trip', (s) => ok(pet.goTrip(s, { tripId: 'school', now: NOW })), (s) => [s.pet.lessons, !!s.pet.trip]],
+  ['a trip', (s) => ok(pet.goTrip(s, { tripId: 'school', now: NOW })), (s) => [s.pet.lessons, !!s.pet.trip, pet.happiness(s, NOW).n]],
   ['a new monster', (s) => ok(levels.pickEgg(s, { monsterId: levels.eggOffer(s)[0].id, name: 'Zed' })), (s) => [s.monsters.owned.map((x) => x.name), s.monsters.eggs]],
   ["a monster's name", (s) => ok(levels.renameMonster(s, { monsterId: s.monsters.owned[0].id, name: 'Zed' })), (s) => s.monsters.owned[0].name],
   ['coins put aside', (s) => ok(putIn(s, { coins: 100, now: NOW })), (s) => levels.potOf(s)],

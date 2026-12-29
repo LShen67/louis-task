@@ -9,7 +9,8 @@ const { check, makeHub, KEY } = L;
 const TUE = '2027-01-05';
 const WED = '2027-01-06';
 
-const settle = async (...pages) => { for (let i = 0; i < 2; i += 1) for (const p of pages) await p.evaluate(() => window.ltApp.sync.now()); await pages[0].waitForTimeout(200); };
+const syncNow = async (page) => { await page.waitForFunction(() => !!window.ltApp.sync); await page.evaluate(() => window.ltApp.sync.now()); };
+const settle = async (...pages) => { for (let i = 0; i < 2; i += 1) for (const p of pages) await syncNow(p); await pages[0].waitForTimeout(200); };
 const bed = (page) => L.read(page, "const t = state.tasks.find((x) => x.id === 'bed'); return [t.name, t.ask, state.settings.lightsOut];");
 const go = async (page, hash) => { await page.evaluate((h) => window.ltApp.go(h), hash); await page.waitForTimeout(200); };
 
@@ -72,7 +73,7 @@ L.run(async (browser) => {
   await L.ready(a.page);
   await a.page.waitForTimeout(300);
   check('the iPad: the card says 8:30, and lights-out stays 9:00', JSON.stringify(await bed(a.page)) === JSON.stringify(['In bed by 8:30', 'In bed by 8:30 last night?', '21:00']), JSON.stringify(await bed(a.page)));
-  await a.page.evaluate(() => window.ltApp.sync.now());
+  await syncNow(a.page);
   await b.page.reload();
   await L.ready(b.page);
   await settle(b.page, a.page);

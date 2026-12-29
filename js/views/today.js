@@ -8,7 +8,7 @@ import { UNDO_MINUTES } from '../defaults.js';
 import { levelView } from '../levels.js';
 import * as lines from '../lines.js';
 import * as fx from '../fx.js';
-import { tummy } from '../pet.js';
+import { tummy, happiness, tripNow } from '../pet.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -57,6 +57,12 @@ function heroNode(app, view, mem, now) {
   }
   if (belly && (hungry || belly.level === 'peckish')) {
     hero.append(ui.h('div.td-feed', null, ui.button(`Feed ${view.companion.name || 'my pet'}`, { href: '#/pet', kind: hungry ? 'gold' : 'ghost', small: true, icon: '🍎', id: 'td-feed' })));
+  } else if (belly) {
+    // One wish at a time, and food comes first.
+    const joy = happiness(app.state, now);
+    if (joy && joy.level === 'low' && !tripNow(app.state, now)) {
+      hero.append(ui.h('div.td-feed', null, ui.button(`Take ${view.companion.name || 'my pet'} out`, { href: '#/pet', kind: 'ghost', small: true, icon: '🎠', id: 'td-out' })));
+    }
   }
   return hero;
 }

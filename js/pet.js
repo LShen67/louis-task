@@ -4,13 +4,14 @@
 // Hunger is gentle on purpose. The tummy gets one bite emptier at breakfast time and one at teatime, and stops at
 // empty however long he is away. A hungry pet says so and will not do tricks until it has eaten. It never gets ill,
 // shrinks or runs away, nothing he has is lost, and the smallest task always pays for a snack.
+// From Size 2 on it also has hearts. One goes each morning, and a trip to the playground or the nursery brings some back.
 
 import { toDate, addDays, dayKey, diffDays, atTime, parts } from './time.js';
 import {
   TUMMY, TUMMY_FLOOR, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TRICKS, UNDO_MINUTES, TRIPS, TRIP_MINUTES, LESSONS,
-  oneEach, oneScarf, appDay, addEntry, fmtCoins, fail, done,
+  JOY, oneEach, oneScarf, appDay, addEntry, fmtCoins, fail, done,
 } from './defaults.js';
-import { balanceOf, levelView, refreshLevels } from './levels.js';
+import { balanceOf, levelView, refreshLevels, heartsAt } from './levels.js';
 
 const itemById = (id) => PET_ITEMS.find((x) => x.id === id) || null;
 
@@ -52,6 +53,21 @@ export function tummy(state, now) {
   const floor = state.settings.petHunger === false ? Math.min(TUMMY_FLOOR, pet.food) : 0;
   const n = Math.max(floor, Math.min(TUMMY, pet.food - mealsBetween(state.settings, new Date(pet.at), at)));
   return { n, of: TUMMY, level: LEVELS[n].id, words: LEVELS[n].words };
+}
+
+const MOODS = [
+  { id: 'low', words: 'Wants to play' },
+  { id: 'low', words: 'Would like to play' },
+  { id: 'fine', words: 'All right' },
+  { id: 'fine', words: 'Happy' },
+  { id: 'fine', words: 'Very happy' },
+  { id: 'full', words: 'Super happy' },
+];
+
+/** How happy it is now: { n, of, level: 'low' | 'fine' | 'full', words }, or null while it is Size 1. */
+export function happiness(state, now) {
+  const n = heartsAt(state, now);
+  return n === null ? null : { n, of: JOY, level: MOODS[n].id, words: MOODS[n].words };
 }
 
 /** How many of the tricks it knows: one for each size, and never fewer than it had learned before. */
@@ -174,7 +190,7 @@ export function tripNow(state, now) {
   return t >= from - 60000 && t < until ? { id: trip.id, name: trip.name, icon: trip.icon, at: out.at, until: new Date(until).toISOString() } : null;
 }
 
-/** Sends the pet out for an hour. At the nursery it learns the next trick at once. -> { ok, events: [], trip, trick, ledgerId } */
+/** Sends the pet out for an hour. It is happier at once, and at the nursery it learns the next trick. -> { ok, events: [], trip, trick, ledgerId } */
 export function goTrip(state, { tripId, now } = {}) {
   const at = toDate(now);
   const trip = TRIPS.find((x) => x.id === tripId);
@@ -260,9 +276,10 @@ export function petView(state, now) {
   const knows = tricksKnown(state, level.stage);
   const tricks = TRICKS.map((t, i) => ({ id: t.id, name: t.name, icon: t.icon, known: i < knows }));
   const bought = lastBought(state, at);
+  const joy = happiness(state, at);
   return {
     companion: level.companion, name: mine.name, stage: level.stage, nextGrow: level.nextGrow,
-    tummy: full,
+    tummy: full, happiness: joy,
     foods: FOODS.map((f) => ({
       ...f, fits: full.n + f.bites <= TUMMY, toGo: Math.max(0, f.price - balance),
       canBuy: full.n + f.bites <= TUMMY && balance >= f.price,
@@ -275,7 +292,7 @@ export function petView(state, now) {
     paints: [own, ...of('paint')], extras: of('extra'), clothes: of('wear'), rooms: [first, ...of('room')], toys: of('toy'),
     freePaint: pet.freePaint,
     trip: tripNow(state, at),
-    trips: TRIPS.map((x) => ({ ...x, canBuy: balance >= x.price, toGo: Math.max(0, x.price - balance) })),
+    trips: TRIPS.map((x) => ({ ...x, joy: joy ? Math.min(x.joy, JOY - joy.n) : 0, canBuy: balance >= x.price, toGo: Math.max(0, x.price - balance) })),
     undo: bought ? { ledgerId: bought.id, itemId: bought.itemId, name: bought.name, until: new Date(new Date(bought.at).getTime() + UNDO_MINUTES * 60000).toISOString() } : null,
   };
 }

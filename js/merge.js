@@ -13,7 +13,7 @@ import { sanitize, settleDays, today } from './rules.js';
  * What a device can read. Raise the last number whenever the saved document gains something an older version of the app
  * would drop or undo: a device that finds a higher number waits for its own update before it syncs again.
  */
-export const FORMAT = [SCHEMA, REWARD_SET, 11];
+export const FORMAT = [SCHEMA, REWARD_SET, 12];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.

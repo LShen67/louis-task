@@ -44,6 +44,7 @@ function words(app, v, mem) {
   const child = (app.state.settings.childName || '').trim();
   if (v.tummy.level === 'hungry') return 'My tummy is rumbling' + (child ? ', ' + child : '') + '. Can I have a snack?';
   if (v.trip) return outLine(v.trip.id, v.trip.at);
+  if (v.happiness && v.happiness.level === 'low') return 'I would love to go out and play' + (child ? ', ' + child : '') + '.';
   if (v.tummy.level === 'peckish') return 'I am getting hungry.';
   if (v.tummy.level === 'full') return 'I am full up. Thank you!';
   return 'Hello' + (child ? ', ' + child : '') + '. Do you want to play?';
@@ -83,6 +84,18 @@ function tummyNode(v) {
   for (let i = 0; i < t.of; i += 1) pips.append(h('span', { class: ['pt-pip', i < t.n && 'is-full'] }));
   return h('div.pt-tummy', { id: 'pt-tummy', role: 'img', 'aria-label': 'Tummy: ' + t.n + ' of ' + t.of + '. ' + t.words, dataset: { n: String(t.n), level: t.level } },
     h('span.pt-tummy__label', { 'aria-hidden': 'true' }, 'Tummy'), pips, h('span.pt-tummy__words', { 'aria-hidden': 'true' }, t.words));
+}
+
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 0-7 5 5 0 0 1 7 0l.8.8.8-.8a5 5 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></svg>';
+
+/** The hearts, from Size 2 on. They look like the tummy's row on purpose. */
+function happyNode(v) {
+  const t = v.happiness;
+  if (!t) return null;
+  const row = h('span.pt-tummy__pips', { 'aria-hidden': 'true' });
+  for (let i = 0; i < t.of; i += 1) row.append(h('span', { class: ['pt-heart', i < t.n && 'is-full'], html: HEART }));
+  return h('div.pt-tummy', { id: 'pt-happy', role: 'img', 'aria-label': 'Happiness: ' + t.n + ' of ' + t.of + '. ' + t.words, dataset: { n: String(t.n), level: t.level } },
+    h('span.pt-tummy__label', { 'aria-hidden': 'true' }, 'Happiness'), row, h('span.pt-tummy__words', { 'aria-hidden': 'true' }, t.words));
 }
 
 /** How big it is, and how far it is from growing. Stars by himself and food both count, on one bar. */
@@ -166,6 +179,7 @@ function askTrip(app, v, trip) {
       h('div.sh-sheet__pic', { 'aria-hidden': 'true' }, h('span.pt-tile__pic.pt-tile__pic--room', { html: placeSvg(trip.id) })),
       h('p.sh-sheet__ask', { id: 'pt-ask' }, 'Send ' + v.name + ' to ' + (trip.id === 'school' ? 'nursery' : 'the playground') + ' for ' + ui.fmt(trip.price) + ' coins?'),
       lesson ? h('p.sh-sheet__ask', { id: 'pt-lesson' }, 'It will learn a new trick: ' + lesson.name.toLowerCase() + '!') : null,
+      trip.joy ? h('p.sh-sheet__ask', { id: 'pt-joy' }, 'It will be happier: ' + ui.plural(trip.joy, 'more heart') + '.') : null,
       h('p.sh-sheet__after', null, 'It stays for an hour. ' + afterWords(app, trip.price)),
     ],
     actions: [
@@ -196,18 +210,20 @@ function askTrip(app, v, trip) {
 export function tripsNode(app, v) {
   const where = v.trip && (v.trip.id === 'school' ? 'at nursery' : 'at the playground');
   if (v.trip) {
-    return ui.section('Trips', h('p.pt-hint', { id: 'pt-out' }, v.name + ' is ' + where + ' until ' + ui.fmtTime(new Date(v.trip.until)) + '.'),
+    return ui.section('Trips', happyNode(v), h('p.pt-hint', { id: 'pt-out' }, v.name + ' is ' + where + ' until ' + ui.fmtTime(new Date(v.trip.until)) + '.'),
       h('div', null, ui.button('Come home now', { kind: 'ghost', id: 'pt-home', icon: '🏠', onClick: () => { app.commit((state) => comeHome(state)); } })));
   }
-  return ui.section('Trips for ' + v.name, h('div.pt-tiles.pt-tiles--rooms', { id: 'pt-trips' }, v.trips.map((t) => h('button', {
+  return ui.section('Trips for ' + v.name, happyNode(v), h('div.pt-tiles.pt-tiles--rooms', { id: 'pt-trips' }, v.trips.map((t) => h('button', {
     class: ['pt-tile', 'pt-tile--room', !t.canBuy && 'is-far'], type: 'button', disabled: !t.canBuy, id: 'pt-trip-' + t.id,
-    'aria-label': t.name + ', ' + ui.coinsText(t.price) + (t.id === 'school' && v.lesson ? '. A new trick: ' + v.lesson.name : '') + (t.toGo ? '. ' + ui.fmt(t.toGo) + ' to go' : ''),
+    'aria-label': t.name + ', ' + ui.coinsText(t.price) + (t.id === 'school' && v.lesson ? '. A new trick: ' + v.lesson.name : '') + (t.joy ? '. ' + ui.plural(t.joy, 'more heart') : '') + (t.toGo ? '. ' + ui.fmt(t.toGo) + ' to go' : ''),
     onclick: () => askTrip(app, v, t),
   },
   h('span.pt-tile__pic.pt-tile__pic--room', { 'aria-hidden': 'true', html: placeSvg(t.id) }),
   h('span.pt-tile__name', null, t.name),
   t.id === 'school' && v.lesson ? h('span.pt-tile__far', null, 'Learn: ' + v.lesson.name) : null,
-  t.canBuy ? ui.coins(t.price, { size: 'sm' }) : h('span.pt-tile__far', null, ui.fmt(t.toGo) + ' to go')))));
+  t.joy ? h('span.pt-tile__joy', { 'aria-hidden': 'true' }, '+' + t.joy, h('span.pt-heart.is-full', { html: HEART })) : null,
+  t.canBuy ? ui.coins(t.price, { size: 'sm' }) : h('span.pt-tile__far', null, ui.fmt(t.toGo) + ' to go')))),
+  v.happiness ? h('p.pt-hint', null, 'Each morning one heart goes. A trip makes ' + v.name + ' happy again.') : null);
 }
 
 function petMem(app) {

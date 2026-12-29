@@ -2,9 +2,9 @@
 // and the levels they drive (eggs for coins earned, how big the pet is, and a few marks that are kept but not shown).
 // Pure: no clock, no storage, no page.
 
-import { addDays, mondayOf, dayKey } from './time.js';
+import { addDays, atTime, diffDays, mondayOf, dayKey, parts, toDate } from './time.js';
 import {
-  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, OWN_PAINT, LIMITS,
+  HISTORY_DAYS, FLOORS, FLAG_STEP, SOLO_STEPS, SUN_MEDALS, MONSTERS, STARTERS, HATS, OWN_PAINT, LIMITS, JOY, JOY_START, JOY_FLOOR, TRIPS, tripOf,
   appDay, oneScarf, seqOf, cleanText, fail, done, taskName, tasksInOrder,
 } from './defaults.js';
 
@@ -92,6 +92,44 @@ export function soloStars(state) {
       for (const t of ticks[id]) if (t.how === 'solo') n += 1;
     }
   }
+  return n;
+}
+
+/**
+ * How many hearts the pet has at a moment, or null while it is still Size 1 (pet.joyFrom is set when it reaches Size 2).
+ * Nothing else is kept: it is worked out from the trips in the ledger, so two devices always agree.
+ */
+export function heartsAt(state, when) {
+  if (!state.pet || !state.pet.joyFrom) return null;
+  const until = toDate(when);
+  const { wake } = parts(state.settings);
+  const low = state.settings.petHunger === false ? JOY_FLOOR : 0;
+  const mornings = (from, to) => {
+    const first = dayKey(from);
+    const days = Math.min(JOY + 1, diffDays(dayKey(to), first));
+    let n = 0;
+    for (let i = 0; i <= days; i += 1) {
+      const t = atTime(addDays(first, i), wake).getTime();
+      if (t > from.getTime() && t <= to.getTime()) n += 1;
+    }
+    return n;
+  };
+  let at = new Date(state.pet.joyFrom);
+  let n = JOY_START;
+  const a = state.archive;
+  if (a && a.joy !== undefined && atTime(a.before, 0) > at) {
+    at = atTime(a.before, 0);
+    n = a.joy;
+  }
+  const fall = (to) => { n = Math.max(Math.min(n, low), n - mornings(at, to)); };
+  const trips = state.ledger.filter((e) => tripOf(e) && new Date(e.at) > at && new Date(e.at) <= until).sort((x, y) => new Date(x.at) - new Date(y.at));
+  for (const e of trips) {
+    const then = new Date(e.at);
+    fall(then);
+    n = Math.min(JOY, n + TRIPS.find((x) => x.id === tripOf(e)).joy);
+    at = then;
+  }
+  fall(until);
   return n;
 }
 
@@ -195,7 +233,8 @@ function madeOn(entry) {
  * No total changes: not the wallet, lifetime coins, sunny days, stars or runs. Days are counted, not dates, so a long
  * break or a wrong clock never folds recent days away. Homework still waiting for a grown-up, and coins he has not
  * been shown yet, are kept until they are dealt with.
- * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run, pot (once he has used it) }
+ * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run, pot (once he has used it),
+ *                  joy (the pet's hearts as that day began) }
  * -> true when something was folded.
  */
 export function foldHistory(state) {
@@ -216,6 +255,8 @@ export function foldHistory(state) {
   const a = old ? { ...old } : { before, days: 0, balance: 0, lifetime: 0, sunny: 0, solo: 0, run: 0 };
   if (!old || before > old.before) a.run = runBackFrom(state, addDays(before, -1));
   a.before = before;
+  const start = atTime(before, 0);
+  if (state.pet.joyFrom && new Date(state.pet.joyFrom) < start) a.joy = heartsAt(state, start);
   for (const day of oldDays) {
     const d = state.days[day];
     if (isRecorded(d)) a.days += 1;
@@ -281,6 +322,7 @@ export function refreshLevels(state, now) {
     for (let s = (m.stage || 0) + 1; s <= stage; s += 1) events.push({ type: 'grow', stage: s });
     m.stage = stage;
   }
+  if ((m.stage || 0) >= 1 && state.pet && !state.pet.joyFrom) state.pet.joyFrom = toDate(now).toISOString();
 
   const suns = sunnyTotal(state);
   if (!Array.isArray(r.medals)) r.medals = [];

@@ -147,6 +147,34 @@
   background: #FF8D5C;
   border-color: #C4531F;
 }
+.pt-heart {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+}
+.pt-heart svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.pt-heart.is-full svg {
+  fill: #F0587A;
+  stroke: #A8234A;
+}
+.pt-tile__joy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.pt-tile__joy .pt-heart {
+  width: 18px;
+  height: 18px;
+}
 .pt-tummy__words {
   color: var(--ink-soft);
 }

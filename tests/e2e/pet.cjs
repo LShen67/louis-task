@@ -257,6 +257,54 @@ async function slowerEggs(browser) {
   return problems;
 }
 
+/** The hearts: nothing of them at Size 1, there from Size 2 on; a trip fills them, and each morning one goes. */
+async function happy(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), hash: '#/pet', build: "kit.must(rules.addCoins(state, { amount: 400, now })); state.pet.bites = 9; rules.markDelivered(state);" });
+  const n = () => page.getAttribute('#pt-happy', 'data-n');
+  check(tag + 'at Size 1 there are no hearts', (await page.locator('#pt-happy, .pt-heart').count()) === 0 && (await page.locator('#pt-trips').count()) === 1);
+  await page.click('#pt-food-apple');
+  await page.waitForTimeout(500);
+  check(tag + 'at Size 2 they show, and it begins happy', (await n()) === '3' && /Happiness.*Happy/s.test(await L.text(page, '#pt-happy')), await L.text(page, '#pt-happy'));
+  await L.checkLayout(page, tag + 'My Pet with hearts');
+  await L.shot(page, tag + 'happy', true);
+
+  await page.click('#pt-trip-playground');
+  await page.waitForTimeout(400);
+  check(tag + 'the question says what a trip does', /It will be happier: 2 more hearts\./.test(await L.text(page, '#pt-joy')));
+  await L.checkLayout(page, tag + 'the trip question');
+  await page.click('#pt-yes');
+  await page.waitForTimeout(600);
+  check(tag + 'the trip makes it as happy as can be, at once', (await n()) === '5' && /Super happy/.test(await L.text(page, '#pt-happy')));
+  await L.shot(page, tag + 'happy-out', true);
+
+  // Four mornings later it wants to play. It has eaten, so that is its only wish.
+  await L.jumpTo(page, L.at('2027-01-08', '16:05'));
+  await L.clearMoment(page);
+  await L.engine(page, "return kit.must(kit.pet.feed(state, { foodId: 'pizza', now }));");
+  await page.evaluate(() => window.ltApp.go('#/today'));
+  await page.waitForTimeout(300);
+  check(tag + 'after four mornings Today offers to take it out', /Take Rooky out/.test(await L.text(page, '#td-out')), await L.text(page, '.td-hero'));
+  await L.checkLayout(page, tag + 'Today with a pet that wants to play');
+  await L.shot(page, tag + 'happy-today');
+  await page.click('#td-out');
+  await page.waitForTimeout(400);
+  check(tag + 'one heart is left, and it says what it would love', (await n()) === '1' && /I would love to go out and play, Sam\./.test(await L.text(page, '#pt-says')) && /Would like to play/.test(await L.text(page, '#pt-happy')), await L.text(page, '#pt-says'));
+  check(tag + 'nothing sad or scary is said', !/\b(sad|sorry|cry|die|sick|ill|lonely|bored|miss(es|ed)?)\b/i.test(await L.words(page)));
+
+  // The Shop has the same trips, with the hearts.
+  await page.evaluate(() => window.ltApp.go('#/shop'));
+  await page.waitForTimeout(300);
+  check(tag + 'the Shop shows the hearts with the trips', (await n()) === '1' && /\+3/.test(await L.text(page, '#pt-trip-school')));
+  await page.click('#pt-trip-school');
+  await page.click('#pt-yes');
+  await page.waitForTimeout(600);
+  check(tag + 'the nursery brings three', (await L.route(page)) === 'pet' && (await n()) === '4');
+  await L.checkInvariants(page, tag + 'the hearts');
+  await context.close();
+  return problems;
+}
+
 async function olderDevice(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(TUE, '16:00') }));
   await L.seed(page, {
@@ -300,6 +348,7 @@ async function olderDevice(browser) {
 
 L.run(async (browser) => {
   const jobs = [
+    () => happy(browser, L.PHONE, 'phone: '), () => happy(browser, { width: 820, height: 1180 }, 'iPad: '), () => happy(browser, { width: 320, height: 600 }, 'small phone: '),
     () => feeding(browser, L.PHONE, 'phone: '), () => looks(browser, { width: 360, height: 740 }, 'narrow phone: '),
     () => feeding(browser, L.TABLET, 'tablet: '), () => looks(browser, { width: 820, height: 1180 }, 'iPad: '),
     () => screenTime(browser), () => olderDevice(browser), () => slowerEggs(browser),

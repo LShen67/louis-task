@@ -655,3 +655,96 @@ test('older data: homework comes off his list, once; what he did and what waits 
   ok(rules.setTaskActive(now, { taskId: 'maths', active: true, now: at(TUE, '08:00') }));
   assert.equal(load(14, now).tasks.find((t) => t.id === 'maths').active, true);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Happiness
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A pet of Size 2 since Monday 08:00, and plenty of coins. */
+function sizeTwo() {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 2000, now: at(MON, '07:30') }));
+  state.pet.bites = SOLO_STEPS[0];
+  ok(rules.tick(state, at(MON, '08:00')));
+  rules.markDelivered(state);
+  return state;
+}
+const hearts = (state, now) => (petRules.happiness(state, now) || {}).n;
+
+test('happiness: it is not there at Size 1, and shows when the pet reaches Size 2', () => {
+  const state = setup();
+  ok(rules.addCoins(state, { amount: 500, now: at(MON, '07:30') }));
+  state.pet.bites = SOLO_STEPS[0] - 1;
+  ok(rules.tick(state, at(MON, '08:00')));
+  let v = petRules.petView(state, at(MON, '08:00'));
+  assert.deepEqual([v.stage, v.happiness, v.trips.map((t) => t.joy)], [0, null, [0, 0]]);
+  ok(petRules.goTrip(state, { tripId: 'playground', now: at(MON, '08:01') }));             // he can go out all the same
+  ok(petRules.feed(state, { foodId: 'apple', now: at(MON, '09:30') }));
+  v = petRules.petView(state, at(MON, '09:31'));
+  assert.deepEqual([v.stage, v.happiness], [1, { n: 3, of: 5, level: 'fine', words: 'Happy' }], 'Size 2, and it begins well');
+  assert.deepEqual(v.trips.map((t) => t.joy), [2, 2], 'only the hearts that fit');
+  checkInvariants(state, at(MON, '09:31'));
+});
+
+test('happiness: one heart goes each morning and never below none; the playground brings 2 and the nursery 3', () => {
+  const state = sizeTwo();
+  assert.equal(hearts(state, at(MON, '23:00')), 3);
+  assert.equal(hearts(state, at(TUE, '06:59')), 3);
+  assert.equal(hearts(state, at(TUE, '07:00')), 2, 'at wake-up time');
+  assert.deepEqual([WED, addDays(MON, 3), addDays(MON, 4), addDays(MON, 400)].map((d) => hearts(state, at(d, '12:00'))), [1, 0, 0, 0]);
+  assert.equal(petRules.happiness(state, at(addDays(MON, 3), '12:00')).words, 'Wants to play');
+
+  const day = addDays(MON, 3);
+  ok(rules.tick(state, at(day, '15:00')));
+  ok(petRules.goTrip(state, { tripId: 'playground', now: at(day, '15:00') }));
+  assert.equal(hearts(state, at(day, '15:00')), 2, 'at once');
+  ok(petRules.goTrip(state, { tripId: 'school', now: at(day, '16:30') }));
+  assert.equal(hearts(state, at(day, '16:30')), 5);
+  ok(petRules.goTrip(state, { tripId: 'school', now: at(day, '17:45') }));
+  assert.equal(hearts(state, at(day, '17:45')), 5, 'and never more than five');
+  assert.equal(hearts(state, at(addDays(day, 1), '08:00')), 4);
+  assert.equal(state.pet.lessons, 2);
+  checkInvariants(state, at(day, '17:46'));
+});
+
+test('happiness: with hunger switched off it does not fall below two either', () => {
+  const state = sizeTwo();
+  ok(rules.saveSettings(state, { patch: { petHunger: false }, now: at(MON, '08:00') }));
+  assert.deepEqual([TUE, WED, addDays(MON, 9)].map((d) => hearts(state, at(d, '12:00'))), [2, 2, 2]);
+});
+
+test('happiness: it stays right when old days are folded away, and after saving and loading', () => {
+  const state = sizeTwo();
+  let hand = 3;
+  for (let i = 1; i <= 300; i += 1) {
+    const day = addDays(MON, i);
+    ok(rules.tick(state, at(day, '07:00')));
+    hand = Math.max(0, hand - 1);
+    ok(rules.completeTask(state, { taskId: 'chess', now: at(day, '15:00') }));
+    if (i % 3 === 0) {
+      const tripId = i % 2 ? 'playground' : 'school';
+      ok(petRules.goTrip(state, { tripId, now: at(day, '16:00') }));
+      hand = Math.min(5, hand + (i % 2 ? 2 : 3));
+    }
+    if (i % 40 === 0) rules.markDelivered(state);
+    assert.equal(hearts(state, at(day, '18:00')), hand, `day ${i}`);
+  }
+  assert.ok(state.archive, 'older days are folded away');
+  const now = at(addDays(MON, 300), '18:00');
+  const again = rules.sanitize(JSON.parse(JSON.stringify(state)), now);
+  assert.deepEqual([again.notes, hearts(again.state, now)], [[], hand]);
+});
+
+test('happiness: a pet that was bigger already begins with three hearts on the day of the update, and that is saved', () => {
+  const state = sizeTwo();
+  delete state.pet.joyFrom;
+  const now = at(WED, '16:00');
+  assert.equal(petRules.happiness(state, now), null);
+  assert.equal(ok(rules.tick(state, now)).changed, true);
+  assert.equal(hearts(state, now), 3);
+  assert.equal(hearts(state, at(addDays(WED, 1), '08:00')), 2);
+  // The date was a year ahead and is put right: it begins again from then.
+  state.pet.joyFrom = at(addDays(MON, 365), '08:00').toISOString();
+  ok(rules.tick(state, at(WED, '16:01')));
+  assert.equal(hearts(state, at(addDays(WED, 1), '08:00')), 2);
+});

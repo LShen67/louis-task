@@ -10,7 +10,7 @@ import {
   goodnightStart, lastGoodnightStart, weekdayName, dayLabel, laterDay,
 } from './time.js';
 import {
-  POT, SCHEMA, MIN_COINS, FLOORS, FLOORS_BEFORE, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
+  POT, JOY, SCHEMA, MIN_COINS, FLOORS, FLOORS_BEFORE, SOLO_STEPS, SUN_MEDALS, MONSTERS, HATS, THEMES, SKIP_REASONS, BONUS_REASONS,
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
@@ -2071,6 +2071,7 @@ export function tick(state, now) {
   const device = dayKey(at);
   const before = state.meta.lastSeenDay;
   const beforeSeq = state.meta.seq;
+  const hearts = state.pet.joyFrom;
   let changed = false;
   let newDay = false;
   if (!before || device > before) {
@@ -2124,9 +2125,10 @@ export function tick(state, now) {
     state.pet.at = iso(at);
     changed = true;
   }
+  if (hearts && new Date(hearts).getTime() > at.getTime() + 60000) state.pet.joyFrom = iso(at);
 
   if (finish(state, at, [], true).length > 0) changed = true;
-  if (state.meta.seq !== beforeSeq) changed = true;
+  if (state.meta.seq !== beforeSeq || state.pet.joyFrom !== hearts) changed = true;
   return done([], { changed, newDay, day: t });
 }
 
@@ -2660,6 +2662,10 @@ export function sanitize(input, now) {
       kept.pot = Number.isInteger(a.pot) && a.pot >= 0 && a.pot <= 1e7 ? a.pot : 0;
       if (kept.pot !== a.pot) fine = false;
     }
+    if (a.joy !== undefined) {
+      kept.joy = clampInt(a.joy, 0, JOY, 0);
+      if (kept.joy !== a.joy) fine = false;
+    }
     if (!fine) note('The totals of the older days had something that was not valid. It was put right.');
     s.archive = kept;
   }
@@ -2871,8 +2877,9 @@ export function sanitize(input, now) {
     lessons: clampInt(pet.lessons, 0, 1e6, (Array.isArray(s.ledger) ? s.ledger : []).filter((e) => isObj(e) && tripOf(e) === 'school').length),
     trip: isObj(pet.trip) && TRIPS.some((x) => x.id === pet.trip.id) && isIso(pet.trip.at) 
       ? { id: pet.trip.id, at: pet.trip.at, ...(mo.owned.some((o) => o.id === pet.trip.who) ? { who: pet.trip.who } : {}) } : null,
+    ...(isIso(pet.joyFrom) ? { joyFrom: pet.joyFrom } : {}),
   };
-  if (JSON.stringify(tidy) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, wear: pet.wear || [], items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks, lessons: pet.lessons === undefined ? tidy.lessons : pet.lessons, trip: pet.trip || null })) {
+  if (JSON.stringify({ ...tidy, joyFrom: undefined }) !== JSON.stringify({ food: pet.food, at: pet.at, bites: pet.bites, room: pet.room, extra: pet.extra, wear: pet.wear || [], items: pet.items, out: pet.out, freePaint: pet.freePaint, tricks: pet.tricks === undefined ? tidy.tricks : pet.tricks, lessons: pet.lessons === undefined ? tidy.lessons : pet.lessons, trip: pet.trip || null })) {
     note('Something about the pet was not valid and was put right.');
   }
   s.pet = tidy;

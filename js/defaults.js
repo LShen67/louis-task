@@ -102,9 +102,16 @@ export const FOODS = [
 ];
 /** Places to send the pet. It is there for TRIP_MINUTES and then comes home by itself. */
 export const TRIP_MINUTES = 60;
+/**
+ * How happy the pet is, in hearts. It shows from Size 2 on and begins with JOY_START; a trip adds hearts (`joy`), and every
+ * morning one goes. JOY_FLOOR: as TUMMY_FLOOR.
+ */
+export const JOY = 5;
+export const JOY_START = 3;
+export const JOY_FLOOR = 2;
 export const TRIPS = [
-  { id: 'playground', name: 'Playground', icon: '🎠', price: 20 },
-  { id: 'school', name: 'Nursery', icon: '🧸', price: 30 },              // the id is from when it was called School
+  { id: 'playground', name: 'Playground', icon: '🎠', price: 20, joy: 2 },
+  { id: 'school', name: 'Nursery', icon: '🧸', price: 30, joy: 3 },              // the id is from when it was called School
 ];
 /** Tricks it learns at the nursery, one at each visit, in this order. They come on top of the ones it learns by growing. */
 export const LESSONS = [
