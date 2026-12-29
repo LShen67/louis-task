@@ -3,7 +3,7 @@
 // has been on for 15 seconds, or is left after a few. A grown-up's PIN typed at any time during it makes it theirs: then it
 // does not count, and a coin it cost goes back. Loading the page again is still the same opening, and so is coming back to a
 // child after a short turn of another one. When he does something in it (ticks, a timer, food for his pet) it is a useful one,
-// which is counted apart and never costs anything.
+// which is counted apart and never costs anything. Only his own device, the iPad, counts: on a phone or a laptop nothing happens.
 
 const KEY = 'louis-task:opening';          // for as long as the app stays open
 const AWAY_MS = 2 * 60 * 1000;
@@ -11,10 +11,12 @@ const WAIT_MS = 15 * 1000;
 const GLANCE_MS = 3 * 1000;
 
 /**
- * host: { kid(): whose page this is, now(): ms, his(): is one of his screens showing, busy(): is a timer of his running,
+ * host: { counts: is this the device that counts, kid(): whose page this is, now(): ms, his(): is one of his screens showing, busy(): is a timer of his running,
  *         here(): is a grown-up at it now, count(useful) -> what rules.countOpen returned, back(counted, kid): that count was wrong }
  */
 export function createOpens(host) {
+  const nothing = () => {};
+  if (!host.counts) return { start: nothing, beat: nothing, hidden: nothing, visible: nothing, did: nothing, grownup: nothing };
   let marks = {};                          // the last opening of each child: kid -> mark
   let mark = null;                         // { kid, at, grown, counted, did }   counted: { day, ledgerId, useful } once it has been
   let since = 0;                           // when one of his screens came on

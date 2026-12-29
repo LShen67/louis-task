@@ -73,9 +73,10 @@ test('opens: numbers from long ago are let go, and odd ones are put right', () =
 function device() {
   const kept = new Map();
   globalThis.sessionStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) };
-  const d = { n: 0, useful: 0, t: at(MON, '09:00'), his: true, here: false, timer: false, kid: 'main', opens: null, kept };
+  const d = { n: 0, useful: 0, ipad: true, t: at(MON, '09:00'), his: true, here: false, timer: false, kid: 'main', opens: null, kept };
   d.load = () => {
     d.opens = createOpens({
+      counts: d.ipad,
       kid: () => d.kid, now: () => d.t.getTime(), his: () => d.his, busy: () => d.timer, here: () => d.here,
       count: (useful) => { if (useful) d.useful += 1; else d.n += 1; return { ok: true, day: MON, ledgerId: null }; },
       back: (counted) => { if (counted.useful) d.useful -= 1; else d.n -= 1; },
@@ -263,4 +264,41 @@ test('opens: ticks, a running timer and food are things he did; what a grown-up 
   ok(rules.completeTask(state, { taskId: 'play', by: 'parent', now: at(MON, '09:15') }));
   ok(rules.skipTask(state, { taskId: 'piano', reason: 'tired', now: at(MON, '09:16') }));
   assert.equal(more(at(MON, '09:16')), 0);
+});
+
+test('opens: only the iPad counts; on a phone or a laptop nothing does', () => {
+  const d = device();
+  d.ipad = false;
+  d.load();
+  for (let i = 0; i < 15; i += 1) {
+    d.wait(30);
+    d.away(300);
+  }
+  d.opens.did(1);
+  d.opens.grownup();
+  assert.deepEqual([d.n, d.useful], [0, 0]);
+});
+
+test('opens: which device is an iPad', async () => {
+  const { isIpad } = await import('../js/install.js');
+  const real = { navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), window: Object.getOwnPropertyDescriptor(globalThis, 'window') };
+  const is = (userAgent, platform, maxTouchPoints, width, height) => {
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent, platform, maxTouchPoints }, configurable: true });
+    Object.defineProperty(globalThis, 'window', { value: { screen: { width, height } }, configurable: true });
+    return isIpad();
+  };
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  try {
+    assert.equal(is('Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X)', 'iPad', 5, 768, 1024), true, 'an older iPad');
+    assert.equal(is(mac, 'MacIntel', 5, 820, 1180), true, 'an iPad that says it is a Mac');
+    assert.equal(is(mac, 'MacIntel', 5, 744, 1133), true, 'an iPad mini');
+    assert.equal(is(mac, 'MacIntel', 0, 1440, 900), false, 'a Mac');
+    assert.equal(is('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'iPhone', 5, 390, 844), false, 'an iPhone');
+    assert.equal(is(mac, 'MacIntel', 5, 440, 956), false, 'an iPhone that asks for the desktop page');
+    assert.equal(is('Mozilla/5.0 (Linux; Android 14; Pixel 8)', 'Linux armv8l', 5, 412, 915), false, 'an Android phone');
+    assert.equal(is('Mozilla/5.0 (Linux; Android 14; SM-X200)', 'Linux armv8l', 5, 800, 1280), false, 'an Android tablet');
+    assert.equal(is('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10, 1920, 1080), false, 'a laptop with a touch screen');
+  } finally {
+    for (const [k, v] of Object.entries(real)) if (v) Object.defineProperty(globalThis, k, v); else delete globalThis[k];
+  }
 });

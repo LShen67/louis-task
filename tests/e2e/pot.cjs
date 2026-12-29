@@ -35,7 +35,7 @@ async function pot(browser, size, tag) {
   const words = await L.text(page, '#co-pot');
   check(tag + 'and it says what grows, and when', /Leave them in, and 20 coins more grow on Monday 11 January\./.test(words) && /5 coins grow for every 50 that stay in for a whole week, Monday to Sunday\. 50 a week at most\./.test(words), words);
   check(tag + 'his history says where they went', /Into my savings pot/.test(await L.text(page, '.co-days')));
-  check(tag + 'no zero is shown for looking', /You can open the app just to look\. 10 times a day are free\./.test(await L.text(page, '#co-opens')));
+  check(tag + 'no zero is shown for looking', /You can open the app on the iPad just to look\. 10 times a day are free\./.test(await L.text(page, '#co-opens')));
   await L.checkLayout(page, tag + 'My coins with a pot');
   await L.shot(page, tag + 'pot', true);
 

@@ -84,6 +84,19 @@ export function isIos() {
 }
 
 /**
+ * True on an iPad only. It often says it is a Mac, but no Mac has a touch screen, and an iPhone that asks for the
+ * desktop page is told apart by its size.
+ */
+export function isIpad() {
+  try {
+    if (/iPad/.test(navigator.userAgent || '')) return true;
+    return !/iPhone|iPod/.test(navigator.userAgent || '') && isIos() && Math.min(window.screen.width, window.screen.height) >= 600;
+  } catch (err) {
+    return false;
+  }
+}
+
+/**
  * True in a browser tab on an iPad or iPhone. The Home Screen app there keeps its own data and starts empty, so
  * setting up should wait until the app has been added and opened from its icon.
  */

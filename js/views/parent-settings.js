@@ -694,7 +694,7 @@ function notesCard(app) {
         'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo an entry in Week within 7 days.',
         'A card set to "A grown-up checks" waits for you. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
-        'The app counts how often he opens it. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
+        'The app counts how often he opens it on the iPad. On a phone or a computer nothing is counted. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
         'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs.',
         'No photo proof is asked for, ever.',
       ])));
@@ -702,7 +702,7 @@ function notesCard(app) {
   const never = fold('note-never', 'What this app will never do',
     bullets([
       'Pay less than 10 coins for a task. The floor is checked when a task is saved, every time the app loads, and when a backup is imported.',
-      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he puts coins in his savings pot, when he opens the app more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
+      'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he puts coins in his savings pot, when he opens the app on the iPad more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
       'Pay before the task, or raise a price on the day.',
       'Ask anything of him late in the evening while Goodnight mode is on. Evening cards are asked about the next morning for full coins, and a grown-up can add anything else in Week.',
       'Send notifications or reminders, or ask him to come back.',

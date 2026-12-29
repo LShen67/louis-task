@@ -19,7 +19,7 @@ to the home screen of a tablet, phone or Chromebook.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Coins for a card that a grown-up checks wait for a look, or land by themselves the next morning. Homework cards are there,
   switched off.
-- **Opening the app.** It counts how often he opens it himself. When he ticks a task, runs a timer or feeds his pet it is
+- **Opening the app.** It counts how often he opens it himself on the iPad; a phone or a computer never counts. When he ticks a task, runs a timer or feeds his pet it is
   free. Just to look, ten times a day are free, then each time costs 1 coin, never with an empty wallet. An opening during which a grown-up types the PIN does not count. Grown-ups see the number on
   Home and in Week.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things

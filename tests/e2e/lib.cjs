@@ -43,7 +43,15 @@ async function open(browser, opts) {
     viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1,
     serviceWorkers: o.sw ? 'allow' : 'block', reducedMotion: o.motion,
     timezoneId: 'Europe/London', locale: 'en-GB', acceptDownloads: true,
+    ...(o.ipad ? { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', screen: { width: 820, height: 1180 } } : {}),
   });
+  // An iPad says it is a Mac, one with a touch screen.
+  if (o.ipad) {
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+      Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
+    });
+  }
   const problems = [];
   await context.route('**/*', (route) => {
     const url = route.request().url();

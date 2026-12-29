@@ -39,7 +39,7 @@ function topCard(app, w) {
   }
   const o = opensOn(app.state, today(app.state, app.now()));
   card.append(h('div.co-top__life', { id: 'co-opens' },
-    h('p', null, (o.n ? 'You opened the app ' + (o.n === 1 ? 'once' : ui.fmt(o.n) + ' times') + ' today just to look. ' : 'You can open the app just to look. ') + o.free + ' times a day are free. After that each time costs ' + ui.coinsText(o.price) + '. When you do a task or feed your monster, it is always free.')));
+    h('p', null, (o.n ? 'You opened the app on the iPad ' + (o.n === 1 ? 'once' : ui.fmt(o.n) + ' times') + ' today just to look. ' : 'You can open the app on the iPad just to look. ') + o.free + ' times a day are free. After that each time costs ' + ui.coinsText(o.price) + '. When you do a task or feed your monster, it is always free.')));
   if (w.lifetime > 0) {
     card.append(h('div.co-top__life', null,
       h('p', null, 'You have earned ' + ui.coinsText(w.lifetime) + ' so far.')));

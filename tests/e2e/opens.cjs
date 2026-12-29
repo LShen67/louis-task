@@ -9,7 +9,7 @@ const { check } = L;
 const MON = '2027-01-04';
 
 async function flow(browser, size, tag) {
-  const ctx = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '10:00') }));
+  const ctx = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '10:00'), ipad: true }));
   const { page } = ctx;
   await L.seed(page, { start: L.at(MON, '06:45'), build: "kit.must(rules.addCoins(state, { amount: 20, now })); rules.markDelivered(state); for (let i = 0; i < 8; i += 1) kit.must(rules.countOpen(state, { now }));" });
   const n = async () => ((await L.state(page)).opens[MON] || 0);
@@ -57,13 +57,13 @@ async function flow(browser, size, tag) {
   await page.evaluate(() => window.ltApp.go('#/coins'));
   await page.waitForFunction(() => window.ltApp.route.name === 'coins');
   const coins = await L.words(page);
-  check(tag + 'My coins says how often, and what it costs', /You opened the app 11 times today just to look\. 10 times a day are free\. After that each time costs 1 coin\./.test(coins) && /Opened the app \(number 11 that day\)/.test(coins));
+  check(tag + 'My coins says how often, and what it costs', /You opened the app on the iPad 11 times today just to look\. 10 times a day are free\. After that each time costs 1 coin\./.test(coins) && /Opened the app \(number 11 that day\)/.test(coins));
   await L.checkLayout(page, tag + 'My coins');
   await L.shot(page, tag + 'opens-coins', true);
 
   await L.unlock(page, '#/parent');
   check(tag + 'a grown-up who comes in then makes it theirs: the coin is back', (await n()) === 10 && (await balance()) === 20);
-  check(tag + 'Home says how often he opened it today', /he opened the app 10 times \(10 just to look\)/.test(await L.text(page, '#home-digest-sum')));
+  check(tag + 'Home says how often he opened it today', /he opened the app on the iPad 10 times \(10 just to look\)/.test(await L.text(page, '#home-digest-sum')));
   await page.evaluate(() => window.ltApp.go('#/parent/week'));
   await page.waitForSelector('#wk-opens');
   check(tag + 'and Week adds it up', /10/.test(await L.text(page, '#wk-opens')));
@@ -119,7 +119,27 @@ async function flow(browser, size, tag) {
   return ctx.problems;
 }
 
+/** Any other device, here one the size of a phone and one the size of a laptop: nothing is counted and nothing costs a coin. */
+async function elsewhere(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '10:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), build: "kit.must(rules.addCoins(state, { amount: 20, now })); rules.markDelivered(state); for (let i = 0; i < 10; i += 1) kit.must(rules.countOpen(state, { now }));" });
+  for (let i = 1; i <= 3; i += 1) {
+    await page.waitForTimeout(1200);
+    await L.forward(page, 20000, 1300);
+    await L.jumpTo(page, L.at(MON, `${10 + i}:00`));
+  }
+  await page.evaluate(() => window.ltApp.go('#/today'));
+  await page.click('#td-fun-chess');
+  await page.click('.sheet #td-done-fun');
+  await page.waitForTimeout(500);
+  const s = await L.state(page);
+  check(tag + 'nothing is counted, and nothing costs a coin', s.opens[MON] === 10 && !Object.keys(s.useful).length && (await L.wallet(page)).balance === 30, JSON.stringify([s.opens, s.useful]));
+  await context.close();
+  return problems;
+}
+
 L.run(async (browser) => {
-  const problems = (await Promise.all([flow(browser, L.PHONE, 'phone: '), flow(browser, L.TABLET, 'tablet: ')])).flat();
+  const problems = (await Promise.all([flow(browser, L.PHONE, 'phone: '), flow(browser, L.TABLET, 'tablet: '),
+    elsewhere(browser, L.PHONE, 'a phone: '), elsewhere(browser, { width: 1440, height: 900 }, 'a laptop: ')])).flat();
   await L.finish(browser, problems);
 });

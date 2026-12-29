@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '6100ded1f862';
+const VERSION = '57309867b5a7';
 const FILES = {
   'css/base.css': '03995769e4a62f75f5eacfd49dcafc157962b9e838d16ea4cae3468e94995cd9',
   'css/child.css': '6bea12876981daac2894decb7fff51db6db2b9baf01e0ee0fccbc465c61dbd39',
@@ -31,13 +31,13 @@ const FILES = {
   'js/defaults.js': '8c872969f82e113248b986ed4edab578ce049ebe13c064d11a0632b23d5f7dd1',
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
   'js/insight.js': 'de3c874a5bafce581bc0b614f5f3708bda3d7c4b0a99f4a4c10b25759d91afea',
-  'js/install.js': '2015fe31df5ed220f6d47e05a1001fbc7596515040ec87aaa931b0325e56a94a',
+  'js/install.js': '3ae655a2669d70f2f24e03b287f51e8f5ff92f236da817c5e385ab0f2cbe7f86',
   'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
   'js/levels.js': '71568c27f8298b04c8633c60f36fa7688277c52edd5c014900b5939144348486',
   'js/lines.js': '204fcca62ba3ca076246d18b37b514da40b11be68c7462f5c9a6721bd96eafaf',
-  'js/main.js': '3738054c360fa12b7685c39915fe4e082cb1d459fa03448defdfa3e49caf72ab',
+  'js/main.js': '4480da4385a48e4419db16c0d2b28fb73649532522723e46fa9a7d425f842073',
   'js/merge.js': '0addc2b26a3f6724aac3d9a057a5ef0d48abb705d5343ccfff8a8e6e31d9de07',
-  'js/opens.js': '960a608ca7dbf9eafe45f4a93c809e3860575d55d693b66572612327547c202a',
+  'js/opens.js': '8f00f20e5bde0ead0a30831522cbc6270de06b1ea936c8896903a60765f5352b',
   'js/pet.js': '60032134009367f0ac4655490c1b20a391d8c727568c26fde88308f6dbb357b3',
   'js/petart.js': 'a27c00481305ada2afee5337f77fa57f367cbaed5913f448dfdba8774c984b81',
   'js/pin.js': 'bbd326ec8b615e4fb693d390bbf6d6c9bcad5da5028891cba339f48544ea89d1',
@@ -49,16 +49,16 @@ const FILES = {
   'js/time.js': '1efb4cafacd3e8798bcbb1120985030a6c9e61ea5e50de6f0f7a92d71e3224e0',
   'js/ui.js': '61cba260ab7c9a97097dda3e54c9bcfd0ab69f9843278223a9b36de53882b67e',
   'js/update.js': 'be143679ea2ea408b301bf543ee44f0693a27240ff2815e0f96a3e51c475110b',
-  'js/views/coins.js': 'ff2328afcc54d861b5a96994a2b306f9d230d6637560989a01370bd192e6fbda',
+  'js/views/coins.js': 'b305a0f3271ce9453011b49f4490ec7619cb6ee6be966f61bbbafec509696f67',
   'js/views/goodnight.js': '19ca997c248a4ba85c5a1d245c9918233ad40e2b408a39179a2fa735a38b1ccd',
   'js/views/monsters.js': '728d913eaa93563466809f0f7f94f7dd18fb5035f43e0b6a8743dd22cfbf2915',
-  'js/views/parent-home.js': '9e0c2f31a45d32a3558dc59a7c61331a32c2aaaaa2068a353c5040315975fa11',
+  'js/views/parent-home.js': 'e40233cf6fd1d649846bb87d8c5d4af97f6b8a5109d3ef8252614136252bcd4f',
   'js/views/parent-kids.js': 'fbb5e7b563382387a8649cb7402a01c61c147c3460dd3bc6b58ab3d101ad0f95',
   'js/views/parent-rewards.js': '484d88d6dcd8317f064688917e5b086dd3a4119c99f36d0c0b5c78bc9877b965',
-  'js/views/parent-settings.js': '266ed6c5ea48a9b4e01484f0a5d0a33556da0d5787afb05891b793d4f7283f0f',
+  'js/views/parent-settings.js': '38d2146702e7188224c3d3160d1e5a472dc0b9dbada365724abffa4f6aed8876',
   'js/views/parent-sync.js': '0ab87f37637e667af238e5c2b822ca813abf4b5c15d509a3ecae9050aa5a0a91',
   'js/views/parent-tasks.js': '3fdf4925d1a88db026b54b442b18d1bf106336848a56a67904507566be236568',
-  'js/views/parent-week.js': '21a3a01e04cfbd321de1c82b79955e59039a69ca5063f4613ef1ce2f75dc3ee5',
+  'js/views/parent-week.js': 'b711e7c7db58f1e0789b96dd9495a5da7ca07cfeb4256a80427ddd6fcd0223bd',
   'js/views/pet.js': '86f6ddeebf7a1e2340f78b8fd23846ebce642ee57f5651ac1a021248ff52ed6d',
   'js/views/pinpad.js': '52de07afc81647e31e1b893d6e7b765c6da6c101edf022673528d44f4ce3ae21',
   'js/views/setup.js': '801f6c3d8556c4510a572a69b067ca702295a4055332554957357adcfc44795e',

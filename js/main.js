@@ -535,6 +535,7 @@ function syncFromStorage() {
 
 // How often he opens the app himself (opens.js).
 const opens = createOpens({
+  counts: install.isIpad(),
   kid: () => engine.kids.id(),
   now: () => Date.now(),
   busy: () => !!(app.state && app.state.timer),
