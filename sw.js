@@ -7,10 +7,10 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '57309867b5a7';
+const VERSION = 'e2a9ae81fe41';
 const FILES = {
   'css/base.css': '03995769e4a62f75f5eacfd49dcafc157962b9e838d16ea4cae3468e94995cd9',
-  'css/child.css': '6bea12876981daac2894decb7fff51db6db2b9baf01e0ee0fccbc465c61dbd39',
+  'css/child.css': '0d7af56df7c7dca3605cd7033f3da8a57f7a5230bc940a18582d4fb21d31f51c',
   'css/more.css': '477e469709cd679bf6279c89af00bb1426b030eaf49f3d52ec16dfd43d027551',
   'css/parent.css': 'a97485531b30a7f4d6913c8c058814c6de57f5af918998b17fc054406817ccf9',
   'css/pet.css': 'a73c5f6b697df200f1a88085069efd6d230c0bb168031e776dba49564554bf4a',
@@ -30,7 +30,7 @@ const FILES = {
   'js/chess.js': '7b469ebff4fdc4c0735111c820577494ca92c24702d4770509670a5a75606c21',
   'js/defaults.js': '8c872969f82e113248b986ed4edab578ce049ebe13c064d11a0632b23d5f7dd1',
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
-  'js/insight.js': 'de3c874a5bafce581bc0b614f5f3708bda3d7c4b0a99f4a4c10b25759d91afea',
+  'js/insight.js': 'ca12b51b9e750bff4b17bcd88c0a9ad8ab709350b6a9ae7ca1bb5bda3c95eefb',
   'js/install.js': '3ae655a2669d70f2f24e03b287f51e8f5ff92f236da817c5e385ab0f2cbe7f86',
   'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
   'js/levels.js': '71568c27f8298b04c8633c60f36fa7688277c52edd5c014900b5939144348486',

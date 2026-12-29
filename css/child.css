@@ -270,6 +270,10 @@
   padding: 2px var(--s-1) 0;
   font-size: var(--fs-l);
 }
+/* One question alone has the whole width. */
+.td-ln__title + :last-child {
+  grid-column: 1 / -1;
+}
 .td-ln__item {
   display: flex;
   flex-direction: column;

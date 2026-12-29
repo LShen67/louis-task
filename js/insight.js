@@ -95,7 +95,9 @@ export function weekSummary(state, monday) {
  * -> { ok, taskIds, text }
  */
 export function weekLine(state, now) {
-  const rows = taskStats(state, now).filter((r) => r.kind === 'must' && r.last7.of >= 3);
+  // Over the last 7 days, or over 14 for a card that is on for a few days of the week only.
+  const rows = taskStats(state, now).filter((r) => r.kind === 'must' && (r.last7.of >= 3 || r.of14 >= 4))
+    .map((r) => ({ ...r, last7: r.last7.of >= 3 ? r.last7 : { done: r.done14, of: r.of14, text: `${r.done14} of the last ${r.of14} scheduled days` } }));
   if (!rows.length) return { ok: true, taskIds: [], text: 'It is too early to say how the tasks are going. Look again in a few days.' };
   const low = rows.filter((r) => r.last7.done * 2 < r.last7.of)
     .sort((a, b) => a.last7.done / a.last7.of - b.last7.done / b.last7.of).slice(0, 2);
@@ -438,7 +440,8 @@ export function flags(state, now) {
         text: `"${row.name}" looks ready to graduate: done on ${row.pct10}% of its days, and ${row.lastTwenty.solo} of the last 20 by himself.`,
       });
     }
-    const low = age >= 14 && used14 >= 7 && row.of14 >= 5 && row.done14 / row.of14 < 0.5;
+    // The Fun shelf is his to use or not.
+    const low = row.kind === 'must' && age >= 14 && used14 >= 7 && row.of14 >= 5 && row.done14 / row.of14 < 0.5;
     if (row.kind !== 'focus' && (row.tricky14 >= 3 || low)) {
       out.push({
         id: `hard:${row.taskId}`, kind: 'hard', taskId: row.taskId,

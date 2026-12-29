@@ -519,3 +519,18 @@ test('insight: days on which "Outside time" never showed up are not held against
   const cells = insight.weekView(state, MON, now).rows.find((r) => r.taskId === 'outside').cells.map((c) => c.status);
   assert.deepEqual(cells, ['blank', 'off', 'off', 'off', 'solo', 'off', 'off']);
 });
+
+test('insight: Week and Home agree about a card that is on for a few days of the week', () => {
+  const state = setup({ tasksOn: ['brush-am', 'puzzles', 'chess', 'bed'] });
+  for (let i = 0; i < 16; i += 1) {
+    const day = addDays(MON, i);
+    ok(rules.tick(state, at(day, '07:00')));
+    ok(rules.completeTask(state, { taskId: 'brush-am', how: 'solo', already: true, now: at(day, '07:10') }));
+  }
+  const now = at(addDays(MON, 15), '19:00');               // a Tuesday: only Saturday and Sunday in the last 7 days
+  const line = insight.weekLine(state, now);
+  assert.deepEqual([line.ok, line.taskIds], [false, ['puzzles']]);
+  assert.match(line.text, /\(0 of the last \d scheduled days\)/);
+  const hard = insight.flags(state, now).filter((f) => f.kind === 'hard').map((f) => f.taskId);
+  assert.deepEqual(hard, ['puzzles'], 'the Fun shelf is his to use or not');
+});
