@@ -125,7 +125,7 @@ export function weekdayChips(opts) {
  */
 export function reasonPicker(opts) {
   const o = opts || {};
-  let picked = null;
+  let picked = o.picked && (o.chips || []).some((c) => c.id === o.picked && !c.disabled) ? o.picked : null;
   const buttons = [];
   const input = ui.textInput({
     id: (o.idPrefix || 'reason') + '-typed', maxLength: o.max || 60, placeholder: o.placeholder || 'Or type your own',
@@ -141,7 +141,7 @@ export function reasonPicker(opts) {
   const chips = h('div.chips');
   for (const c of o.chips || []) {
     const b = ui.chip(c.text + (c.disabled && c.hint ? ' (' + c.hint + ')' : ''), {
-      disabled: !!c.disabled, id: (o.idPrefix || 'reason') + '-' + c.id,
+      disabled: !!c.disabled, on: picked === c.id, id: (o.idPrefix || 'reason') + '-' + c.id,
       onClick: () => {
         picked = picked === c.id ? null : c.id;
         for (const other of buttons) other.setAttribute('aria-pressed', other === b && picked !== null ? 'true' : 'false');

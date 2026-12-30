@@ -236,6 +236,8 @@ async function week(page, tag) {
   const lifetimeBefore = (await L.wallet(page)).lifetime;
   await page.click('#wk-undo-brush-am');
   await page.waitForSelector('#undo-save');
+  check(tag + '"Tapped by mistake" is picked already', (await page.getAttribute('#undo-mistake', 'aria-pressed')) === 'true');
+  await page.click('#undo-mistake');
   await page.click('#undo-save');
   check(tag + 'a correction needs a reason', /Pick one of the reasons/.test(await L.text(page, '.sheet')));
   await page.click('#undo-mistake');
@@ -437,8 +439,50 @@ async function locks(page, tag) {
   await L.checkInvariants(page, tag + 'at the end');
 }
 
+/** Undo on Home, next to each task he ticked: paid, waiting for a check, an eye break, and yesterday's. */
+async function undoOnHome(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at('2027-01-05', '16:30') }));
+  await L.seed(page, { start: L.at('2027-01-04', '06:45'), build: `kit.doTask(state, 'chess', '2027-01-04', '15:00'); rules.tick(state, kit.at('2027-01-05', '07:00'));
+    kit.doTask(state, 'brush-am', '2027-01-05', '07:10', 'reminded'); kit.doTask(state, 'piano', '2027-01-05', '15:30'); kit.doTask(state, 'maths', '2027-01-05', '16:00');
+    kit.focus(state, kit.at('2027-01-05', '16:02')); rules.markDelivered(state);` });
+  await L.unlock(page, '#/parent');
+  const balance = async () => (await L.wallet(page)).balance;
+  const undo = async (id, save) => {
+    await page.click('#home-undo-' + id);
+    await page.waitForSelector(save);
+    await page.waitForTimeout(350);
+    await page.click(save);
+    await page.waitForFunction(() => !document.querySelector('.sheet'));
+  };
+  check(tag + 'each task he ticked today has an Undo', (await page.locator('.pa-did__undo').count()) === 4);
+  await L.checkLayout(page, tag + 'Home with Undo');
+  await L.shot(page, tag + 'home-undo', true);
+  const was = await balance();
+  await undo('piano', '#undo-save');
+  let s = await L.state(page);
+  const last = s.ledger[s.ledger.length - 1];
+  check(tag + 'two taps undo a task: its coins go back, with the reason in his history', !s.days['2027-01-05'].ticks.piano && last.type === 'correction' && last.reason === 'Tapped by mistake' && (await balance()) === was + last.amount && last.amount < 0);
+  check(tag + 'and it is off the list', (await page.locator('#home-undo-piano').count()) === 0);
+  await undo('focus', '#undo-save');
+  await page.click('#home-undo-maths');
+  await page.waitForTimeout(350);
+  check(tag + 'one that waits for a check is sent back', /not yet/i.test(await L.text(page, '.sheet')));
+  await page.click('#notyet-save');
+  await page.waitForFunction(() => !document.querySelector('.sheet'));
+  s = await L.state(page);
+  check(tag + 'nothing of it waits any more, and the eye break is gone', !s.days['2027-01-05'].ticks.maths && !s.days['2027-01-05'].ticks.focus && (await L.wallet(page)).pending === 0);
+  await page.locator('.pa-seg-day [data-value="yesterday"]').click();
+  await undo('chess', '#undo-save');
+  check(tag + "yesterday's can be undone too", !(await L.state(page)).days['2027-01-04'].ticks.chess && (await balance()) === 10);
+  await L.checkInvariants(page, tag + 'undo on Home');
+  await context.close();
+  return problems;
+}
+
 L.run(async (browser) => {
-  const problems = [];
+  const problems = (await Promise.all([
+    undoOnHome(browser, L.PHONE, 'phone: '), undoOnHome(browser, { width: 820, height: 1180 }, 'iPad: '), undoOnHome(browser, { width: 320, height: 600 }, 'small phone: '),
+  ])).flat();
   for (const size of [['phone: ', L.PHONE], ['tablet: ', L.TABLET]]) {
     const tag = size[0];
     const ctx = await L.open(browser, Object.assign({}, size[1], { time: L.at(TUE, '17:45') }));

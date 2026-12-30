@@ -202,12 +202,13 @@ export function openReport(app, monday) {
 // Fix a day: add a missed tick, rest day, undo an entry, star to tick
 // ---------------------------------------------------------------------------
 
-function openUndoEntry(app, entry) {
+/** Takes back a task he ticked. Also from the list on Home. */
+export function openUndoEntry(app, entry) {
   const err = formError('undo-error');
   // "Have another go" is only true while he can still tick the card himself.
   const again = canTickAgain(app.state, { taskId: entry.taskId, day: entry.day, now: app.now() });
   const reason = reasonPicker({
-    idPrefix: 'undo', max: LIMITS.reason, placeholder: 'Or type a short reason',
+    idPrefix: 'undo', picked: 'mistake', max: LIMITS.reason, placeholder: 'Or type a short reason',
     chips: CORRECTION_REASONS.filter((r) => again || r.id !== 'not-finished').map((r) => ({ id: r.id, text: r.text })),
   });
   ui.sheet({

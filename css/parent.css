@@ -661,23 +661,30 @@
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s-2);
+  gap: 0 var(--s-2);
   min-height: 40px;
-  padding: 4px 0;
+  padding: 6px 0;
 }
 .pa-did__row + .pa-did__row {
   border-top: 1px solid var(--line);
 }
 .pa-did__icon {
+  grid-row: 1 / span 2;
   font-size: 22px;
   text-align: center;
 }
 .pa-did__name {
+  grid-column: 2;
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+.pa-did__undo {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
 .pa-did__how {
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   gap: 6px;

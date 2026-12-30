@@ -44,7 +44,7 @@ to the home screen of a tablet, phone or Chromebook.
   game of chess" by itself, once a day, up to six days back. A card a grown-up has undone stays undone.
 - **The week in words.** What he did by himself, what took a reminder, what was left out, and the weeks before it, to read,
   copy into a message or print (Grown-ups, Week; from Monday to Wednesday also on Home).
-- **Grown-ups.** Behind a 4-digit PIN: approve what waits for a check, mark tickets as given, add coins or give a surprise bonus, edit tasks and
+- **Grown-ups.** Behind a 4-digit PIN: approve what waits for a check, mark tickets as given, undo a task he ticked, add coins or give a surprise bonus, edit tasks and
   rewards, see the week (one line on what is worth a look, and numbers for a task when you tap it), change settings, and
   export or import a backup.
 

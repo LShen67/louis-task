@@ -6,12 +6,12 @@ import * as ui from '../ui.js';
 import { GROWNUP_BONUS_CHOICES, LIMITS, MAX_GIFT } from '../defaults.js';
 import {
   today, waitingList, approve, approveAll, notYet, canTickAgain, bonusReasons, grownupBonus, grownupBonusWeek,
-  addCoins, lastAdded, takeBackAdded,
+  addCoins, lastAdded, takeBackAdded, correctableList,
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { potOf } from '../levels.js';
 import { digest, flags, reportDue } from '../insight.js';
-import { openReport } from './parent-week.js';
+import { openReport, openUndoEntry } from './parent-week.js';
 import { addDays, isGoodnight } from '../time.js';
 import { formError, reasonPicker, item, priceControl } from './pinpad.js';
 import { ticketItem, wishItem } from './parent-rewards.js';
@@ -164,12 +164,25 @@ function digestCard(app, mem, day) {
       h('p.pa-say__words', null, sentence)));
 
   if (dg.did.length) {
+    const fixable = correctableList(app.state, app.now()).filter((e) => e.day === which);
+    const waits = waitingList(app.state);
+    // Undo for each task: the coins come back, or, while it waits for a check, there are none to take. Of eye breaks, the last one.
+    const undo = (entry) => {
+      const paid = fixable.find((e) => (entry.kind === 'focus' ? e.taskId === entry.taskId : e.tickId === entry.tickId));
+      const waiting = paid ? null : waits.find((e) => e.tickId === entry.tickId);
+      if (!paid && !waiting) return null;
+      return ui.button('Undo', {
+        kind: 'ghost', small: true, id: 'home-undo-' + entry.taskId, label: 'Undo ' + entry.name, class: 'pa-did__undo',
+        onClick: () => (paid ? openUndoEntry(app, paid) : openNotYet(app, waiting)),
+      });
+    };
     card.append(h('ul.pa-did', { id: 'home-did' }, dg.did.map((entry) => {
       const [mark, words] = markFor(entry);
       return h('li.pa-did__row', null,
         h('span.emoji.pa-did__icon', { 'aria-hidden': 'true' }, entry.icon),
         h('span.pa-did__name', null, entry.name + (entry.variant === 'mini' ? ' (mini)' : '')),
-        h('span.pa-did__how', null, h('span.pa-did__mark', { 'aria-hidden': 'true' }, mark), words));
+        h('span.pa-did__how', null, h('span.pa-did__mark', { 'aria-hidden': 'true' }, mark), words),
+        undo(entry));
     })));
   }
   if (dg.skipped.length) {
