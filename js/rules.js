@@ -14,7 +14,7 @@ import {
   CORRECTION_REASONS, FOCUS_ACTIVITIES, LIMITS, NAMED_TASKS, GENTLE_TASKS,
   FREE_OPENS, OPEN_PRICE, OPEN_DAYS, ALL_DONE_BONUS, SUN_CHEST_BONUS, SUN_CHEST_EVERY, GRADUATION_BONUS, GROWNUP_BONUS_CHOICES, MAX_GIFT,
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
-  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_TIMED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
+  REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_TIMED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, CHESS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
   appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
@@ -2471,6 +2471,12 @@ export function sanitize(input, now) {
   }
   for (const x of from < 8 ? tasks : []) {
     if (x.coins === COINS_BEFORE[x.id] && !x.coinsNext) x.coins = libById.get(x.id).coins;
+  }
+  // A game of chess pays less from now on. One from an earlier day (Lichess is asked six days back) pays what it said then.
+  const chess = from < 16 ? tasks.find((x) => x.id === 'chess' && x.coins === CHESS_BEFORE && !x.coinsNext) : null;
+  if (chess) {
+    if (!chess.coinsPrevUntil) Object.assign(chess, { coinsPrev: CHESS_BEFORE, coinsPrevUntil: addDays(laterDay(dayKey(when), m.lastSeenDay), -1) });
+    chess.coins = libById.get('chess').coins;
   }
   for (const x of from < 7 ? tasks.filter((y) => ['piano', 'violin'].includes(y.id)) : []) {
     if (x.timer.type !== 'music' || x.timer.fullMinutes !== MUSIC_BEFORE.fullMinutes || x.timer.miniMinutes !== MUSIC_BEFORE.miniMinutes) continue;

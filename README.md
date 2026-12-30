@@ -28,7 +28,7 @@ to the home screen of a tablet, phone or Chromebook.
 - **My Pet.** One of his monsters is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
   teatime. Stars by himself and food together make it grow, and every new size brings a trick. He chooses its colour,
   hats, clothes, room and toys, and can send it to the playground or to the nursery for an hour. At the nursery it learns a new trick. Coins he earns also bring eggs that hatch into more monsters: the first on day one, then each
-  one takes longer than the one before, and all twelve take about half a year. From Size 2 on it also has five hearts: one goes each
+  one takes longer than the one before, and all twelve take more than half a year. From Size 2 on it also has five hearts: one goes each
   morning, and a trip to the playground or the nursery makes it happy again. A hungry pet asks for a
   snack and does no tricks until it has eaten; it never gets ill, shrinks or runs away. A grown-up can switch hunger off.
 - **Shop.** His goal, and what he can get now; everything else is behind "See all". Coins swap for a golden ticket for a

@@ -15,7 +15,7 @@ export const MAX_TASK_COINS = 100;
 
 /** Lifetime coins that bring an egg each (kept as floors 1 to 11, with a flag for every further 1,000). */
 // Coins earned that bring an egg. The first comes on day one; each one after that takes 500 coins more than the one before,
-// so a new monster is an event: about every two weeks at first, about one a month later, and the twelfth after half a year.
+// so a new monster is an event: about every two weeks at first, about one a month later, and the twelfth after more than half a year.
 export const FLOORS = [50, 500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500, 27500];
 /** Where the eggs were before, when all twelve monsters came in about two months. */
 export const FLOORS_BEFORE = [50, 200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8000];
@@ -387,7 +387,7 @@ export function taskLibrary() {
       past: 'rested your eyes',
       active: true,
     }),
-    task('chess', 'Play a game of chess', '♟️', 'fun', 'any', 50, {
+    task('chess', 'Play a game of chess', '♟️', 'fun', 'any', 25, {
       doneMeans: 'One whole game, win, lose or draw.',
       why: 'You chose a game. Every game teaches you something.',
       past: 'played a game of chess',
@@ -469,6 +469,8 @@ export function taskLibrary() {
 export const CUTLERY_BEFORE = 'Use knife and fork';
 /** What these paid before. A saved card that still pays this gets the present coins. */
 export const COINS_BEFORE = { chess: 10, play: 10 };
+/** And for some days in December 2026 a game of chess paid this. */
+export const CHESS_BEFORE = 50;
 /** What the bedtime card was called before, when it was off at first. One with this name gets the present card, switched on. */
 export const BED_BEFORE = 'In bed on time';
 /** For a short time the bedtime card said the lights-out time from Settings, whatever that was. */
@@ -513,7 +515,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 15;
+export const REWARD_SET = 16;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

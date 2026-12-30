@@ -45,11 +45,11 @@ async function setupSteps(page, o) {
   await page.waitForSelector('#su-list-mine');
   check(o.tag + '"My list" is preselected', (await page.getAttribute('#su-list-mine', 'aria-pressed')) === 'true');
   const three = await L.words(page);
-  check(o.tag + 'step 3 names both lists with their typical day', /About 140 coins on a typical day/.test(three) && /About 100 coins on a typical day/.test(three));
+  check(o.tag + 'step 3 names both lists with their typical day', /About 120 coins on a typical day/.test(three) && /About 80 coins on a typical day/.test(three));
   if (o.gentle) {
     await page.click('#su-list-gentle');
     await page.waitForFunction(() => document.querySelector('#su-list-gentle').getAttribute('aria-pressed') === 'true');
-    check(o.tag + 'Gentle start: six cards on, typical day about 100', /On from day one \(6\)/.test(await L.words(page)) && /about 100 coins/.test((await L.text(page, '#su-typical')) || ''));
+    check(o.tag + 'Gentle start: six cards on, typical day about 80', /On from day one \(6\)/.test(await L.words(page)) && /about 80 coins/.test((await L.text(page, '#su-typical')) || ''));
   } else {
     check(o.tag + 'My list: twelve cards on, three extras off', /On from day one \(12\)/.test(three) && /Extras, off for now \(3\)/.test(three));
   }
@@ -60,7 +60,7 @@ async function setupSteps(page, o) {
   // Step 4: the starter shop with its time-to-earn lines.
   await page.waitForSelector('#su-finish');
   const four = await L.words(page);
-  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 100 : 140) + ' coins a day').test(four) && /if he saves a third/.test(four) && /His pet: food, colours, hats, rooms and toys/.test(four));
+  check(o.tag + 'step 4 shows the starter shop with estimates', new RegExp('At about ' + (o.gentle ? 80 : 120) + ' coins a day').test(four) && /if he saves a third/.test(four) && /His pet: food, colours, hats, rooms and toys/.test(four));
   await L.checkLayout(page, o.tag + 'setup step 4');
   await L.shot(page, o.tag + 'setup-4', true);
   await page.click('#su-finish');
@@ -193,7 +193,7 @@ L.run(async (browser) => {
     check(o.tag + 'in the morning the welcome is waiting', true);
     await welcome(page, o);
     const s = await L.state(page);
-    check(o.tag + 'Gentle start prices the shop for a typical day of 100', s.shop.rewards.find((r) => r.id === 'r-outing').price === 1800 && s.shop.rewards.filter((r) => r.shelf === 'hat').every((r) => r.price === 30));
+    check(o.tag + 'Gentle start prices the shop for a typical day of 80', s.shop.rewards.find((r) => r.id === 'r-outing').price === 1440 && s.shop.rewards.filter((r) => r.shelf === 'hat').every((r) => r.price === 30));
     check(o.tag + 'the companion greets him by his typed name, as text', /<b>Sam<\/b>/.test((await L.text(page, '[data-td-bubble]')) || '') && (await page.locator('[data-td-bubble] b').count()) === 0);
     await L.checkInvariants(page, o.tag + 'after the first run');
     problems.push(...ctx.problems);

@@ -68,7 +68,7 @@ test('defaults: every library task is as it is meant to be', () => {
   assert.deepEqual(row('violin'), ['🎻', 15, 'afternoon', 'must', 'trust', 'daily', 'music']);
   assert.deepEqual(row('puzzles'), ['🧩', 15, 'afternoon', 'must', 'trust', 'weekdays', 'none']);
   assert.deepEqual(row('focus'), ['👀', 10, 'any', 'focus', 'trust', 'daily', 'focus']);
-  assert.deepEqual(row('chess'), ['♟️', 50, 'any', 'fun', 'trust', 'daily', 'none']);
+  assert.deepEqual(row('chess'), ['♟️', 25, 'any', 'fun', 'trust', 'daily', 'none']);
   assert.deepEqual(row('play'), ['🤝', 15, 'any', 'fun', 'trust', 'daily', 'none']);
   assert.deepEqual(row('brush-pm'), ['🦷', 10, 'evening', 'must', 'trust', 'daily', 'brush']);
   assert.deepEqual(row('ready'), ['👕', 10, 'morning', 'must', 'trust', 'weekdays', 'none']);
