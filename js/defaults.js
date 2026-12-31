@@ -515,7 +515,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 19;
+export const REWARD_SET = 20;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -596,10 +596,14 @@ export function newerShop(shop, setupDone) {
     const room = SHELVES.find((x) => shop.rewards.filter((r) => r.active && r.shelf === x.id).length < shelfRoom(x.id));
     shop.rewards.push({ ...WATCH, shelf: room ? room.id : WATCH.shelf, active: !!room });
   }
-  if (from < 19) {
-    // Asked for by the family that added it: a whole day out had been priced like a swim. Also when it is his goal, on any
-    // shelf, however it is spelled (Pepper, Papa, Pepa), and whatever smaller price it had.
-    for (const r of shop.rewards) if (/\bp[aeiou]p+(a|ar|er|y)?[\s-]*pig/i.test(String(r.name)) && r.price < 8000) r.price = 8000;
+  if (from < 20) {
+    // Asked for by the family that added it: a whole day out is a big goal, not a small treat. Found on any shelf, however
+    // it is spelled (Pepper, Papa, Pepa). Its price went up first, from whatever smaller one it had, and only once.
+    for (const r of shop.rewards) {
+      if (!/\bp[aeiou]p+(a|ar|er|y)?[\s-]*pig/i.test(String(r.name))) continue;
+      if (from < 19 && r.price < 8000) r.price = 8000;
+      r.shelf = 'big';
+    }
   }
   shop.set = REWARD_SET;
 }
