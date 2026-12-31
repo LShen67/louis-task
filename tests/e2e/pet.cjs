@@ -136,7 +136,7 @@ async function screenTime(browser) {
   await L.seed(page, { start: L.at(MON, '06:45'), fresh: true, hash: '#/shop', build: COINS(600) });
   await page.click('#sh-all');
   const names = await page.$$eval('.sh-card__name', (els) => els.map((e) => e.textContent));
-  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Food you choose (KFC, hot chocolate or your own idea)|Go swimming together|Junior parkrun together|Family outing you choose|Museum you choose (Natural History, Science, Transport)|Design your own logo for this app|A whole day for just us two, planned by you|A trip to the seaside', names.join('|'));
+  check('the shop for a new family: short screen time, and things to do together later', names.join('|') === '10 minutes of screen time|Wear my watch for the day|Outdoor walk together|Go for a run together|Choose the family film|Chess night where you set the rules|Food you choose (KFC, hot chocolate or your own idea)|Go swimming together|Junior parkrun together|Family outing you choose|Museum you choose (Natural History, Science, Transport)|Design your own logo for this app|A whole day for just us two, planned by you|A trip to the seaside', names.join('|'));
   check('it says how often', /Up to 2 a day/.test(await L.text(page, '[data-reward="r-screen"]')));
   for (let i = 0; i < 2; i += 1) {
     await page.click('#sh-get-r-screen');
@@ -171,6 +171,37 @@ async function screenTime(browser) {
 }
 
 /** Clothes and trips from the Shop. */
+/** A day with his watch: seen in the Shop all week, to be had on Saturday and Sunday. */
+async function watchDay(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at('2027-01-08', '16:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), fresh: true, hash: '#/shop', build: COINS(300) });
+  await L.clearMoment(page);
+  const row = () => L.text(page, '[data-reward="r-watch"]');
+  const open = async () => { if (!(await page.locator('[data-reward="r-watch"]').count())) await page.click('#sh-all'); };
+  await open();
+  check(tag + 'on a Friday it says when', /Wear my watch for the day/.test(await row()) && /Only on Saturday and Sunday\./.test(await row()) && (await page.locator('#sh-get-r-watch').count()) === 0, await row());
+  await L.jumpTo(page, L.at('2027-01-09', '09:00'));
+  await L.clearMoment(page);
+  await page.evaluate(() => window.ltApp.go('#/shop'));
+  await page.waitForTimeout(300);
+  await open();
+  check(tag + 'on Saturday he can get it', (await page.locator('#sh-get-r-watch').count()) === 1 && /Saturday and Sunday, once a day/.test(await row()), await row());
+  await L.checkLayout(page, tag + 'the Shop with the watch');
+  await L.shot(page, tag + 'watch', true);
+  const before = (await L.wallet(page)).balance;
+  await page.click('#sh-get-r-watch');
+  await page.waitForTimeout(400);
+  await page.click('#sh-yes');
+  await page.waitForTimeout(500);
+  check(tag + 'for 100 coins', (await L.wallet(page)).balance === before - 100 && (await L.state(page)).shop.tickets.some((t) => t.rewardId === 'r-watch' && t.state === 'waiting'));
+  await L.closeSheets(page);
+  await L.unlock(page, '#/parent/rewards');
+  check(tag + 'a grown-up sees the days in Rewards', /Wear my watch for the day[^]*Saturday and Sunday/.test(await L.words(page)));
+  await L.checkInvariants(page, tag + 'the watch');
+  await context.close();
+  return problems;
+}
+
 async function shopping(browser, size, tag) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00'), motion: 'no-preference' }));
   await L.seed(page, { start: L.at(MON, '06:45'), build: "kit.must(rules.addCoins(state, { amount: 300, now }));" });
@@ -348,6 +379,7 @@ async function olderDevice(browser) {
 
 L.run(async (browser) => {
   const jobs = [
+    () => watchDay(browser, L.PHONE, 'phone: '), () => watchDay(browser, { width: 820, height: 1180 }, 'iPad: '),
     () => happy(browser, L.PHONE, 'phone: '), () => happy(browser, { width: 820, height: 1180 }, 'iPad: '), () => happy(browser, { width: 320, height: 600 }, 'small phone: '),
     () => feeding(browser, L.PHONE, 'phone: '), () => looks(browser, { width: 360, height: 740 }, 'narrow phone: '),
     () => feeding(browser, L.TABLET, 'tablet: '), () => looks(browser, { width: 820, height: 1180 }, 'iPad: '),

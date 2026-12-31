@@ -13,6 +13,7 @@ to the home screen of a tablet, phone or Chromebook.
   timer (teeth, music practice, the "look far away" eye break) run the timer first,
   or he taps "I have already done it" and the coins land at once. "Outside time" shows up once he has done three other
   tasks that day.
+- **A day with his watch.** In the Shop, 100 coins for a day, on Saturday and Sunday only.
 - **Savings pot.** In My coins he can put coins aside and take them out again at any time. For every 50 that stay in for a
   whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal.
 - **In bed by 8:30.** That time is on the card itself, whenever the lights go out. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.

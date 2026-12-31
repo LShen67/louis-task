@@ -246,7 +246,7 @@ test('older data: the pet, the eating card and the present rewards are brought i
   assert.deepEqual(state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id.replace(/^R\d+$/, 'theirs'), r.shelf, r.price]), [
     ['r-screen', 'today', 50], ['r-film', 'week', 400], ['r-chess-night', 'week', 400], ['r-outing', 'big', 1800], ['theirs', 'week', 100],
     ['r-walk', 'week', 200], ['r-swim', 'big', 800], ['r-food', 'big', 600], ['r-parkrun', 'big', 1000], ['r-museum', 'big', 1800], ['r-day', 'big', 4000], ['r-seaside', 'big', 7500],
-    ['r-logo', 'big', 2500],
+    ['r-logo', 'big', 2500], ['r-watch', 'today', 100],
   ]);
   assert.equal(by['r-run'].active, false, 'the shelf already holds four, one of them theirs: this one waits, switched off');
   for (const id of ['r-friend', 'r-music', 'r-story', 'r-game', 'r-show', 'r-make', 'r-book', 'r-set']) assert.equal(by[id].active, false, id);
@@ -289,7 +289,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 16);
+  assert.equal(read.state.shop.set, 17);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;
@@ -325,7 +325,7 @@ test('older data: from the second list, only the friend goes and the newer ones 
   const plain = second();
   assert.deepEqual(plain.notes, []);
   const on = plain.state.shop.rewards.filter((r) => r.active && r.shelf !== 'hat').map((r) => [r.id, r.price]);
-  assert.deepEqual(on, [['r-screen', 60], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1980], ['r-walk', 220], ['r-run', 220], ['r-swim', 880],
+  assert.deepEqual(on, [['r-screen', 60], ['r-watch', 100], ['r-film', 440], ['r-chess-night', 440], ['r-outing', 1980], ['r-walk', 220], ['r-run', 220], ['r-swim', 880],
     ['r-food', 660], ['r-parkrun', 1100], ['r-museum', 1980], ['r-day', 4400], ['r-seaside', 8250], ['r-logo', 2750]]);
   checkInvariants(plain.state, at(MON, '08:00'));
   // What he is saving for stays, at its price. What a grown-up switched off or repriced stays as it is.

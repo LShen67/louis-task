@@ -86,6 +86,7 @@ function rewardRow(app, item) {
   let sub = null;
   if (rests) sub = item.limitText;
   else if (item.isGoal) sub = 'My goal';
+  else if (item.weekend) sub = 'Saturday and Sunday' + (item.perDay === 1 ? ', once a day' : '');
   else if (item.perDay) sub = item.perDay === 1 ? 'Once a day' : 'Up to ' + item.perDay + ' a day';
   return h('button.sh-row', {
     type: 'button', id: (item.canBuy ? 'sh-get-' : 'sh-see-') + item.id, dataset: { reward: item.id },
@@ -121,7 +122,7 @@ function nowSection(app, v) {
   const sec = ui.section('You can get now', petRow(app));
   if (can.length) sec.append(rows(app, can.slice(0, NOW_SHOWN)));
   else {
-    const near = all.filter((x) => x.toGo > 0).sort((a, b) => a.toGo - b.toGo)[0];
+    const near = all.filter((x) => x.toGo > 0 && !x.limitText).sort((a, b) => a.toGo - b.toGo)[0];
     if (near) sec.append(h('p.sh-near', null, 'Next: ' + near.name + '. ' + ui.fmt(near.toGo) + ' to go.'));
   }
   return sec;

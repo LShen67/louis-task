@@ -1,7 +1,7 @@
 // Louis Task: the rewards shop. Tickets, hats, the pinned goal, wishes, and the small economy check.
 // Pure: no clock, no storage, no page. Every function is given "now" when it needs the time.
 
-import { toDate, addDays, shopIsOpen, parts, fmtHm, diffDays, dayKey, minutesOf } from './time.js';
+import { toDate, addDays, shopIsOpen, parts, fmtHm, diffDays, dayKey, minutesOf, weekdayOf } from './time.js';
 import {
   MIN_COINS, HATS, SHELVES, LIMITS, MAX_OPEN_WISHES, shelfRoom, UNDO_MINUTES,
   appDay, nextId, addEntry, cleanText, fmtCoins, fail, done, coinsOn, countsAsEarned, oneScarf,
@@ -229,7 +229,7 @@ export function shopView(state, now, opts) {
     return {
       id: r.id, name: r.name, icon: r.icon, shelf: r.shelf, price: r.price,
       canAfford, toGo: Math.max(0, r.price - balance),
-      perDay: r.perDay || null, leftToday: limit.left, limitText: limit.message,
+      perDay: r.perDay || null, weekend: !!r.weekend, leftToday: limit.left, limitText: limit.message,
       canBuy: open && canAfford && !limit.reason,
       isGoal: r.id === goalId,
       estimate: estimate(r.price, typical),
@@ -286,12 +286,14 @@ export function shopView(state, now, opts) {
  * -> { left, reason, message }   (left: how many more today, null without a limit; reason: null when he can get one)
  */
 function dayLimit(state, reward, day) {
+  if (reward.weekend && ![0, 6].includes(weekdayOf(day))) return { left: 0, reason: 'weekend', message: 'Only on Saturday and Sunday.' };
   if (!reward.perDay) return { left: null, reason: null, message: '' };
   const mine = state.shop.tickets.filter((t) => t.rewardId === reward.id && t.state !== 'returned');
   const today = mine.filter((t) => dayKey(new Date(t.boughtAt)) === day).length;
   const left = Math.max(0, reward.perDay - today);
   if (left === 0) return { left, reason: 'day-limit', message: 'That is all for today. More tomorrow.' };
-  if (mine.filter((t) => t.state === 'waiting').length >= reward.perDay) {
+  // Sunday's does not wait until Saturday's has been marked as given.
+  if (!reward.weekend && mine.filter((t) => t.state === 'waiting').length >= reward.perDay) {
     return { left, reason: 'use-first', message: 'Use the ones in your ticket pocket first.' };
   }
   return { left, reason: null, message: '' };

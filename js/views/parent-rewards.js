@@ -387,6 +387,7 @@ function rewardItem(app, reward, typical) {
       },
     }),
     under: [
+      reward.active && reward.weekend ? h('span.tag.tag--line', null, 'Saturday and Sunday') : null,
       reward.active && reward.perDay ? h('span.tag.tag--line', null, 'At most ' + reward.perDay + ' a day') : null,
       isGoal ? h('span.tag.pa-goal-tag', null, '📌 His goal: price frozen at ' + ui.fmt(reward.price)) : null,
       !reward.active ? h('span.tag.tag--line', null, 'Off the shelf') : null,

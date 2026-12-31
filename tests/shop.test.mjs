@@ -399,3 +399,45 @@ test('shop: monsters are never for sale', () => {
   assert.equal(levels.levelView(state, at(MON, '10:00')).monsters.length, 1);
   assert.equal(TUE > MON, true);
 });
+
+test('shop: a day with his watch: 100 coins, on Saturday and Sunday only, once on each day', () => {
+  const state = setup({ fresh: true });
+  ok(rules.addCoins(state, { amount: 500, now: at(MON, '08:00') }));
+  const item = (now) => shop.shopView(state, now).shelves.flatMap((s) => s.items).find((x) => x.id === 'r-watch');
+  const buy = (now) => shop.buy(state, { rewardId: 'r-watch', now });
+  const day = (n) => addDays(MON, n);
+  for (let i = 0; i < 5; i += 1) {
+    ok(rules.tick(state, at(day(i), '09:00')));
+    bad(buy(at(day(i), '09:00')), 'weekend');
+    assert.deepEqual([item(at(day(i), '09:00')).canBuy, item(at(day(i), '09:00')).limitText], [false, 'Only on Saturday and Sunday.']);
+  }
+  ok(rules.tick(state, at(day(5), '09:00')));
+  const before = rules.wallet(state).balance;
+  assert.equal(item(at(day(5), '09:00')).canBuy, true);
+  ok(buy(at(day(5), '09:00')));
+  bad(buy(at(day(5), '10:00')), 'day-limit');
+  ok(rules.tick(state, at(day(6), '09:00')));
+  ok(buy(at(day(6), '09:00')));                            // Saturday's ticket still waits: that is no reason to refuse
+  assert.equal(rules.wallet(state).balance, before - 200);
+  ok(rules.tick(state, at(day(7), '09:00')));
+  bad(buy(at(day(7), '09:00')), 'weekend');
+  checkInvariants(state, at(day(7), '09:00'));
+});
+
+test('older data: the watch comes to the shop once, on a shelf that has room', () => {
+  const load = (set, change) => {
+    const d = JSON.parse(JSON.stringify(setup({ fresh: true })));
+    d.shop.rewards = d.shop.rewards.filter((r) => r.id !== 'r-watch');
+    d.shop.set = set;
+    if (change) change(d);
+    const { state, notes } = rules.sanitize(d, at(MON, '09:00'));
+    assert.deepEqual(notes, []);
+    checkInvariants(state, at(MON, '09:00'));
+    return state.shop.rewards.find((r) => r.id === 'r-watch');
+  };
+  const w = load(16);
+  assert.deepEqual([w.price, w.shelf, w.active, w.perDay, w.weekend], [100, 'today', true, 1, true]);
+  const full = load(16, (d) => { for (let i = 1; i <= 3; i += 1) ok(shop.saveReward(d, { reward: { name: `Treat ${i}`, shelf: 'today', price: 30 } })); });
+  assert.deepEqual([full.active, full.shelf], [true, 'big'], 'the shelves of small things and of saving up are full');
+  assert.equal(load(17), undefined, 'after that a grown-up decides');
+});

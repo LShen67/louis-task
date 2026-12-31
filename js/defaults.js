@@ -515,7 +515,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 16;
+export const REWARD_SET = 17;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -527,7 +527,7 @@ const EARLIER_PRICES = { 'r-parkrun': 1250, 'r-day': 5000, 'r-outing': 1500 };
 
 /** How a saved shop's prices compare with the usual ones: 1.1 for a family with a typical day of 110. The middle one counts. */
 function shopScale(shop, fresh) {
-  const usual = fresh.filter((x) => x.shelf !== 'hat' && !EARLIER_PRICES[x.id] && x.id !== 'r-screen');
+  const usual = fresh.filter((x) => x.shelf !== 'hat' && !EARLIER_PRICES[x.id] && !['r-screen', 'r-watch'].includes(x.id));
   const all = usual.map((x) => [shop.rewards.find((r) => r.id === x.id), x.price]).filter(([r]) => r).map(([r, price]) => r.price / price).sort((a, b) => a - b);
   return all.length ? all[Math.floor(all.length / 2)] : 1;
 }
@@ -591,6 +591,11 @@ export function newerShop(shop, setupDone) {
     }
     put('r-logo', false);
   }
+  if (from < 17 && !shop.rewards.some((r) => r.id === WATCH.id)) {
+    // On the shelf of small things, or on the next one that has room.
+    const room = SHELVES.find((x) => shop.rewards.filter((r) => r.active && r.shelf === x.id).length < shelfRoom(x.id));
+    shop.rewards.push({ ...WATCH, shelf: room ? room.id : WATCH.shelf, active: !!room });
+  }
   shop.set = REWARD_SET;
 }
 
@@ -598,6 +603,8 @@ export function newerShop(shop, setupDone) {
  * The default shelves, priced for a typical day of `typicalDay` coins (100 when left out).
  * Real rewards scale with the typical day and are rounded to the nearest 10; hats stay at 30.
  */
+/** A day with his watch on. Its price is what the family said, whatever a typical day brings. weekend: on Saturday and Sunday only. */
+const WATCH = { id: 'r-watch', name: 'Wear my watch for the day', icon: '⌚', shelf: 'today', perDay: 1, price: 100, active: true, hatId: null, custom: false, weekend: true };
 export function defaultRewards(typicalDay) {
   const t = Number.isFinite(Number(typicalDay)) && Number(typicalDay) > 0 ? Number(typicalDay) : 100;
   const real = REWARD_BASE.map(([id, name, icon, shelf, price, perDay, off]) => ({
@@ -608,7 +615,7 @@ export function defaultRewards(typicalDay) {
   const hats = HATS.map((h) => ({
     id: `hat-${h.id}`, name: h.name, icon: h.icon, shelf: 'hat', price: h.price, active: true, hatId: h.id, custom: false, perDay: null,
   }));
-  return [...real, ...hats];
+  return [real[0], { ...WATCH }, ...real.slice(1), ...hats];
 }
 
 // ---------------------------------------------------------------------------------------------------------------

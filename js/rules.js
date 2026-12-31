@@ -2717,6 +2717,7 @@ export function sanitize(input, now) {
     if (typeof r.active !== 'boolean') r.active = r.active !== undefined ? !!r.active : true;
     if (typeof r.custom !== 'boolean') r.custom = false;
     r.perDay = r.perDay ? clampInt(r.perDay, 1, 9, null) : null;
+    if (r.weekend !== undefined && r.weekend !== true) delete r.weekend;
     rewardIds.add(r.id);
     rewards.push(r);
   }
