@@ -515,7 +515,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 17;
+export const REWARD_SET = 18;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -595,6 +595,10 @@ export function newerShop(shop, setupDone) {
     // On the shelf of small things, or on the next one that has room.
     const room = SHELVES.find((x) => shop.rewards.filter((r) => r.active && r.shelf === x.id).length < shelfRoom(x.id));
     shop.rewards.push({ ...WATCH, shelf: room ? room.id : WATCH.shelf, active: !!room });
+  }
+  if (from < 18) {
+    // Asked for by the family that added it: a whole day out had been priced like a swim. Also when it is his goal.
+    for (const r of shop.rewards) if (/\bp[ae]pp?a\s*pig/i.test(String(r.name)) && r.price === 800) r.price = 8000;
   }
   shop.set = REWARD_SET;
 }
