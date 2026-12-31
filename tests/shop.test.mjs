@@ -439,13 +439,14 @@ test('older data: the watch comes to the shop once, on a shelf that has room', (
   assert.deepEqual([w.price, w.shelf, w.active, w.perDay, w.weekend], [100, 'today', true, 1, true]);
   const full = load(16, (d) => { for (let i = 1; i <= 3; i += 1) ok(shop.saveReward(d, { reward: { name: `Treat ${i}`, shelf: 'today', price: 30 } })); });
   assert.deepEqual([full.active, full.shelf], [true, 'big'], 'the shelves of small things and of saving up are full');
-  assert.equal(load(18), undefined, 'after that a grown-up decides');
+  assert.equal(load(19), undefined, 'after that a grown-up decides');
 });
 
-test('older data: Peppa Pig World goes from 800 to 8,000 coins, once, and nothing else changes', () => {
-  const load = (name, price, set = 17, goal = false) => {
+test('older data: Peppa Pig World costs 8,000 coins, once, and nothing else changes', () => {
+  const load = (name, price, set = 18, goal = false, shelf = 'big') => {
     const d = JSON.parse(JSON.stringify(setup({ fresh: true })));
-    const { reward } = ok(shop.saveReward(d, { reward: { name, shelf: 'big', price } }));
+    ok(shop.setRewardActive(d, { rewardId: 'r-walk', active: false }));       // room for it on that shelf
+    const { reward } = ok(shop.saveReward(d, { reward: { name, shelf, price } }));
     if (goal) ok(shop.setGoal(d, { rewardId: reward.id }));
     d.shop.set = set;
     const others = d.shop.rewards.filter((r) => r.id !== reward.id).map((r) => r.price);
@@ -456,9 +457,11 @@ test('older data: Peppa Pig World goes from 800 to 8,000 coins, once, and nothin
     assert.equal(state.shop.goalRewardId, goal ? reward.id : null);
     return state.shop.rewards.find((r) => r.id === reward.id).price;
   };
-  for (const name of ['Go to Peppa Pig World', 'peppa pig world', 'Papa Pig World', 'PeppaPig World!']) assert.equal(load(name, 800), 8000, name);
-  assert.equal(load('Go to Peppa Pig World', 800, 17, true), 8000, 'also when he is saving for it');
-  assert.equal(load('Go to Peppa Pig World', 900), 900, 'another price is a grown-up\'s own');
-  assert.equal(load('Go to Peppa Pig World', 800, 18), 800, 'once');
+  for (const name of ['Go to Peppa Pig World', 'peppa pig world', 'Papa Pig World', 'PeppaPig World!', 'Pepper pig world', 'Pepa Pig', 'go to papa-pig world']) {
+    for (const shelf of ['today', 'week', 'big']) for (const set of [16, 17, 18]) assert.equal(load(name, 800, set, false, shelf), 8000, `${name}, ${shelf}, ${set}`);
+  }
+  assert.equal(load('Go to Peppa Pig World', 800, 18, true), 8000, 'also when he is saving for it');
+  assert.equal(load('Go to Peppa Pig World', 9000), 9000, 'never cheaper');
+  assert.equal(load('Go to Peppa Pig World', 800, 19), 800, 'once');
   assert.equal(load('Guinea pig world', 800), 800);
 });
