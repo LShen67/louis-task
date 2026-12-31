@@ -102,19 +102,64 @@ export function growPot(state, now) {
   return grew;
 }
 
+/** This week until today, as if `more` coins went in today: { today, monday, low, held now }. */
+function thisWeek(state, now, more = 0) {
+  const today = appDay(state, toDate(now));
+  const monday = mondayOf(today);
+  const { byDay, held } = changes(state);
+  let before = held;
+  for (const day of Object.keys(byDay)) if (day < monday) before += byDay[day];
+  byDay[today] = (byDay[today] || 0) + more;
+  return { today, monday, ...weekOf(byDay, before, monday, today) };
+}
+
 /**
  * { coins, next }   next: what grows if he leaves them in, { day: a Monday, coins }, or null with too few in the pot.
  * Coins put in during a week start with the next one.
  */
 export function potView(state, now) {
   const coins = potOf(state);
-  const today = appDay(state, toDate(now));
-  const monday = mondayOf(today);
-  const { byDay, held } = changes(state);
-  let before = held;
-  for (const day of Object.keys(byDay)) if (day < monday) before += byDay[day];
-  const soon = growth(weekOf(byDay, before, monday, today).low);
+  const { monday, low } = thisWeek(state, now);
+  const soon = growth(low);
   const later = growth(coins);
   const next = soon ? { day: addDays(monday, 7), coins: soon } : later ? { day: addDays(monday, 14), coins: later } : null;
   return { coins, next };
+}
+
+const YEAR = 52;      // Mondays
+
+/**
+ * Once a week he is reminded of his pot, with an example: what it would hold if he put half of his coins in and left them
+ * there. It is there from Monday on (coins put in on a Monday grow a week later), until he answers or puts coins in.
+ * When more coins would not grow more, or half of them are too few to grow, the example is what is in the pot already.
+ * -> null, or { wallet, put, pot, most, week, year }
+ *   put: half of his coins, 0 when he need only leave in what is there; most: more than this cannot grow in a week
+ *   week, year: { day, coins, more }, what the pot holds on that Monday, and how many of them have grown
+ */
+export function potTip(state, now) {
+  const { today, monday } = thisWeek(state, now);
+  if (state.meta.potTip && state.meta.potTip >= monday) return null;
+  if (state.ledger.some((e) => e.type === 'pot' && e.sub === 'in' && e.day >= monday)) return null;
+  const pot = potOf(state);
+  const wallet = balanceOf(state);
+  const half = Math.floor(wallet / 2);
+  const put = half >= POT.each && growth(pot) < POT.most ? half : 0;
+  if (!put && !growth(pot)) return null;
+
+  let { low, held } = thisWeek(state, now, put);
+  const start = held;
+  const after = [];
+  for (let i = 0; i < YEAR; i += 1) {
+    held += growth(low);
+    low = held;
+    after.push({ day: addDays(monday, 7 * (i + 1)), coins: held, more: held - start });
+  }
+  // Coins put in later in the week only start with the next one.
+  return { wallet, put, pot, most: growth(start) === POT.most, week: after[put && today > monday ? 1 : 0], year: after[YEAR - 1] };
+}
+
+/** He has seen this week's reminder: the next one comes on Monday. Each device keeps this for itself. */
+export function tipSeen(state, now) {
+  state.meta.potTip = mondayOf(appDay(state, toDate(now)));
+  return done([]);
 }

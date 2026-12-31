@@ -97,6 +97,72 @@ async function pot(browser, size, tag) {
   return problems;
 }
 
+/** Once a week Today shows him what half of his coins would grow to, until he answers. */
+async function reminder(browser, size, tag) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(MON, '16:00') }));
+  const inPot = () => L.read(page, 'return levels.potOf(state);');
+  const balance = async () => (await L.wallet(page)).balance;
+  const there = async () => (await page.locator('#td-tip').count()) === 1;
+  const words = async () => ((await L.text(page, '#td-tip')) || '').replace(/\s+/g, ' ');
+  const again = async () => { await page.reload(); await L.ready(page); await L.clearMoment(page); };
+  const next = async (day) => { await L.jumpTo(page, L.at(day, '07:30')); await page.waitForTimeout(500); await L.clearMoment(page); };
+  await L.seed(page, { start: L.at(MON, '06:45') });
+  check(tag + 'with no coins there is nothing to say', !(await there()));
+
+  await L.engine(page, "const r = rules.addCoins(state, { amount: 140, now }); rules.markDelivered(state); return r;");
+  await page.waitForTimeout(200);
+  const small = await words();
+  check(tag + 'half of his coins, in a week and in a year', /You have 140 coins\. What if you put half of them, 70, in your savings pot and leave them there\?/.test(small)
+    && /After 1 week ?75 ?5 more/.test(small) && /After 1 year ?1,865 ?1,795 more/.test(small) && /The first 5 grow on Monday 11 January, after a whole week\. You can take your coins out at any time\./.test(small), small);
+  await L.checkLayout(page, tag + 'the reminder');
+  await page.click('#td-tip-no');
+  await page.waitForTimeout(500);
+  check(tag + '"Not this week" puts it away and moves no coins', !(await there()) && (await inPot()) === 0 && (await balance()) === 140);
+  await again();
+  check(tag + 'also after the app was closed', !(await there()));
+  await next('2027-01-10');
+  check(tag + 'and until Sunday', !(await there()));
+
+  await L.engine(page, "const r = rules.addCoins(state, { amount: 1260, now }); rules.markDelivered(state); return r;");
+  await next('2027-01-11');
+  const big = await words();
+  check(tag + 'on Monday it is back, with what he has now', /You have 1,400 coins\. What if you put half of them, 700,/.test(big) && /After 1 week ?750 ?50 more/.test(big)
+    && /After 1 year ?3,300 ?2,600 more/.test(big) && /The first 50 grow on Monday 18 January, after a whole week\. 50 a week is the most\./.test(big), big);
+  await page.locator('#td-tip').scrollIntoViewIfNeeded();
+  await L.shot(page, tag + 'reminder', true);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '30px'; });
+  await page.waitForTimeout(150);
+  await L.checkLayout(page, tag + 'the reminder in very large text');
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await page.setViewportSize({ width: size.width, height: size.height });
+  await page.waitForTimeout(150);
+
+  // Two fast taps: his tasks move up under his finger, and the second tap must not open one or move more coins.
+  await page.locator('#td-tip-put').scrollIntoViewIfNeeded();
+  const b = await page.locator('#td-tip-put').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(120);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(500);
+  check(tag + 'two fast taps put half in, once', (await inPot()) === 700 && (await balance()) === 700 && !(await there()) && (await page.locator('.sheet').count()) === 0 && (await L.route(page)) === 'today');
+  await again();
+  check(tag + 'that was his answer for the week', !(await there()));
+
+  await next('2027-01-18');
+  check(tag + 'a week later the pot holds what was promised', (await inPot()) === 750);
+  const full = await words();
+  check(tag + 'a pot that grows as fast as it can asks for no more', /Your savings are growing You have 750 coins in your savings pot\. What if you leave them there\?/.test(full.replace(/growingYou/, 'growing You'))
+    && /After 1 week ?800 ?50 more/.test(full) && /The next 50 grow on Monday 25 January/.test(full) && (await page.locator('#td-tip-put').count()) === 0, full);
+  await L.shot(page, tag + 'reminder-full', true);
+  await page.click('#td-tip-ok');
+  await page.waitForTimeout(400);
+  check(tag + 'and "OK" puts it away', !(await there()) && (await inPot()) === 750);
+  await L.checkInvariants(page, tag + 'the reminder');
+  await context.close();
+  return problems;
+}
+
 /** A device in use when these came in: both cards come on from that day, homework comes off, and nothing else on it changes. */
 async function cards(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(MON, '16:00') }));
@@ -146,6 +212,7 @@ async function cards(browser) {
 }
 
 L.run(async (browser) => {
-  const problems = (await Promise.all([pot(browser, L.PHONE, 'phone: '), pot(browser, L.TABLET, 'tablet: '), cards(browser)])).flat();
+  const problems = (await Promise.all([pot(browser, L.PHONE, 'phone: '), pot(browser, L.TABLET, 'tablet: '), cards(browser),
+    reminder(browser, L.PHONE, 'phone: '), reminder(browser, L.TABLET, 'tablet: ')])).flat();
   await L.finish(browser, problems);
 });

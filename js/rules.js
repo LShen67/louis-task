@@ -2193,6 +2193,7 @@ export function sanitize(input, now) {
   m.deliveredSeq = intOr(m.deliveredSeq, 0, 0);
   if (m.tag !== undefined && !(typeof m.tag === 'string' && /^[a-z][a-z0-9]{2,5}$/.test(m.tag))) delete m.tag;
   if (m.synced !== undefined && typeof m.synced !== 'string') delete m.synced;
+  if (m.potTip !== undefined && !isDayKey(m.potTip)) delete m.potTip;
   if (m.late !== undefined) m.late = Array.isArray(m.late) ? m.late.filter((id) => isId('L', id)) : [];
   m.awayEvents = Array.isArray(m.awayEvents) ? m.awayEvents.filter((e) => isObj(e) && typeof e.type === 'string').slice(-60) : [];
   if (m.lastExportAt !== null && !isIso(m.lastExportAt)) {

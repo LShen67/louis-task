@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import * as rules from '../js/rules.js';
 import * as shop from '../js/shop.js';
 import * as levels from '../js/levels.js';
-import { growth, growPot, potView, putIn, takeOut } from '../js/pot.js';
+import { growth, growPot, potTip, potView, putIn, takeOut, tipSeen } from '../js/pot.js';
+import { sharedOf } from '../js/merge.js';
 import { addDays } from '../js/time.js';
 import { weekSummary, digest } from '../js/insight.js';
-import { MON, TUE, WED, SUN, at, ok, bad, setup, checkInvariants } from './kit.test.mjs';
+import { MON, TUE, WED, SUN, at, ok, bad, setup, checkInvariants, rng } from './kit.test.mjs';
 import { balance, family, settle } from './devices.mjs';
 
 const week = (n, day = MON) => addDays(day, 7 * n);
@@ -112,6 +113,88 @@ test('pot: the shelf says the same number for his goal as the goal bar; other re
   assert.deepEqual([item('r-set').still, item('r-set').toGo], [600, 750]);
   assert.deepEqual([item('r-outing').still, item('r-outing').toGo], [350, 350]);                 // 1,200
   assert.equal(item('r-story').still, 0);
+});
+
+test('pot: once a week, what half of his coins would grow to in a week and in a year', () => {
+  assert.deepEqual(potTip(rich(1400), at(MON)), {
+    wallet: 1400, put: 700, pot: 0, most: true,
+    week: { day: week(1), coins: 750, more: 50 }, year: { day: week(52), coins: 3300, more: 2600 },
+  });
+  assert.equal(potTip(rich(1425), at(MON)).put, 712, 'half a coin is left in his wallet');
+  // Half of too few would not grow, and there is nothing to say about nothing.
+  for (const coins of [10, 60, 95]) assert.equal(potTip(rich(coins), at(MON)), null);
+  const few = potTip(rich(100), at(MON));
+  assert.deepEqual([few.put, few.week.more, few.most, few.year.coins], [50, 5, false, 1665], 'what has grown grows too');
+  // Put in on a Tuesday, the first whole week is the next one.
+  assert.deepEqual(potTip(rich(1400), at(TUE)).week, { day: week(2), coins: 750, more: 50 });
+});
+
+test('pot: more coins are only asked for when more would grow', () => {
+  const saved = (coins, left) => {
+    const state = rich(coins + left);
+    ok(putIn(state, { coins, now: at(MON) }));
+    ok(rules.tick(state, at(week(1), '07:00')));
+    return potTip(state, at(week(1)));
+  };
+  assert.deepEqual([saved(300, 800).put, saved(300, 800).pot], [400, 330]);
+  assert.deepEqual([saved(500, 3000).put, saved(500, 3000).week.more], [0, 50], 'it grows as fast as it can already');
+  assert.deepEqual([saved(100, 60).put, saved(100, 60).week.coins], [0, 120], 'too little in his wallet: what is in the pot');
+});
+
+test('pot: the reminder promises exactly what he gets', () => {
+  const r = rng(7);
+  let kinds = 0;
+  for (let i = 0; i < 24; i += 1) {
+    const state = rich(r.pick([100, 130, 425, 995, 1400, 6005]));
+    const before = r.pick([0, 0, 40, 95, 260, 700]);
+    if (before) {
+      ok(rules.addCoins(state, { amount: before, now: at(MON, '08:01') }));
+      ok(putIn(state, { coins: before, now: at(MON, '08:02') }));
+    }
+    const day = addDays(week(1), i % 7);
+    ok(rules.tick(state, at(day, '07:00')));
+    const tip = potTip(state, at(day));
+    assert.ok(tip && tip.week.more > 0 && tip.year.more > tip.week.more);
+    if (tip.put) ok(putIn(state, { coins: tip.put, now: at(day, '12:01') }));
+    kinds += tip.put ? 1 : 0;
+    for (let monday = week(2); monday <= tip.year.day; monday = addDays(monday, 7)) {
+      ok(rules.tick(state, at(monday, '07:00')));
+      if (monday === tip.week.day) assert.equal(pot(state), tip.week.coins, `after a week, from ${day}`);
+    }
+    assert.equal(pot(state), tip.year.coins, `after a year, from ${day}`);
+    assert.ok(tip.year.day <= addDays(day, 365), 'no later than it says');
+  }
+  assert.ok(kinds > 8 && kinds < 24, 'both kinds were tried');
+});
+
+test('pot: the reminder stays until he answers, and comes back on Monday', () => {
+  const state = rich(1400);
+  assert.ok(potTip(state, at(MON)) && potTip(state, at(SUN)));
+  ok(tipSeen(state, at(WED)));
+  for (const day of [WED, SUN]) assert.equal(potTip(state, at(day)), null);
+  assert.equal(potTip(state, at(week(1))).put, 700);
+  // Coins he put in by himself are an answer too, also when he takes them out again.
+  ok(putIn(state, { coins: 20, now: at(week(1)) }));
+  assert.equal(potTip(state, at(week(1))), null);
+  ok(takeOut(state, { coins: 20, now: at(week(1), '13:00') }));
+  assert.equal(potTip(state, at(week(1, SUN))), null);
+  assert.ok(potTip(state, at(week(2))));
+  // Nothing is lost by it, and nothing broken in the saved data can stop it.
+  const saved = rules.sanitize(JSON.parse(JSON.stringify(state)), at(week(2)));
+  assert.deepEqual([saved.notes, saved.state.meta.potTip], [[], MON]);
+  state.meta.potTip = 'soon';
+  assert.equal('potTip' in rules.sanitize(state, at(week(2))).state.meta, false);
+});
+
+test('pot: "Not this week" belongs to one device; coins put in answer for all of them', () => {
+  const { cloud, devices: [ipad, phone] } = family(rich(1400));
+  ok(tipSeen(ipad.state, at(MON)));
+  settle(cloud, [ipad, phone], at(MON, '12:05'));
+  assert.equal('potTip' in sharedOf(ipad.state).meta, false);
+  assert.deepEqual([potTip(ipad.state, at(TUE)), potTip(phone.state, at(TUE)).put], [null, 700]);
+  ok(putIn(ipad.state, { coins: 700, now: at(TUE) }));
+  settle(cloud, [ipad, phone], at(TUE, '12:05'));
+  assert.deepEqual([ipad, phone].map((d) => potTip(d.state, at(TUE, '12:06'))), [null, null]);
 });
 
 test('pot: coins that have to go back are not out of reach in it', () => {

@@ -254,6 +254,59 @@
   overflow-wrap: anywhere;
 }
 
+/* Once a week: what half of his coins would grow to in the savings pot. */
+.td-tip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.td-tip__title {
+  font-size: var(--fs-l);
+}
+.td-tip__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.td-tip__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-3);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--on-tint);
+  background: var(--tint);
+  border-radius: var(--r-m);
+}
+.td-tip__when,
+.td-tip__more {
+  font-weight: 600;
+}
+.td-tip__btns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--s-2);
+}
+/* With room for it, the two examples stand beside the words, and his tasks stay near the top. */
+@media (min-width: 720px) {
+  .td-tip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: var(--s-2) var(--s-4);
+  }
+  .td-tip__tiles {
+    grid-row: 1 / span 4;
+    grid-column: 2;
+  }
+}
+
 /* ---------- 2. Today: Last night ---------- */
 
 .td-ln {

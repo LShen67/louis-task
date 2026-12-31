@@ -695,7 +695,7 @@ function notesCard(app) {
         'A card set to "A grown-up checks" waits for you. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'The app counts how often he opens it on the iPad. On a phone or a computer nothing is counted. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
-        'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs.',
+        'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs. Once a week, from Monday, a card on Today shows him what half of his coins would grow to in 1 week and in 1 year.',
         'No photo proof is asked for, ever.',
       ])));
 
@@ -705,7 +705,7 @@ function notesCard(app) {
       'Take coins away as a fine. Coins never expire or fade, and there are no loans or advances. The balance goes down only when he spends, when he puts coins in his savings pot, when he opens the app on the iPad more than 10 times in a day just to look (1 coin each time, and never with an empty wallet), or when a grown-up corrects a mistaken entry, and a correction always shows in his history with a reason.',
       'Pay before the task, or raise a price on the day.',
       'Ask anything of him late in the evening while Goodnight mode is on. Evening cards are asked about the next morning for full coins, and a grown-up can add anything else in Week.',
-      'Send notifications or reminders, or ask him to come back.',
+      'Send notifications, or ask him to come back. The one reminder, about his savings pot, is a card on Today once a week.',
       'Let his pet get ill, shrink or run away. When it is hungry it asks for a snack, and one snack puts it right. When it wants to play it says so, and one trip makes it happy.',
       'Use countdown offers, random prizes, streak warnings or a visible zero. A missed day produces no message and removes nothing.',
       'Compare him with anyone else. Only with his own past weeks.',

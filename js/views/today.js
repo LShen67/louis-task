@@ -4,11 +4,12 @@
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import * as rules from '../rules.js';
-import { UNDO_MINUTES } from '../defaults.js';
+import { POT, UNDO_MINUTES } from '../defaults.js';
 import { levelView } from '../levels.js';
 import * as lines from '../lines.js';
 import * as fx from '../fx.js';
 import { tummy, happiness, tripNow } from '../pet.js';
+import { potTip, putIn, tipSeen } from '../pot.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -121,6 +122,41 @@ function goalNode(view) {
       ui.h('span.td-goal__name', null, g.name),
       g.ready ? ui.h('span.tag', null, 'Ready') : null),
     ui.progress({ value: g.have, max: g.price, gold: true, text: g.text, label: 'My goal' }));
+}
+
+/** Once a week: what half of his coins would grow to in his savings pot, in a week and in a year. */
+function tipNode(app, now) {
+  const tip = potTip(app.state, now);
+  if (!tip) return null;
+  const { put, pot, wallet } = tip;
+  // The card goes at once and his tasks move up under his finger, so a second fast tap is caught.
+  const answer = (change, after) => {
+    ui.tapShield();
+    const result = app.commit(change);
+    if (!result.ok) app.toast(result.message);
+    else if (after) after();
+  };
+  const seen = () => answer((s) => tipSeen(s, app.now()));
+  const save = () => answer((s) => putIn(s, { coins: put, now: app.now() }), () => {
+    audio.done();
+    app.toast(`${ui.coinsText(put)} are in your pot.`);
+  });
+  const tile = (label, then) => ui.h('li.td-tip__tile', null,
+    ui.h('span.td-tip__when', null, label),
+    ui.coins(then.coins, { size: 'lg' }),
+    ui.h('span.td-tip__more', null, `${ui.fmt(then.more)} more`));
+
+  return ui.h('section.card.td-tip', { id: 'td-tip', 'aria-label': 'My savings pot' },
+    ui.h('h2.td-tip__title', null, ui.emoji('🐷'), put ? ' Save some coins?' : ' Your savings are growing'),
+    ui.h('p', null, put
+      ? `You have ${ui.coinsText(wallet)}. What if you put half of them, ${wallet % 2 ? 'about ' : ''}${ui.fmt(put)}, in your savings pot${pot ? `, with the ${ui.fmt(pot)} in it,` : ''} and leave them there?`
+      : `You have ${ui.coinsText(pot)} in your savings pot. What if you leave them there?`),
+    ui.h('ul.td-tip__tiles', null, tile('After 1 week', tip.week), tile('After 1 year', tip.year)),
+    ui.h('p.muted.small', { id: 'td-tip-when' }, `The ${put ? 'first' : 'next'} ${ui.fmt(tip.week.more)} grow on ${ui.fmtDayLong(tip.week.day)}, after a whole week.`
+      + `${tip.most ? ` ${POT.most} a week is the most.` : ''} You can take your coins out at any time.`),
+    ui.h('div.td-tip__btns', null, put
+      ? [ui.button(`Put ${ui.fmt(put)} in`, { id: 'td-tip-put', kind: 'gold', onClick: save }), ui.button('Not this week', { id: 'td-tip-no', kind: 'ghost', onClick: seen })]
+      : ui.button('OK', { id: 'td-tip-ok', kind: 'primary', onClick: seen })));
 }
 
 // ---------------------------------------------------------------------------
@@ -479,6 +515,9 @@ export function render(app, root) {
 
   const goal = goalNode(view);
   if (goal) body.append(goal);
+
+  const tip = tipNode(app, now);
+  if (tip) body.append(tip);
 
   if (!view.cards.length) {
     body.append(ui.h('section.td-list', null, ui.empty({ icon: '🌤️', title: 'Nothing on the list today', text: 'Go and play.' })));

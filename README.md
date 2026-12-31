@@ -15,7 +15,8 @@ to the home screen of a tablet, phone or Chromebook.
   tasks that day.
 - **A day with his watch.** In the Shop, 100 coins for a day, on Saturday and Sunday only.
 - **Savings pot.** In My coins he can put coins aside and take them out again at any time. For every 50 that stay in for a
-  whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal.
+  whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal. Once a week, from Monday, a
+  card on Today shows him what half of his coins would grow to in 1 week and in 1 year.
 - **In bed by 8:30.** That time is on the card itself, whenever the lights go out. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Coins for a card that a grown-up checks wait for a look, or land by themselves the next morning. Homework cards are there,
