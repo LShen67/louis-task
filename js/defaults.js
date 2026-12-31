@@ -1,7 +1,7 @@
 // Louis Task: fixed lists, the starting state, and the small state helpers every engine module shares.
 // Pure. No clock, no storage, no page. No real names: the child's and the playmate's names are typed at setup.
 
-import { dayKey, toDate, weekdayOf, addDays, laterDay } from './time.js';
+import { dayKey, toDate, weekdayOf, addDays, diffDays, laterDay } from './time.js';
 
 export const SCHEMA = 1;
 export const STORAGE_KEY = 'louis-task:v1';
@@ -773,6 +773,28 @@ export function isScheduled(state, task, day) {
   if (task.schoolOnly && !isSchoolDay(state.settings, day)) return false;
   if (task.schoolNext && !isSchoolDay(state.settings, addDays(day, 1))) return false;
   return true;
+}
+
+/**
+ * What the calendar does to a card's coins by itself, for the first of these that is due: a change that waited for its day
+ * comes in (yesterday's evening cards still pay what they said yesterday), and after a week the old coins are forgotten.
+ * -> did anything change?
+ */
+export function turnCoins(task, day) {
+  if (task.coinsNext !== null && task.coinsNext !== undefined && task.coinsNextFrom && task.coinsNextFrom <= day) {
+    task.coinsPrev = task.coins;
+    task.coinsPrevUntil = addDays(task.coinsNextFrom, -1);
+    task.coins = fixCoins(task.coinsNext);
+    task.coinsNext = null;
+    task.coinsNextFrom = null;
+    return true;
+  }
+  if (task.coinsPrevUntil && diffDays(day, task.coinsPrevUntil) > PARENT_DAYS) {
+    task.coinsPrev = null;
+    task.coinsPrevUntil = null;
+    return true;
+  }
+  return false;
 }
 
 /**

@@ -677,7 +677,7 @@ function notesCard(app) {
       h('p.small', null, link('https://pubmed.ncbi.nlm.nih.gov/35963776/', 'The trial of 20-20-20 reminders (2023)'))),
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Outside time'),
-      h('p', null, 'More time outdoors may lower the chance of becoming short-sighted, which is why Outside time is on the list of extras.'),
+      h('p', null, 'More time outdoors may lower the chance of becoming short-sighted, which is why "Outside time" is on his list.'),
       h('p.small', null, link('https://www.cochrane.org/CD013549/EYES_interventions-increase-time-spent-outdoors-preventing-incidence-and-progression-myopia-children', 'Cochrane on time spent outdoors'))),
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'Sleep'),
@@ -691,7 +691,7 @@ function notesCard(app) {
     h('div.stack.stack--tight', null,
       h('h3.pa-note-h', null, 'What the app can and cannot check'),
       bullets([
-        'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo an entry in Week within 7 days.',
+        'A timer that he starts must really run to its end. "I have already done it" pays without the timer, on his word. You can undo a task on Home, or in Week for 7 days.',
         'A card set to "A grown-up checks" waits for you. When coins land by themselves the next morning, the check is weaker. That setting can be switched off.',
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'The app counts how often he opens it on the iPad. On a phone or a computer nothing is counted. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',

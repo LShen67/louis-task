@@ -60,6 +60,19 @@ async function pot(browser, size, tag) {
   await L.checkLayout(page, tag + 'the Shop with the pot');
   await L.shot(page, tag + 'pot-shop', true);
 
+  // His goal: the bar, the shelf and the sheet all say the same number, with the pot counted.
+  await L.engine(page, "return shop.setGoal(state, { rewardId: 'r-set' });");
+  await go('#/shop');
+  const said = async (sel) => (/([\d,]+) to go/.exec((await L.text(page, sel)) || '') || [])[1];
+  if (!(await page.locator('#sh-see-r-set').count())) await page.click('#sh-all');
+  const three = [await said('#sh-goal'), await said('#sh-see-r-set .sh-row__togo')];
+  await page.click('#sh-see-r-set');
+  await page.waitForTimeout(400);
+  three.push(await said('#sh-after'));
+  check(tag + 'his goal has one number everywhere', three.every((x) => x && x === three[0]) && /That counts the 150 coins in your savings pot\./.test(await L.text(page, '#sh-after')), three.join(' / '));
+  await L.closeSheets(page);
+  await L.engine(page, "state.shop.goalRewardId = null; return { ok: true };");
+
   await L.jumpTo(page, L.at('2027-01-11', '07:30'));
   await page.waitForTimeout(600);
   const news = await page.locator('body').innerText();

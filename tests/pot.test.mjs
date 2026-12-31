@@ -102,6 +102,18 @@ test('pot: what he saves counts for his goal, and saving never sets it back', ()
   ok(shop.buy(state, { rewardId: 'r-outing', now: at(MON, '13:03') }));
 });
 
+test('pot: the shelf says the same number for his goal as the goal bar; other rewards count the wallet only', () => {
+  const state = rich(1000);
+  ok(shop.setGoal(state, { rewardId: 'r-set' }));                // 1,600
+  ok(putIn(state, { coins: 150, now: at(MON) }));
+  const view = shop.shopView(state, at(MON, '12:00'));
+  const item = (id) => view.shelves.flatMap((s) => s.items).find((x) => x.id === id);
+  assert.equal(view.goal.text, '1,000 of 1,600. 600 to go.');
+  assert.deepEqual([item('r-set').still, item('r-set').toGo], [600, 750]);
+  assert.deepEqual([item('r-outing').still, item('r-outing').toGo], [350, 350]);                 // 1,200
+  assert.equal(item('r-story').still, 0);
+});
+
 test('pot: coins that have to go back are not out of reach in it', () => {
   // His own "Oops, undo".
   const a = setup();

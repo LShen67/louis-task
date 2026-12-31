@@ -9,10 +9,11 @@ import * as shop from '../js/shop.js';
 import * as pet from '../js/pet.js';
 import * as levels from '../js/levels.js';
 import { putIn, takeOut } from '../js/pot.js';
-import { PET_ITEMS } from '../js/defaults.js';
+import { PET_ITEMS, coinsOn } from '../js/defaults.js';
+import { addDays } from '../js/time.js';
 import { mergeInto, sharedOf } from '../js/merge.js';
 import { MON, TUE, at, ok, setup, brush, checkInvariants } from './kit.test.mjs';
-import { balance, family, settle } from './devices.mjs';
+import { balance, family, settle, sync } from './devices.mjs';
 
 const NOW = at(TUE, '10:00');
 const task = (s, id) => s.tasks.find((t) => t.id === id);
@@ -58,7 +59,7 @@ const CHANGES = [
   ['his name on Lichess', set({ chess: 'knight_rider' }), (s) => s.settings.chess],
   ['a card switched off', (s) => ok(rules.setTaskActive(s, { taskId: 'puzzles', active: false, now: NOW })), (s) => task(s, 'puzzles').active],
   ['a card switched on', (s) => ok(rules.setTaskActive(s, { taskId: 'outside', active: true, now: NOW })), (s) => [task(s, 'outside').active, task(s, 'outside').activeFrom]],
-  ['what a card pays from tomorrow', edit('violin', { coins: 25 }), (s) => [task(s, 'violin').coinsNext, task(s, 'violin').coinsNextFrom]],
+  ['what a card pays from tomorrow', edit('violin', { coins: 25 }), (s) => coinsOn(task(s, 'violin'), addDays(TUE, 1))],
   ['a new name for a card', edit('bed', { name: 'In bed by 8:45' }), (s) => task(s, 'bed').name],
   ['a card for the Fun shelf', edit('puzzles', { kind: 'fun' }), (s) => task(s, 'puzzles').kind],
   ['a card for another part of the day', edit('violin', { block: 'evening' }), (s) => task(s, 'violin').block],
@@ -117,6 +118,34 @@ for (const [what, change, look] of CHANGES) {
         checkInvariants(state, at(TUE, '10:06'), null, { shared: true });
       }
       assert.equal(balance(a.state), balance(b.state));
+    }
+  });
+}
+
+// What the calendar does by itself on a device (coins that change from tomorrow, old coins forgotten after a week) is not
+// something a grown-up did there: it must not win over what was really changed on the other one.
+const BEFORE = {
+  'nothing special': () => {},
+  'coins were to change the next day': (s) => { for (const id of ['violin', 'puzzles', 'bed']) ok(rules.saveTask(s, { task: { id, coins: 35 }, now: at(TUE, '09:00') })); },
+  'coins had changed a week ago': (s) => { for (const id of ['violin', 'puzzles', 'bed']) Object.assign(task(s, id), { coinsPrev: 45, coinsPrevUntil: addDays(TUE, -7) }); },
+};
+for (const [when, before] of Object.entries(BEFORE)) {
+  test(`each change survives days going by on the other device: ${when}`, () => {
+    for (const [what, change, look] of CHANGES) {
+      if (what === 'coins taken out') continue;                 // the pot may grow by a little more than it should have, never by less
+      for (const [days, first] of [[1, 1], [9, 0]]) {
+        const start = begun();
+        before(start);
+        const alone = JSON.parse(JSON.stringify(start));
+        const { cloud, devices: [a, b] } = family(start);
+        const later = at(addDays(TUE, days), '10:30');
+        change(a.state);
+        ok(rules.tick(b.state, later));                         // the other one is only opened, days later
+        for (let i = 0; i < 2; i += 1) for (const d of first ? [b, a] : [a, b]) sync(cloud, d, later);
+        change(alone);
+        for (const s of [alone, a.state, b.state]) ok(rules.tick(s, later));
+        for (const { state } of [a, b]) assert.deepEqual(look(state), look(alone), `${what}, ${days} days, ${first ? 'the other' : 'this'} one first`);
+      }
     }
   });
 }

@@ -223,12 +223,15 @@ export function shopView(state, now, opts) {
     };
   };
 
+  const goal = goalView(state);
   const item = (r) => {
     const canAfford = balance >= r.price;
     const limit = dayLimit(state, r, appDay(state, now));
     return {
       id: r.id, name: r.name, icon: r.icon, shelf: r.shelf, price: r.price,
       canAfford, toGo: Math.max(0, r.price - balance),
+      // What the screens say is still to go. For his goal the savings pot counts, as on its bar.
+      still: r.id === goalId && goal ? goal.toGo : Math.max(0, r.price - balance),
       perDay: r.perDay || null, weekend: !!r.weekend, leftToday: limit.left, limitText: limit.message,
       canBuy: open && canAfford && !limit.reason,
       isGoal: r.id === goalId,
@@ -272,7 +275,7 @@ export function shopView(state, now, opts) {
     balance, typical,
     shelves, hats, tickets,
     wishes, openWishes, canWish: openWishes < MAX_OPEN_WISHES,
-    goal: goalView(state),
+    goal,
     hatUndo: hatUndoOffer(state, now),
   };
 }

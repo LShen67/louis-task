@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '9cc32ab9ad18';
+const VERSION = '5976799b27b7';
 const FILES = {
   'css/base.css': '03995769e4a62f75f5eacfd49dcafc157962b9e838d16ea4cae3468e94995cd9',
   'css/child.css': '0d7af56df7c7dca3605cd7033f3da8a57f7a5230bc940a18582d4fb21d31f51c',
@@ -28,7 +28,7 @@ const FILES = {
   'js/audio.js': 'bbe09ddbfedf1fa5654ce722aa7b48788a7510c694e880967ff59b1433f04bd4',
   'js/backup.js': 'c8c0a871b0cacf3cac5b73abbb1edb4a6d4f728d9a9704257361edf335910a98',
   'js/chess.js': '7b469ebff4fdc4c0735111c820577494ca92c24702d4770509670a5a75606c21',
-  'js/defaults.js': '6bb68bed96d6f10fb7f6cc47d3d01f0efc04fc03cca4c7290511bc47d763689f',
+  'js/defaults.js': '38c3d91c73e204a39426125a88f77cf953168b3e6fb07e4b0788c9d88c599d1b',
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
   'js/insight.js': 'ca12b51b9e750bff4b17bcd88c0a9ad8ab709350b6a9ae7ca1bb5bda3c95eefb',
   'js/install.js': '3ae655a2669d70f2f24e03b287f51e8f5ff92f236da817c5e385ab0f2cbe7f86',
@@ -36,14 +36,14 @@ const FILES = {
   'js/levels.js': '01bd76c232cbabd538e4f05d1d7b36a0bac02813da846c30cfac644d03ce2d65',
   'js/lines.js': '204fcca62ba3ca076246d18b37b514da40b11be68c7462f5c9a6721bd96eafaf',
   'js/main.js': '4480da4385a48e4419db16c0d2b28fb73649532522723e46fa9a7d425f842073',
-  'js/merge.js': '4164d7cf9f9d9a62c3113974e24c29fdb50f6b48b87dcc53d555ca7fd3ff566a',
+  'js/merge.js': '4a079c6d024adbe9aa2f7c2ea8c1ce6597040b4b847e476f7ea3e867bb758663',
   'js/opens.js': '8f00f20e5bde0ead0a30831522cbc6270de06b1ea936c8896903a60765f5352b',
   'js/pet.js': '9495fde410c7a8d05a7f19ff59f0bd23065b1c703d1b1a10993d2a3888ebdfd9',
   'js/petart.js': 'a27c00481305ada2afee5337f77fa57f367cbaed5913f448dfdba8774c984b81',
   'js/pin.js': 'bbd326ec8b615e4fb693d390bbf6d6c9bcad5da5028891cba339f48544ea89d1',
   'js/pot.js': '897c36f20cf66ae3b72b394d750b24d30f2b5eda554984a2d2d7907050abf1d2',
-  'js/rules.js': 'b12ad1c2e5bbc5c4b39ec42a340509625cd1356ba06184297a30d074de0864ca',
-  'js/shop.js': '8d4b1d647592da0f8ba6cbc9d144ca0d67db50a33481ecff81ece621bbe97c1b',
+  'js/rules.js': 'c535c0fb6685ebb8c9f3f5f16879935aea63cd0b0e6e8c4a5d915ec59d92700c',
+  'js/shop.js': '96a010ef4bef5c92dc82d3d23db64689c36a51e000fd1ffca0cf1c3e0e309933',
   'js/store.js': '73db8d86360bd793f4b9b7dd2ddd2b1e601e3a30863a53b03bf9b1fa108c088c',
   'js/sync.js': '6f76e76061e55b08fd82bd404e86f675517664a71ae958005a8af341f533e81b',
   'js/time.js': '1efb4cafacd3e8798bcbb1120985030a6c9e61ea5e50de6f0f7a92d71e3224e0',
@@ -55,14 +55,14 @@ const FILES = {
   'js/views/parent-home.js': '9ab4da6284b04c2619b0fab3fbf692767a98a6143eef531567f59445b641b198',
   'js/views/parent-kids.js': 'fbb5e7b563382387a8649cb7402a01c61c147c3460dd3bc6b58ab3d101ad0f95',
   'js/views/parent-rewards.js': '48036b40064d69cf0cc415fb37eed93832b29f8dc0c772c0a20460c2d18f05b6',
-  'js/views/parent-settings.js': '614f5d2c0b11d87767b88a9fe6751f8d2d6c45a1b9f537b9af70bbfff18ddeec',
+  'js/views/parent-settings.js': '6702ccf5b3ea6d7a7500734808bba67f370a778044f58c410e974bfe52317e4a',
   'js/views/parent-sync.js': '0ab87f37637e667af238e5c2b822ca813abf4b5c15d509a3ecae9050aa5a0a91',
   'js/views/parent-tasks.js': '3fdf4925d1a88db026b54b442b18d1bf106336848a56a67904507566be236568',
   'js/views/parent-week.js': 'b633c44bd3cd6e6d82f17bdcc92fdc3d9e01b08dfc005411d5322f1d3d2d0882',
   'js/views/pet.js': '5b422e00360004057b36d98d9708a7584443acf43742f93c79bd3c4d12f8f2ee',
   'js/views/pinpad.js': '077bacc0dbc162325f9df6979c52d894a2efa211166de726d8f283b859cd0e86',
   'js/views/setup.js': '801f6c3d8556c4510a572a69b067ca702295a4055332554957357adcfc44795e',
-  'js/views/shop.js': '8ec3300af16e85bcec63c3978f85197c192fe915159352df6881bc4baf43cda3',
+  'js/views/shop.js': '2524bf716083e774c6b49272d0864807387e7ef108431e1824591d48c24e3b21',
   'js/views/tasksheet.js': '1d65bbfc77e473d61b3f26836c6a4963fe98129e10c154b45cd4c3138e0ea205',
   'js/views/timer.js': '964ff5372393811f88d755884257dc9fa3baeff4b2b6876a1e63928e7693043f',
   'js/views/today.js': '5b2be46d2b63832faaae3d3859bd4c11a4e364e46c7b4b2b015a106516309d53',

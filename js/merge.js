@@ -5,7 +5,7 @@
 // taken back. Pure: no clock, no storage, no page.
 
 import { dayKey, toDate } from './time.js';
-import { oneEach, tripOf, REWARD_SET, SCHEMA, shelfRoom, SUN_CHEST_EVERY, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
+import { oneEach, tripOf, turnCoins, REWARD_SET, SCHEMA, shelfRoom, SUN_CHEST_EVERY, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf, potOf, sunnyTotal } from './levels.js';
 import { sanitize, settleDays, today } from './rules.js';
 
@@ -453,8 +453,11 @@ function spendOnce(s, mineNew) {
 // The whole document
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Two shared documents and the one both came from (null when that is not known) -> one, and the days both worked on. */
-function mergeShared(b, m, t) {
+/**
+ * Two shared documents and the one both came from (null when that is not known) -> one, and the days both worked on.
+ * `day` is today, on the device that puts them together.
+ */
+function mergeShared(b, m, t, day) {
   const base = b || {};
   const old = base.shop || {};
   const swapped = new Map();
@@ -468,7 +471,14 @@ function mergeShared(b, m, t) {
     seq: Math.max(m.meta.seq, t.meta.seq),
   };
   s.settings = fields(base.settings, m.settings, t.settings);
-  s.tasks = list(base.tasks, m.tasks, t.tasks, (x, y, z) => together(fields(x, y, z), x, y, z, ['coins', 'coinsNext', 'coinsNextFrom', 'coinsPrev', 'coinsPrevUntil']))
+  // Coins that changed because their day had come are nobody's doing. With all three brought to today, only what a grown-up
+  // changed is a change; otherwise this device's own tidying would undo what was set on the other one.
+  const turned = (tasks) => tasks && tasks.map((x) => {
+    const y = { ...x };
+    while (turnCoins(y, day));
+    return y;
+  });
+  s.tasks = list(turned(base.tasks), turned(m.tasks), turned(t.tasks), (x, y, z) => together(fields(x, y, z), x, y, z, ['coins', 'coinsNext', 'coinsNextFrom', 'coinsPrev', 'coinsPrevUntil']))
     .sort((x, y) => x.order - y.order).map((x, i) => ({ ...x, order: i + 1 }));
   const focusIds = new Set(s.tasks.filter((x) => x.kind === 'focus').map((x) => x.id));
   const refused = refusedIn(m.ledger, t.ledger);
@@ -546,7 +556,7 @@ function mergePresent(state, base, theirs, now) {
   const equal = (x, y) => x === y || textOf(x) === textOf(y);
   if (!(base && equal(mine, base)) && !equal(mine, theirs)) {
     if (base && equal(theirs, base)) doc = mine;
-    else ({ doc, days } = mergeShared(base, mine, theirs));
+    else ({ doc, days } = mergeShared(base, mine, theirs, today(state, now)));
   }
   const s = withLocal(doc, state);
   s.meta.seq = Math.max(s.meta.seq, state.meta.seq);

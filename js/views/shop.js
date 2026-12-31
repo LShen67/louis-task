@@ -81,6 +81,11 @@ function potCovers(app, item) {
   return item.toGo > 0 && potView(app.state, app.now()).coins >= item.toGo;
 }
 
+/** The same words, and the same number, wherever it is said how far a reward is. */
+function farWords(app, item) {
+  return potCovers(app, item) ? 'Use your pot' : ui.fmt(item.still) + ' to go';
+}
+
 function rewardRow(app, item) {
   const rests = !item.canBuy && item.canAfford && item.limitText;
   let sub = null;
@@ -91,13 +96,13 @@ function rewardRow(app, item) {
   return h('button.sh-row', {
     type: 'button', id: (item.canBuy ? 'sh-get-' : 'sh-see-') + item.id, dataset: { reward: item.id },
     class: [item.canBuy && 'sh-row--can', item.isGoal && 'sh-row--goal'],
-    'aria-label': item.name + ', ' + ui.coinsText(item.price) + '. ' + (item.canBuy ? 'You can get this now' : rests ? item.limitText : potCovers(app, item) ? 'Use your pot' : ui.fmt(item.toGo) + ' to go'),
+    'aria-label': item.name + ', ' + ui.coinsText(item.price) + '. ' + (item.canBuy ? 'You can get this now' : rests ? item.limitText : farWords(app, item)),
     onclick: (ev) => openReward(app, item.id, ev),
   },
   h('span.sh-row__icon.emoji', { 'aria-hidden': 'true' }, item.icon || '🎁'),
   h('span.sh-row__main', null, h('span.sh-card__name', null, item.name), sub ? h('span.sh-row__sub', null, sub) : null),
   h('span.sh-row__end', null, ui.coins(item.price, { size: 'sm' }),
-    item.canBuy || rests ? null : h('span.sh-row__togo', null, potCovers(app, item) ? 'Use your pot' : ui.fmt(item.toGo) + ' to go')));
+    item.canBuy || rests ? null : h('span.sh-row__togo', null, farWords(app, item))));
 }
 
 function rows(app, items, shelf) {
@@ -122,8 +127,8 @@ function nowSection(app, v) {
   const sec = ui.section('You can get now', petRow(app));
   if (can.length) sec.append(rows(app, can.slice(0, NOW_SHOWN)));
   else {
-    const near = all.filter((x) => x.toGo > 0 && !x.limitText).sort((a, b) => a.toGo - b.toGo)[0];
-    if (near) sec.append(h('p.sh-near', null, 'Next: ' + near.name + '. ' + ui.fmt(near.toGo) + ' to go.'));
+    const near = all.filter((x) => x.toGo > 0 && !x.limitText).sort((a, b) => a.still - b.still || a.price - b.price)[0];
+    if (near) sec.append(h('p.sh-near', null, 'Next: ' + near.name + '. ' + farWords(app, near) + '.'));
   }
   return sec;
 }
@@ -156,7 +161,7 @@ function openReward(app, rewardId, tap) {
         : h('p.sh-sheet__ask', { id: 'sh-ask' }, 'It costs ' + ui.fmt(item.price) + ' coins.'),
       h('p.sh-sheet__after', { id: 'sh-after' }, buying ? item.after.text
         : potCovers(app, item) ? 'Take ' + ui.coinsText(item.toGo) + ' out of your pot to get it.'
-          : item.toGo > 0 ? ui.fmt(item.toGo) + ' to go.' + (pot ? ' You have ' + ui.coinsText(pot) + ' in your savings pot.' : '') : item.limitText || ''),
+          : item.toGo > 0 ? ui.fmt(item.still) + ' to go.' + (!pot ? '' : item.isGoal ? ' That counts the ' + ui.coinsText(pot) + ' in your savings pot.' : ' You have ' + ui.coinsText(pot) + ' in your savings pot.') : item.limitText || ''),
     ],
     actions: [
       buying ? {

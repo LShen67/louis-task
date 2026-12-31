@@ -16,7 +16,7 @@ import {
   UNDO_MINUTES, LOOK_WINDOW_MINUTES, PARENT_DAYS, REST_DAYS_BACK,
   REWARD_SET, TRIPS, tripOf, oneEach, BED_BEFORE, BED_TIMED, CUTLERY_BEFORE, MUSIC_BEFORE, COINS_BEFORE, CHESS_BEFORE, FOODS, PET_ITEMS, OWN_PAINT, FIRST_ROOM, TUMMY, TRICKS_BY_BITES,
   taskLibrary, blankTask, defaultRewards, defaultSettings, createState, newPet, newerShop, taskName, fillNames,
-  appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, miniCoinsOn, getDay,
+  appDay, nextId, seqOf, isId, findTask, tasksInOrder, isSchoolDay, isScheduled, coinsOn, turnCoins, miniCoinsOn, getDay,
   addEntry, cleanText, fixCoins, fmtCoins, fail, done,
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
@@ -2100,21 +2100,7 @@ export function tick(state, now) {
     if (events.length) finish(state, at, events, true);
   }
 
-  for (const task of state.tasks) {
-    if (task.coinsNext !== null && task.coinsNext !== undefined && task.coinsNextFrom && task.coinsNextFrom <= t) {
-      // Yesterday's evening cards may still be answered this morning: they pay what they said yesterday.
-      task.coinsPrev = task.coins;
-      task.coinsPrevUntil = addDays(task.coinsNextFrom, -1);
-      task.coins = fixCoins(task.coinsNext);
-      task.coinsNext = null;
-      task.coinsNextFrom = null;
-      changed = true;
-    } else if (task.coinsPrevUntil && diffDays(t, task.coinsPrevUntil) > PARENT_DAYS) {
-      task.coinsPrev = null;
-      task.coinsPrevUntil = null;
-      changed = true;
-    }
-  }
+  for (const task of state.tasks) if (turnCoins(task, t)) changed = true;
 
   if (endTimers(state, at)) changed = true;
   if (growPot(state, at)) changed = true;
