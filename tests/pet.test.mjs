@@ -22,13 +22,20 @@ function rich(coins, opts) {
 }
 const n = (state, now) => petRules.tummy(state, now).n;
 
-test('pet: it gets one bite hungrier at breakfast time and one at teatime, and stops at empty', () => {
+test('pet: it gets one bite hungrier at breakfast time, at lunchtime and at teatime, and stops at empty', () => {
   const state = setup();                                                 // set up at 06:45 with 3 bites
   assert.equal(n(state, at(MON, '06:50')), 3);
   assert.equal(n(state, at(MON, '07:00')), 2, 'breakfast is at wake-up time');
-  assert.equal(n(state, at(MON, '17:29')), 2);
-  assert.equal(n(state, at(MON, '17:30')), 1, 'tea is when the evening begins');
-  assert.deepEqual(petRules.tummy(state, at(MON, '18:00')), { n: 1, of: 5, level: 'peckish', words: 'Getting hungry' });
+  assert.equal(n(state, at(MON, '11:59')), 2);
+  assert.equal(n(state, at(MON, '12:00')), 1, 'lunch is when the afternoon begins');
+  assert.deepEqual(petRules.tummy(state, at(MON, '13:00')), { n: 1, of: 5, level: 'peckish', words: 'Getting hungry' });
+  assert.equal(n(state, at(MON, '17:29')), 1);
+  assert.equal(n(state, at(MON, '17:30')), 0, 'tea is when the evening begins');
+  assert.deepEqual(petRules.tummy(state, at(MON, '18:00')), { n: 0, of: 5, level: 'hungry', words: 'Very hungry' });
+  // A full tummy lasts until lunchtime of the day after next: five mealtimes.
+  const full = rich(50);
+  while (petRules.feed(full, { foodId: 'apple', now: at(MON, '18:00') }).ok) { /* until it is full */ }
+  assert.deepEqual([[TUE, '07:00'], [TUE, '12:00'], [TUE, '17:30'], [WED, '07:00'], [WED, '11:59'], [WED, '12:00']].map(([d, t]) => n(full, at(d, t))), [4, 3, 2, 1, 1, 0]);
   assert.equal(petRules.tummy(state, at(TUE, '07:00')).level, 'hungry');
   assert.equal(n(state, at(addDays(MON, 40), '12:00')), 0, 'a long time away is no worse than a day');
   // The times follow the settings.
@@ -57,8 +64,8 @@ test('pet: food fills the tummy, costs its price, and what does not fit is refus
   ok(petRules.feed(state, { foodId: 'apple', now: plus(now, 20) }));
   bad(petRules.feed(state, { foodId: 'apple', now: plus(now, 30) }), 'full');
   assert.equal(rules.wallet(state).balance, 90, 'a refusal costs nothing');
-  assert.equal(n(state, at(MON, '17:30')), 4);
-  assert.equal(n(state, at(TUE, '18:00')), 2);
+  assert.equal(n(state, at(MON, '17:30')), 3, 'lunch and tea');
+  assert.equal(n(state, at(TUE, '18:00')), 0);
   const line = rules.history(state, {})[0];
   assert.deepEqual([line.icon, line.text, line.amount], ['🍎', 'Food: Crunchy apple', -10]);
   assert.equal(rules.wallet(state).lifetime, 120, 'the Tower does not mind');
@@ -69,7 +76,7 @@ test('pet: food fills the tummy, costs its price, and what does not fit is refus
   checkInvariants(state, plus(now, 40), []);
 });
 
-test('pet: two bites a day keep it happy, which is about 20 coins', () => {
+test('pet: three bites a day keep it happy, which is about 30 coins', () => {
   const state = rich(600);
   let spent = 0;
   for (let i = 0; i < 14; i += 1) {
@@ -80,7 +87,7 @@ test('pet: two bites a day keep it happy, which is about 20 coins', () => {
     spent += before - rules.wallet(state).balance;
     assert.equal(n(state, now), TUMMY);
   }
-  assert.equal(spent, 40 + 13 * 20, 'the first day fills it up, then 20 coins a day');
+  assert.equal(spent, 50 + 13 * 30, 'the first day fills it up, then 30 coins a day');
 });
 
 test('pet: with "gets hungry" switched off it never does', () => {

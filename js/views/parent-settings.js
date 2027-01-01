@@ -300,7 +300,7 @@ function rulesCard(app) {
     }),
     ui.toggle({
       label: 'His pet gets hungry, and wants to go out',
-      hint: 'A little hungry at breakfast time and at teatime, about 20 coins of food a day. A hungry pet asks for a snack and does no tricks until it has eaten. From Size 2 on it also has 5 hearts: one goes each morning, and a trip to the playground or the nursery brings back 2 or 3, about 10 coins a day. It never gets ill or runs away.',
+      hint: 'A little hungry at breakfast time, at lunchtime and at teatime, about 30 coins of food a day. A hungry pet asks for a snack and does no tricks until it has eaten. From Size 2 on it also has 5 hearts: one goes each morning, and a trip to the playground or the nursery brings back 2 or 3, about 10 coins a day. It never gets ill or runs away.',
       checked: s.petHunger !== false, id: 'set-pet-hunger', onChange: (on) => save(app, { petHunger: on }),
     }),
     h('div.pa-setting', null,

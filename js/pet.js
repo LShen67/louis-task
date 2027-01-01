@@ -1,7 +1,7 @@
 // Louis Task: his pet. The companion monster gets hungry, he feeds it with coins, and he chooses how it looks and lives.
 // Pure: no clock, no storage, no page.
 //
-// Hunger is gentle on purpose. The tummy gets one bite emptier at breakfast time and one at teatime, and stops at
+// Hunger is gentle on purpose. The tummy gets one bite emptier at breakfast time, at lunchtime and at teatime, and stops at
 // empty however long he is away. A hungry pet says so and will not do tricks until it has eaten. It never gets ill,
 // shrinks or runs away, nothing he has is lost, and the smallest task always pays for a snack.
 // From Size 2 on it also has hearts. One goes each morning, and a trip to the playground or the nursery brings some back.
@@ -20,7 +20,7 @@ function companionOf(state) {
   return (m.owned || []).find((o) => o.id === m.companionId) || null;
 }
 
-/** How many mealtimes (breakfast at wake-up, tea when the evening begins) lie between two moments. */
+/** How many mealtimes (breakfast at wake-up, lunch when the afternoon begins, tea when the evening begins) lie between two moments. */
 function mealsBetween(settings, from, to) {
   const p = parts(settings);
   const first = dayKey(from);
@@ -29,7 +29,7 @@ function mealsBetween(settings, from, to) {
   if (days > TUMMY) return TUMMY;                          // long enough to be empty whatever it had
   let n = 0;
   for (let i = 0; i <= days; i += 1) {
-    for (const minutes of [p.wake, p.evening]) {
+    for (const minutes of [p.wake, p.afternoon, p.evening]) {
       const t = atTime(addDays(first, i), minutes).getTime();
       if (t > from.getTime() && t <= to.getTime()) n += 1;
     }

@@ -32,8 +32,8 @@ to the home screen of a tablet, phone or Chromebook.
 - **By myself.** Each must-do asks "I did it by myself" or "Someone reminded me". Both pay the same. Doing things
   without a reminder earns gold stars, and stars help his pet grow. Three stars a day make a sunny day.
 - **Today.** Only what is left to do now. What comes later today, and what is finished, is folded away underneath.
-- **My Pet.** One of his monsters is his pet. Coins buy it food, and it gets a little hungry at breakfast time and at
-  teatime. Stars by himself and food together make it grow, and every new size brings a trick. He chooses its colour,
+- **My Pet.** One of his monsters is his pet. Coins buy it food, and it gets a little hungry at breakfast time, at
+  lunchtime and at teatime. Stars by himself and food together make it grow, and every new size brings a trick. He chooses its colour,
   hats, clothes, room and toys, and can send it to the playground or to the nursery for an hour. At the nursery it learns a new trick. Coins he earns also bring eggs that hatch into more monsters: the first on day one, then each
   one takes longer than the one before, and all twelve take more than half a year. From Size 2 on it also has five hearts: one goes each
   morning, and a trip to the playground or the nursery makes it happy again. A hungry pet asks for a

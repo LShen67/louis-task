@@ -90,7 +90,7 @@ export const HATS = [
 ];
 // ---- his pet: the companion monster. The rules are in pet.js, the drawings in art.js and petart.js. ----
 
-/** A full tummy, in bites. It gets one bite emptier at breakfast time and one at teatime. */
+/** A full tummy, in bites. It gets one bite emptier at breakfast time, one at lunchtime and one at teatime. */
 export const TUMMY = 5;
 /** With "gets hungry" switched off the tummy never goes below this. */
 export const TUMMY_FLOOR = 2;

@@ -143,7 +143,7 @@ function kitchen(app, v, mem) {
     why ? h('span.pt-food__why', null, why) : null));
   }
   return ui.section('Feed ' + v.name, tummyNode(v), row,
-    h('p.pt-hint', null, v.name + ' gets hungry at breakfast time and at teatime.'));
+    h('p.pt-hint', null, v.name + ' gets hungry at breakfast time, at lunchtime and at teatime.'));
 }
 
 /** The tricks it knows, right under its room. */
