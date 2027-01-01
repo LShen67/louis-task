@@ -7,6 +7,7 @@
 import { dayKey, toDate } from './time.js';
 import { oneEach, tripOf, turnCoins, REWARD_SET, SCHEMA, shelfRoom, SUN_CHEST_EVERY, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf, potOf, sunnyTotal } from './levels.js';
+import { MAX_GOALS } from './goals.js';
 import { sanitize, settleDays, today } from './rules.js';
 
 /**
@@ -234,6 +235,24 @@ function joinMonsters(b, m, t) {
   else delete out.eggShift;
   out.hats = words(old.hats, m.hats, t.hats);
   if (out.wearing && !out.hats.includes(out.wearing)) out.wearing = null;
+  return out;
+}
+
+/**
+ * His goals: each goal and each step on its own, so a step ticked on one device and a name changed on the other both stay.
+ * The Lichess totals only grow.
+ */
+function joinGoals(b, m, t) {
+  const old = b || {};
+  const [mine, theirs] = [m || {}, t || {}];
+  const steps = (x, y, z) => list(x ? x.steps : undefined, y.steps, z.steps, fields)
+    .sort((p, q) => (p.order - q.order) || (p.id < q.id ? -1 : 1)).map((s, i) => ({ ...s, order: i + 1 }));
+  const out = {
+    ...fields(old, mine, theirs),
+    list: list(old.list, mine.list, theirs.list, (x, y, z) => ({ ...fields(x, y, z), steps: steps(x, y, z) })).slice(0, MAX_GOALS),
+  };
+  const [a, c] = [mine.lichess, theirs.lichess];
+  if (a && c && a.for === c.for) out.lichess = { for: a.for, games: Math.max(a.games, c.games), puzzles: Math.max(a.puzzles, c.puzzles), on: a.on > c.on ? a.on : c.on };
   return out;
 }
 
@@ -509,6 +528,7 @@ function mergeShared(b, m, t, day) {
     ...fields(base.records, m.records, t.records), bestRun: Math.max(m.records.bestRun || 0, t.records.bestRun || 0),
     medals: [...new Set([...t.records.medals, ...m.records.medals])].sort((x, y) => x - y),
   };
+  s.goals = joinGoals(base.goals, m.goals, t.goals);
   s.opens = joinOpens(base.opens, m.opens, t.opens);
   s.useful = joinOpens(base.useful, m.useful, t.useful);
   const doc = clone(s);

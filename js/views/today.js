@@ -10,6 +10,7 @@ import * as lines from '../lines.js';
 import * as fx from '../fx.js';
 import { tummy, happiness, tripNow } from '../pet.js';
 import { potTip, putIn, tipSeen } from '../pot.js';
+import { goalsView } from '../goals.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -157,6 +158,20 @@ function tipNode(app, now) {
     ui.h('div.td-tip__btns', null, put
       ? [ui.button(`Put ${ui.fmt(put)} in`, { id: 'td-tip-put', kind: 'gold', onClick: save }), ui.button('Not this week', { id: 'td-tip-no', kind: 'ghost', onClick: seen })]
       : ui.button('OK', { id: 'td-tip-ok', kind: 'primary', onClick: seen })));
+}
+
+/** His goals for the year: only the next step of each. The whole paths are a tap away. */
+function goalsNode(app, now) {
+  const v = goalsView(app.state, now);
+  const going = v.goals.filter((g) => g.next);
+  if (!going.length) return null;
+  return ui.h('a.card.card--tap.td-goals', { href: '#/goals', id: 'td-goals', 'aria-label': `${v.title}. ${going.map((g) => `${g.name}, next step: ${g.next.text}`).join('. ')}. Open my goals` },
+    ui.h('span.td-goals__title', { 'aria-hidden': 'true' }, v.title),
+    ui.h('span.td-goals__list', { 'aria-hidden': 'true' }, going.map((g) => ui.h('span.td-goals__item', { dataset: { goal: g.id } },
+      ui.h('span.td-goals__icon.emoji', null, g.icon),
+      ui.h('span.td-goals__main', null,
+        ui.h('span.td-goals__next', null, g.next.text),
+        ui.h('span.td-goals__sub', null, `${g.name}: step ${g.done + 1} of ${g.total}`))))));
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +533,9 @@ export function render(app, root) {
 
   const tip = tipNode(app, now);
   if (tip) body.append(tip);
+
+  const goals = goalsNode(app, now);
+  if (goals) body.append(goals);
 
   if (!view.cards.length) {
     body.append(ui.h('section.td-list', null, ui.empty({ icon: '🌤️', title: 'Nothing on the list today', text: 'Go and play.' })));

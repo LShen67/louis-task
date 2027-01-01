@@ -9,6 +9,7 @@
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
 import * as rules from '../rules.js';
+import { planFor } from '../goals.js';
 import { SKIP_REASONS, FOCUS_ACTIVITIES, isScheduled } from '../defaults.js';
 import { addDays } from '../time.js';
 
@@ -296,7 +297,10 @@ export function openTaskSheet(app, taskId, opts) {
       b.addEventListener('click', () => skip(face.id));
       grid.append(b);
     }
+    // His own plan for a day like this (goals.js), for a task that belongs to one of his goals. Said once, and no more.
+    const plan = planFor(app.state, taskId);
     sheet.body.replaceChildren(
+      plan ? ui.h('p.td-sheet__plan', { id: 'td-plan' }, ui.emoji('💡'), ' Your plan for a hard day: ', ui.h('b', null, plan)) : null,
       ui.h('p.td-sheet__lead', null, 'Not today? Pick a face.'),
       grid,
       ui.h('p.td-sheet__quiet', null, 'No coins this time, and nothing is lost. You can unfold it later today.'));

@@ -1,0 +1,179 @@
+// Louis Task: My goals for the year.
+// Each goal is a path of steps: what is done, the next one, and what comes later. A grown-up ticks the steps; here he
+// looks, adds a goal of his own, and picks his plan for a hard day. Everything comes from goals.goalsView().
+
+import * as ui from '../ui.js';
+import * as audio from '../audio.js';
+import { goalsView, addGoal, removeGoal, setPlan } from '../goals.js';
+import { EMOJI, LIMITS } from '../defaults.js';
+
+const h = ui.h;
+const PICTURES = ['🎯', '🏊', '🚲', '⚽', '📚', '🎨', '🧩', '🏃', '🤸', '🎸', '🥁', '🎤', '🌍', '🔬', '💻', '🧮'];
+
+/** 1 -> 'once', 2 -> 'twice', 34 -> '34 times'. */
+export function timesWords(n) {
+  return n === 1 ? 'once' : n === 2 ? 'twice' : `${ui.fmt(n)} times`;
+}
+
+/** What he did himself, in words. Never a zero: with nothing yet it says what will be counted. */
+export function countWords(goal) {
+  const lines = [];
+  const t = goal.times;
+  if (t && t.year > 0) lines.push(`${goal.taskName}: ${timesWords(t.year)} this year${t.week > 0 ? `, ${timesWords(t.week)} this week` : ''}.`);
+  else if (t) lines.push(`Every time you tick "${goal.taskName}", it is counted here.`);
+  const l = goal.lichess;
+  const parts = l ? [l.games > 0 && ui.plural(l.games, 'game'), l.puzzles > 0 && ui.plural(l.puzzles, 'puzzle')].filter(Boolean) : [];
+  if (parts.length) lines.push(`On Lichess so far: ${parts.join(' and ')}.`);
+  return lines;
+}
+
+function stepNode(step, n) {
+  const done = !!step.doneOn;
+  return h('li', {
+    class: ['gl-step', done && 'is-done', step.isNext && 'is-next'], dataset: { step: step.id },
+    'aria-label': `Step ${n}: ${step.text}. ${done ? 'Done' : step.isNext ? 'This is your next step' : 'Later'}`,
+  },
+  h('span.gl-step__mark', { 'aria-hidden': 'true' }, done ? ui.svg(ui.artMarkup('tickSvg', { badge: true }), 'gl-step__tick') : h('span.gl-step__n', null, String(n))),
+  h('span.gl-step__text', { 'aria-hidden': 'true' }, step.text),
+  step.isNext ? h('span.tag.gl-step__tag', { 'aria-hidden': 'true' }, 'Next') : null);
+}
+
+function goalCard(app, goal) {
+  const card = ui.card({ class: 'gl-goal', id: 'gl-' + goal.id });
+  card.dataset.goal = goal.id;
+  card.append(h('div.gl-goal__head', null,
+    h('span.gl-goal__icon.emoji', { 'aria-hidden': 'true' }, goal.icon),
+    h('h2.gl-goal__name', null, goal.name),
+    // Never a zero: a path he has not started says how many steps it has.
+    goal.total ? h('span.gl-goal__count', { 'aria-label': goal.done ? `${goal.done} of ${goal.total} steps done` : ui.plural(goal.total, 'step') },
+      goal.done ? `${goal.done} of ${goal.total}` : ui.plural(goal.total, 'step')) : null));
+  if (goal.by === 'child') card.append(h('p.gl-goal__own', null, h('span.tag.tag--line', null, 'My own goal')));
+  if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), ' Every step is done. You did it!'));
+  if (goal.total) {
+    card.append(h('ol.gl-steps', { 'aria-label': 'Steps' }, goal.steps.map((s, i) => stepNode(s, i + 1))));
+  } else {
+    card.append(h('p.gl-goal__empty', null, 'A grown-up will help you pick the first steps.'));
+    if (goal.by === 'child') {
+      card.append(h('div', null, ui.button('Take it off my list', {
+        kind: 'link', id: 'gl-off-' + goal.id,
+        onClick: () => {
+          const result = app.commit((state) => removeGoal(state, { goalId: goal.id, by: 'child' }));
+          app.toast(result.ok ? 'It is off your list.' : result.message);
+        },
+      })));
+    }
+  }
+  const words = countWords(goal);
+  if (words.length) card.append(h('div.gl-goal__did', { id: 'gl-did-' + goal.id }, words.map((w) => h('p', null, w))));
+  return card;
+}
+
+// ---------------------------------------------------------------------------
+// His plan for a hard day
+// ---------------------------------------------------------------------------
+
+function openPlan(app, v) {
+  let own = v.planId === 'own' ? v.plan : '';
+  let saved = false;
+  const save = (args) => {
+    if (saved) return true;                                  // a second fast tap picks nothing else
+    const result = app.commit((state) => setPlan(state, args));
+    if (!result.ok) {
+      app.toast(result.message);
+      return false;
+    }
+    saved = true;
+    audio.done();
+    app.toast('That is your plan now.');
+    return true;
+  };
+  const input = ui.textInput({
+    value: own, maxLength: LIMITS.plan, id: 'gl-plan-own', placeholder: 'If ..., then I ...', label: 'My own plan',
+    onInput: (value) => { own = value; },
+  });
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
+  const sheet = ui.sheet({
+    title: 'My plan for a hard day',
+    class: 'gl-sheet',
+    body: [
+      h('p', null, 'Some days you will not feel like it. That is normal. Pick what you will do then.'),
+      h('div.gl-plans', { role: 'group', 'aria-label': 'Pick a plan' }, v.plans.map((p) => h('button.gl-plan', {
+        type: 'button', id: 'gl-plan-' + p.id, 'aria-pressed': v.planId === p.id ? 'true' : 'false',
+        onclick: () => { if (save({ id: p.id })) sheet.close(); },
+      }, p.text))),
+      ui.field('Or write your own', input),
+    ],
+    actions: [
+      { label: 'Use my own words', id: 'gl-plan-save', onClick: () => save({ id: 'own', text: own }) },
+      { label: 'Not now', kind: 'ghost', id: 'gl-plan-no' },
+    ],
+  });
+}
+
+function planCard(app, v) {
+  return ui.card({ class: 'gl-plancard', id: 'gl-plan' },
+    h('h2.gl-plancard__title', null, ui.emoji('💡'), ' My plan for a hard day'),
+    v.plan
+      ? h('p.gl-plancard__words', { id: 'gl-plan-words' }, v.plan)
+      : h('p', null, 'Some days you will not feel like it. Pick now what you will do then.'),
+    h('div', null, ui.button(v.plan ? 'Change my plan' : 'Pick my plan', {
+      kind: v.plan ? 'ghost' : 'primary', id: 'gl-plan-pick', onClick: () => openPlan(app, v),
+    })));
+}
+
+// ---------------------------------------------------------------------------
+// A goal of his own
+// ---------------------------------------------------------------------------
+
+function openOwn(app) {
+  let icon = PICTURES[0];
+  let name = '';
+  let sent = false;
+  const input = ui.textInput({
+    value: '', maxLength: LIMITS.goalName, id: 'gl-own-name', placeholder: 'Swim 25 metres', label: 'My goal',
+    onInput: (value) => { name = value; },
+  });
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
+  ui.sheet({
+    title: 'A goal of my own',
+    class: 'gl-sheet',
+    body: [
+      h('p', null, 'What do you want to learn or do this year? It is your choice.'),
+      ui.field('My goal', input),
+      h('p.gl-sheet__label', null, 'Pick a picture'),
+      ui.pickGrid({ label: 'Pick a picture', value: icon, options: PICTURES.concat(EMOJI.filter((e) => !PICTURES.includes(e))), onChange: (value) => { icon = value; } }),
+    ],
+    actions: [
+      {
+        label: 'This is my goal', icon: '🎯', id: 'gl-own-save',
+        onClick: () => {
+          if (sent) return true;                             // one goal for one sheet, however fast he taps
+          const result = app.commit((state) => addGoal(state, { name, icon, by: 'child', now: app.now() }));
+          if (!result.ok) {
+            app.toast(result.message);
+            return false;
+          }
+          sent = true;
+          audio.done();
+          app.toast('It is on your list. A grown-up will help with the steps.');
+          return true;
+        },
+      },
+      { label: 'Not now', kind: 'ghost', id: 'gl-own-no' },
+    ],
+  });
+}
+
+export function render(app, root) {
+  const v = goalsView(app.state, app.now());
+  const body = ui.page(app, root, { title: v.title, back: '#/today', class: 'gl-page', wallet: false });      // not about coins
+  const add = v.canAdd ? ui.button('Add a goal of my own', { kind: 'ghost', icon: ui.icon('plus'), id: 'gl-own', onClick: () => openOwn(app) }) : null;
+
+  if (!v.goals.length) {
+    body.append(ui.empty({ icon: '🎯', title: 'No goals yet', text: 'Pick something you want to learn or do this year.', action: add }));
+    return;
+  }
+  body.append(h('div.gl-goals', null, v.goals.map((g) => goalCard(app, g))));
+  body.append(planCard(app, v));
+  if (add) body.append(h('div.gl-add', null, add));
+}

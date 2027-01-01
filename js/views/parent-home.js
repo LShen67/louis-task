@@ -10,6 +10,8 @@ import {
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { potOf } from '../levels.js';
+import { goalsView, untickStep } from '../goals.js';
+import { tickAndTell } from './parent-goals.js';
 import { digest, flags, reportDue } from '../insight.js';
 import { openReport, openUndoEntry } from './parent-week.js';
 import { addDays, isGoodnight } from '../time.js';
@@ -326,6 +328,48 @@ function coinsCard(app) {
 }
 
 // ---------------------------------------------------------------------------
+// His goals for the year: the next step of each, to tick after a lesson
+// ---------------------------------------------------------------------------
+
+function goalsCard(app, mem) {
+  const v = goalsView(app.state, app.now());
+  if (!v.goals.length) return null;
+  const name = (app.state.settings.childName || '').trim();
+  const card = ui.card({ title: name ? `${v.year} goals for ${name}` : `His ${v.year} goals`, id: 'home-goals' });
+  for (const g of v.goals) {
+    const last = mem.goalTick && mem.goalTick.goalId === g.id ? g.steps.find((s) => s.id === mem.goalTick.stepId && s.doneOn) : null;
+    card.append(item({
+      id: 'home-goal-' + g.id, icon: g.icon, title: g.name,
+      sub: g.finished ? 'Every step is done.' : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
+      end: g.total ? `${g.done} of ${g.total}` : null,
+      under: [last ? h('span', { id: 'home-goal-ticked-' + g.id }, `Ticked: ${last.text}. `, ui.button('Undo', {
+        kind: 'link', id: 'home-goal-undo-' + g.id,
+        onClick: () => {
+          const result = app.commit((state) => untickStep(state, { goalId: g.id, stepId: last.id, now: app.now() }));
+          mem.goalTick = null;
+          app.toast(result.ok ? 'The tick is off.' : result.message);
+          app.rerender();
+        },
+      })) : null],
+      actions: [
+        g.next ? ui.button('Step done', {
+          small: true, id: 'home-goal-done-' + g.id, label: `${g.name}: the step "${g.next.text}" is done`,
+          onClick: () => {
+            ui.tapShield();                                   // the next step's button comes up under the finger
+            const result = tickAndTell(app, g, g.next);
+            if (result.ok) mem.goalTick = { goalId: g.id, stepId: g.next.id };
+            app.rerender();
+          },
+        }) : null,
+        !g.total ? ui.button('Add steps', { kind: 'ghost', small: true, href: '#/parent/goals', id: 'home-goal-steps-' + g.id }) : null,
+      ],
+    }));
+  }
+  card.append(h('div', null, ui.button('All steps', { kind: 'link', href: '#/parent/goals', id: 'home-goals-open' })));
+  return card;
+}
+
+// ---------------------------------------------------------------------------
 // Flags, his screens, links
 // ---------------------------------------------------------------------------
 
@@ -382,6 +426,7 @@ function linksCard() {
     ui.row({ icon: ui.icon('week'), title: 'Week', sub: 'The grid, the numbers, day repair and corrections', href: '#/parent/week', chevron: true, id: 'home-link-week' }),
     ui.row({ icon: ui.icon('tasks'), title: 'Tasks', sub: 'Switch on and off, add, change, graduate', href: '#/parent/tasks', chevron: true, id: 'home-link-tasks' }),
     ui.row({ icon: ui.icon('gift'), title: 'Rewards', sub: 'Shelves, prices, tickets and wishes', href: '#/parent/rewards', chevron: true, id: 'home-link-rewards' }),
+    ui.row({ icon: '🎯', title: 'Goals', sub: 'His goals for the year, step by step', href: '#/parent/goals', chevron: true, id: 'home-link-goals' }),
     ui.row({ icon: ui.icon('settings'), title: 'Settings', sub: 'Times, children, sync, backup and PIN', href: '#/parent/settings', chevron: true, id: 'home-link-settings' }));
 }
 
@@ -401,6 +446,7 @@ export function render(app, root) {
     waitingCard(app, day),
     ticketsCard(app, view),
     wishesCard(app, view),
+    goalsCard(app, mem),
     digestCard(app, mem, day));
   const side = h('div.stack.stack--loose', null,
     flagsCard(app),

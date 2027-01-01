@@ -21,6 +21,7 @@ import {
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
+import { cleanGoals, seedGoals, goalOfKey } from './goals.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 import { namesOf } from './chess.js';
 
@@ -1729,6 +1730,11 @@ function entryLine(state, e) {
   if (e.type === 'correction') {
     return { icon: '✏️', kind: 'correction', text: `Grown-up correction: ${name}. ${e.reason || 'Changed by a grown-up'}` };
   }
+  if (e.type === 'note' && (e.sub === 'step' || e.sub === 'goal')) {
+    const goal = goalOfKey(state, e.key);
+    const what = e.reason ? ` ${e.reason}` : '';
+    return { icon: goal ? goal.icon : '🎯', kind: 'goal', text: e.sub === 'goal' ? `${e.name || 'My goal'}: every step is done!${what}` : `${e.name || 'My goal'}: a step is done.${what}` };
+  }
   if (e.type === 'note') {
     if (e.sub === 'notYet') {
       return { icon: '⏳', kind: 'notYet', text: `${name}: not yet. No coins this time.${e.reason ? ` "${e.reason}"` : ''}` };
@@ -1747,7 +1753,7 @@ export function history(state, { limit } = {}) {
   const out = [];
   for (let i = state.ledger.length - 1; i >= 0 && out.length < max; i -= 1) {
     const e = state.ledger[i];
-    if (e.hidden || e.type === 'undo') continue;
+    if (e.hidden || e.type === 'undo' || (e.type === 'note' && (e.sub === 'step' || e.sub === 'goal'))) continue;      // a step of a goal is not about coins
     const line = entryLine(state, e);
     out.push({ id: e.id, at: e.at, day: e.day, icon: line.icon, text: line.text, amount: e.amount, type: e.type, sub: e.sub || null });
   }
@@ -2659,6 +2665,15 @@ export function sanitize(input, now) {
       kept.joy = clampInt(a.joy, 0, JOY, 0);
       if (kept.joy !== a.joy) fine = false;
     }
+    if (a.ticks !== undefined) {
+      const ticks = {};
+      for (const [year, list] of Object.entries(isObj(a.ticks) ? a.ticks : {})) {
+        if (!/^\d{4}$/.test(year) || !isObj(list)) continue;
+        for (const [id, n] of Object.entries(list)) if (Number.isInteger(n) && n >= 1 && n <= 1e6) ticks[year] = { ...ticks[year], [id]: n };
+      }
+      if (JSON.stringify(ticks) !== JSON.stringify(a.ticks)) fine = false;
+      if (Object.keys(ticks).length) kept.ticks = ticks;
+    }
     if (!fine) note('The totals of the older days had something that was not valid. It was put right.');
     s.archive = kept;
   }
@@ -2879,6 +2894,11 @@ export function sanitize(input, now) {
   s.pet = tidy;
   for (const o of mo.owned) if (o.paint !== OWN_PAINT && !has(o.paint, 'paint')) o.paint = OWN_PAINT;
 
+  // ---- his goals for the year ----
+  const goals = cleanGoals(s.goals, { hasTask: (id) => taskById.has(id), note, today: m.lastSeenDay });
+  s.goals = goals.goals;
+  if (from < 21 && m.setupDone) seedGoals(s);          // an app in use when they came in starts with the three ready-made ones
+
   // ---- how often he opened the app ----
   for (const key of ['opens', 'useful']) {
     const list = {};
@@ -2929,6 +2949,7 @@ export function sanitize(input, now) {
   ticketIds.forEach(bump);
   wishIds.forEach(bump);
   for (const r of rewards) if (isId('R', r.id)) bump(r.id);
+  goals.ids.forEach(bump);
   for (const x of tasks) if (isId('c', x.id)) bump(x.id);
   if (maxSeq !== m.seq) {
     m.seq = maxSeq;

@@ -696,6 +696,7 @@ function notesCard(app) {
         'The "by myself" star is his own answer and cannot be checked. No coins depend on it.',
         'The app counts how often he opens it on the iPad. On a phone or a computer nothing is counted. An opening during which your PIN is typed is yours and does not count. One in which he ticks a task, runs a timer or feeds his pet is always free.',
         'Coins he puts in his savings pot (in My coins) grow a little: ' + POT.grow + ' for every ' + POT.each + ' that stay in from Monday to Sunday, ' + POT.most + ' a week at most. He can take them out at any time. What grows does not count as earned, so it brings no eggs. Once a week, from Monday, a card on Today shows him what half of his coins would grow to in 1 week and in 1 year.',
+        'His goals for the year (Home, then Goals) are paths of small steps that you tick, for example after a lesson. He sees the next step on Today and is told when you tick one. Steps pay no coins. Beside each goal the app counts by itself how often he ticked its task, and for chess the games and puzzles on his Lichess page.',
         'No photo proof is asked for, ever.',
       ])));
 

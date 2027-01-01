@@ -9,6 +9,7 @@ import * as shop from '../js/shop.js';
 import * as pet from '../js/pet.js';
 import * as levels from '../js/levels.js';
 import { putIn, takeOut } from '../js/pot.js';
+import * as goals from '../js/goals.js';
 import { PET_ITEMS, coinsOn } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
 import { mergeInto, sharedOf } from '../js/merge.js';
@@ -18,6 +19,8 @@ import { balance, family, settle, sync } from './devices.mjs';
 const NOW = at(TUE, '10:00');
 const task = (s, id) => s.tasks.find((t) => t.id === id);
 const reward = (s, id) => s.shop.rewards.find((r) => r.id === id);
+const goal = (s, id) => s.goals.list.find((g) => g.id === id);
+const goalsOf = (s, id) => [...goal(s, id).steps].sort((x, y) => x.order - y.order).map((x) => x.id);
 const set = (patch) => (s) => ok(rules.saveSettings(s, { patch, now: NOW }));
 const edit = (id, more) => (s) => ok(rules.saveTask(s, { task: { id, ...more }, now: NOW }));
 
@@ -36,6 +39,8 @@ function begun() {
   for (const itemId of ['grape', 'ball', 'cap']) pet.buyItem(s, { itemId, now: at(MON, '16:22') });
   ok(shop.buy(s, { rewardId: 'hat-crown', now: at(MON, '16:23') }));
   ok(putIn(s, { coins: 300, now: at(MON, '16:24') }));
+  goals.seedGoals(s);
+  ok(goals.addGoal(s, { name: 'Ride my bike', icon: '🚲', by: 'child', now: at(MON, '16:25') }));
   s.settings.autoApprove = false;
   rules.markDelivered(s);
   ok(rules.tick(s, at(TUE, '07:00')));
@@ -99,6 +104,18 @@ const CHANGES = [
   ['coins taken out', (s) => ok(takeOut(s, { coins: 200, now: NOW })), (s) => levels.potOf(s)],
   ['an opening of the app', (s) => ok(rules.countOpen(s, { now: NOW })), (s) => s.opens[TUE]],
   ['a useful one', (s) => ok(rules.countOpen(s, { useful: true, now: NOW })), (s) => s.useful[TUE]],
+  ['a step of a goal that is done', (s) => ok(goals.tickStep(s, { goalId: 'g-piano', stepId: 's1', now: NOW })), (s) => [goal(s, 'g-piano').steps[0].doneOn, rules.delivery(s).items.map((x) => x.text)]],
+  ['a rating he has reached', (s) => ok(goals.tickStep(s, { goalId: 'g-chess', stepId: 's3', now: NOW })), (s) => goal(s, 'g-chess').steps.map((x) => x.doneOn)],
+  ['a tick on a step taken back', (s) => ok(goals.untickStep(s, { goalId: 'g-violin', stepId: 's1' })), (s) => goal(s, 'g-violin').steps[0].doneOn],
+  ['a new step', (s) => ok(goals.addStep(s, { goalId: 'g-piano', text: 'Play for Grandma' })), (s) => goal(s, 'g-piano').steps.map((x) => x.text)],
+  ['other words for a step', (s) => ok(goals.saveStep(s, { goalId: 'g-piano', stepId: 's2', text: 'Minuet: all the notes' })), (s) => goal(s, 'g-piano').steps[1].text],
+  ['a step that is not needed', (s) => ok(goals.removeStep(s, { goalId: 'g-violin', stepId: 's3' })), (s) => goal(s, 'g-violin').steps.map((x) => x.id)],
+  ['a step moved up', (s) => ok(goals.moveStepUp(s, { goalId: 'g-piano', stepId: 's8' })), (s) => goalsOf(s, 'g-piano')],
+  ['a goal of his own', (s) => ok(goals.addGoal(s, { name: 'Swim 25 metres', icon: '🏊', by: 'child', now: NOW })), (s) => s.goals.list.map((g) => g.name)],
+  ['a goal with another name and task', (s) => ok(goals.saveGoal(s, { goalId: s.goals.list[3].id, patch: { name: 'Ride without stabilisers', taskId: 'play' } })), (s) => [s.goals.list[3].name, s.goals.list[3].taskId]],
+  ['a goal taken off', (s) => ok(goals.removeGoal(s, { goalId: 'g-violin' })), (s) => s.goals.list.map((g) => g.id)],
+  ['his plan for a hard day', (s) => ok(goals.setPlan(s, { id: 'own', text: 'If I am tired, then I play one piece.' })), (s) => goals.planText(s)],
+  ['his games and puzzles on Lichess', (s) => ok(goals.setLichess(s, { names: ['knight_rider'], games: 12, puzzles: 90, now: NOW })), (s) => s.goals.lichess],
 ];
 
 for (const [what, change, look] of CHANGES) {

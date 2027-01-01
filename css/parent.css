@@ -1267,3 +1267,69 @@
 .sheet__body > .pa-setting {
   flex-shrink: 0;
 }
+
+/* ---------- Goals for the year ---------- */
+
+.pa-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s-4);
+  align-items: start;
+}
+.pa-goalsteps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-goalstep {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap-parent);
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.pa-goalstep__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--on-brand);
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.pa-goalstep__box svg {
+  width: 22px;
+  height: 22px;
+}
+.pa-goalstep__box[aria-pressed='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.pa-goalstep__main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.pa-goalstep__text {
+  overflow-wrap: anywhere;
+}
+.pa-goalstep.is-next .pa-goalstep__text {
+  font-weight: 600;
+}
+.pa-goalstep.is-done .pa-goalstep__text {
+  color: var(--ink-soft);
+}
+.pa-goalstep__sub {
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+

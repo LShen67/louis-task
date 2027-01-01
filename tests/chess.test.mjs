@@ -21,6 +21,21 @@ test('names: up to four, each once, nothing that is not a name', () => {
   for (const text of ['a', '../admin', 'sam?x=1', 'https://lichess.org/@/sam', 'a1 b1 c1 d1 e1', 'x'.repeat(31)]) assert.equal(chess.namesOf(text), null, text);
 });
 
+test('the totals of his page: rapid and classical games, and puzzles, of all his names together', async () => {
+  assert.deepEqual(chess.totalsOf({ perfs: { rapid: { games: 40 }, classical: { games: 2 }, bullet: { games: 900 }, puzzle: { games: 310, rating: 1500 }, storm: { runs: 4 } } }), { games: 42, puzzles: 310 });
+  for (const odd of [null, {}, { perfs: 'none' }, { perfs: { rapid: { games: -3 }, puzzle: { games: 'many' } } }]) assert.deepEqual(chess.totalsOf(odd), { games: 0, puzzles: 0 });
+  const pages = { sam: { perfs: { rapid: { games: 5 }, puzzle: { games: 20 } } }, sam2: { perfs: { classical: { games: 1 }, puzzle: { games: 7 } } } };
+  const asked = [];
+  const fetch = async (url) => {
+    asked.push(url);
+    const name = url.split('/').pop();
+    return pages[name] ? { ok: true, status: 200, json: async () => pages[name] } : { ok: false, status: 404 };
+  };
+  assert.deepEqual(await chess.fetchTotals(['sam', 'sam2', 'nobody'], fetch), { games: 6, puzzles: 27 });
+  assert.deepEqual(asked, ['https://lichess.org/api/user/sam', 'https://lichess.org/api/user/sam2', 'https://lichess.org/api/user/nobody'], 'one at a time, and nothing but the name is sent');
+  await assert.rejects(chess.fetchTotals(['sam'], async () => ({ ok: false, status: 503 })));
+});
+
 test('only rapid and classical games count, by day', () => {
   const list = [played(MON, { rapid: { win: 1, loss: 2, draw: 0 }, classical: one, bullet: { win: 9 } }), played(TUE, { blitz: one, puzzle: one }), { interval: { start: utc(WED) }, puzzles: {} }, null, {}];
   assert.deepEqual(chess.gamesByDay(list), { [MON]: 4 });

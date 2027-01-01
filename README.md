@@ -17,6 +17,9 @@ to the home screen of a tablet, phone or Chromebook.
 - **Savings pot.** In My coins he can put coins aside and take them out again at any time. For every 50 that stay in for a
   whole week, Monday to Sunday, 5 more grow, 50 a week at most. They count towards his goal. Once a week, from Monday, a
   card on Today shows him what half of his coins would grow to in 1 week and in 1 year.
+- **Goals for the year.** Each goal (a music grade, a chess rating, one he chooses himself) is a path of about ten small steps. A grown-up
+  ticks a step when it is done; he sees only the next one on Today. Beside each goal the app counts how often he ticked its task this year. He also
+  picks one plan for a hard day ("If I don't feel like it, then I do the mini session"). Steps pay no coins.
 - **In bed by 8:30.** That time is on the card itself, whenever the lights go out. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.
   Coins for a card that a grown-up checks wait for a look, or land by themselves the next morning. Homework cards are there,

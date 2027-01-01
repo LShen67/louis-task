@@ -54,6 +54,24 @@ export async function fetchGames(names, fetch) {
   return out;
 }
 
+/** What his public page says he has done so far: the games that count, and the puzzles he has solved. */
+export function totalsOf(user) {
+  const perfs = (user && user.perfs) || {};
+  const n = (x) => Math.max(0, Math.round(Number(x && x.games) || 0));
+  return { games: COUNTED.reduce((sum, kind) => sum + n(perfs[kind]), 0), puzzles: n(perfs.puzzle) };
+}
+
+/** The totals of all his names together (beside his chess goal, goals.js). Throws when Lichess cannot be reached. */
+export async function fetchTotals(names, fetch) {
+  const out = { games: 0, puzzles: 0 };
+  for (const name of names) {
+    const t = totalsOf(await ask(encodeURIComponent(name), fetch));
+    out.games += t.games;
+    out.puzzles += t.puzzles;
+  }
+  return out;
+}
+
 /** The first of these names that nobody on Lichess has, or null. */
 export async function unknownName(names, fetch) {
   for (const name of names) if (!(await ask(encodeURIComponent(name), fetch))) return name;

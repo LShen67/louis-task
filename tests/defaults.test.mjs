@@ -174,7 +174,7 @@ test('defaults: the starter shop follows the table, and scales for a Gentle star
 test('defaults: a new state has every part, and nothing else', () => {
   const now = at(MON, '08:00');
   const s = createState(now);
-  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'pet', 'records', 'opens', 'useful', 'timer']);
+  assert.deepEqual(Object.keys(s), ['schema', 'meta', 'settings', 'pin', 'tasks', 'days', 'ledger', 'archive', 'shop', 'monsters', 'pet', 'records', 'goals', 'opens', 'useful', 'timer']);
   assert.equal(s.schema, 1);
   assert.equal(s.meta.createdAt, now.toISOString());
   assert.equal(s.meta.seq, 0);

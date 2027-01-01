@@ -234,7 +234,7 @@ function madeOn(entry) {
  * break or a wrong clock never folds recent days away. Homework still waiting for a grown-up, and coins he has not
  * been shown yet, are kept until they are dealt with.
  * state.archive: { before: the first day still kept day by day, days, balance, lifetime, sunny, solo, run, pot (once he has used it),
- *                  joy (the pet's hearts as that day began) }
+ *                  joy (the pet's hearts as that day began), ticks (year -> task -> how often it was ticked) }
  * -> true when something was folded.
  */
 export function foldHistory(state) {
@@ -262,6 +262,12 @@ export function foldHistory(state) {
     if (isRecorded(d)) a.days += 1;
     if (d.sunny) a.sunny += 1;
     for (const list of Object.values(d.ticks || {})) for (const t of list) if (t.how === 'solo') a.solo += 1;
+    // How often each task was ticked, year by year: his goals count these (goals.js).
+    for (const [id, list] of Object.entries(d.ticks || {})) {
+      if (!list.length) continue;
+      const year = day.slice(0, 4);
+      a.ticks = { ...a.ticks, [year]: { ...(a.ticks && a.ticks[year]), [id]: ((a.ticks && a.ticks[year] && a.ticks[year][id]) || 0) + list.length } };
+    }
     delete state.days[day];
   }
   for (const e of oldEntries) {
