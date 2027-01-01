@@ -296,7 +296,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 24);
+  assert.equal(read.state.shop.set, 25);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;

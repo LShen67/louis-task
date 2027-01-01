@@ -58,7 +58,7 @@ const yearOf = (c, pace, year) => Math.round((pace * (c.aWeek ? WEEKS : daysIn(y
 const paces = (c) => c.aWeek || c.aDay;
 const KEPT_DAYS = 400;        // how long a day's numbers from Lichess are kept: longer than a year
 
-export const newGoals = () => ({ year: null, list: [], plan: null, lichess: null });
+export const newGoals = () => ({ year: null, list: [], plan: null, lichess: null, month: null });
 const newCount = (year, ids = CHESS) => Object.fromEntries(COUNTED.filter((c) => ids.includes(c.id)).map((c) => [c.id, { to: yearOf(c, paces(c)[0], year), told: 0, by: 0 }]));
 const SWIM_NAME = 'Swimming: twice a week';
 const MOST_BY_HAND = 9999;      // at once; ten times that in all
@@ -364,11 +364,64 @@ export function tickStep(state, { goalId, stepId, now } = {}) {
   const at = toDate(now);
   const day = appDay(state, at);
   const those = goal.ladder ? steps.slice(0, steps.indexOf(step) + 1).filter((s) => !s.doneOn) : [step];
-  for (const s of those) s.doneOn = day;
+  for (const s of those) {
+    s.doneOn = day;
+    delete s.askedOn;
+  }
   const finished = steps.every((s) => s.doneOn);
   tell(state, goal, step, at, finished);
   const next = steps.find((s) => !s.doneOn) || null;
   return done([], { finished, ticked: those.length, next });
+}
+
+/**
+ * A few words from a grown-up about a step that is done: "You worked hard on the slow part." He reads them with the
+ * news of the step, and under the step on his page. Empty words take them away again.
+ */
+export function noteStep(state, { goalId, stepId, text } = {}) {
+  const goal = goalOf(state, goalId);
+  if (!goal) return noGoal();
+  const step = goal.steps.find((s) => s.id === stepId);
+  if (!step) return noStep();
+  if (!step.doneOn) return fail('not-done', 'That step is not ticked.');
+  const words = cleanText(text, LIMITS.goalNote);
+  if (words) step.note = words;
+  else delete step.note;
+  return done([], { note: words });
+}
+
+/** The words of a grown-up that go with a note about a step, or ''. */
+export function noteOfKey(state, key) {
+  const m = /^goal:([^:]+):([^:]+)$/.exec(String(key || ''));
+  const goal = m ? goalOf(state, m[1]) : null;
+  const step = goal ? goal.steps.find((s) => s.id === m[2]) : null;
+  return (step && step.doneOn && step.note) || '';
+}
+
+/**
+ * He says that he has done his next step. Nothing is ticked: a grown-up sees it on Home and says yes, or not yet.
+ * Only the step that is next, and only once.
+ */
+export function claimStep(state, { goalId, stepId, now } = {}) {
+  const goal = goalOf(state, goalId);
+  if (!goal) return noGoal();
+  if (goal.count) return counts();
+  const step = ordered(goal).find((s) => !s.doneOn);
+  if (!step || step.id !== stepId) return fail('not-next', 'That is not your next step.');
+  if (step.askedOn) return fail('asked', 'A grown-up will look at it.');
+  step.askedOn = appDay(state, toDate(now));
+  return done([], { step });
+}
+
+/** "Not yet": the step is his next step again, and nothing is said about it. */
+export function unclaimStep(state, { goalId, stepId } = {}) {
+  const goal = goalOf(state, goalId);
+  if (!goal) return noGoal();
+  const step = goal.steps.find((s) => s.id === stepId);
+  if (!step) return noStep();
+  if (!step.askedOn) return fail('not-asked', 'He has not said that this one is done.');
+  delete step.askedOn;
+  return done([], { step });
 }
 
 /**
@@ -384,7 +437,10 @@ export function untickStep(state, { goalId, stepId, now } = {}) {
   if (!step) return noStep();
   if (!step.doneOn) return fail('not-done', 'That step is not ticked.');
   const those = goal.ladder ? steps.slice(steps.indexOf(step)).filter((s) => s.doneOn) : [step];
-  for (const s of those) s.doneOn = null;
+  for (const s of those) {
+    s.doneOn = null;
+    delete s.note;
+  }
   const untold = hush(state, goal, those);
   const reached = goal.ladder ? steps.filter((s) => s.doneOn).pop() : null;
   if (untold && reached && !state.ledger.some((e) => e.type === 'note' && !e.hidden && e.key === keyOf(goal, reached))) tell(state, goal, reached, toDate(now), false);
@@ -454,6 +510,19 @@ export function countedIn(state, year) {
   return out;
 }
 
+/** The puzzles and games of the days from..to (day keys), as Lichess told them for the names in Settings. */
+export function countedBetween(state, from, to) {
+  const l = state.goals.lichess;
+  const out = { puzzles: 0, games: 0 };
+  if (!l || !l.for || l.for !== whoOf(state.settings.chess && state.settings.chess.names)) return out;
+  for (const [day, n] of Object.entries(l.days)) {
+    if (day < from || day > to) continue;
+    out.puzzles += n.p;
+    out.games += n.g;
+  }
+  return out;
+}
+
 /** How far apart the round numbers on the way are: about a tenth of the number for the year, and never an odd number. */
 const ROUND = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
 export const stepOf = (to) => ROUND.filter((n) => n <= to / 10).pop() || 1;
@@ -491,8 +560,8 @@ export function adjustCount(state, { goalId, what, by, now } = {}) {
   if (had.auto + had.by + by < 0) return fail('too-few', `${many(had.have, c.one)} ${had.have === 1 ? 'is' : 'are'} counted. You cannot take away more than that.`);
   if (Math.abs(had.by + by) > MOST_BY_HAND * 10) return fail('bad-number', 'That is more than can be added by hand.');
   goal.count[what].by = had.by + by;
-  if (c.aWeek) {
-    // A time that was not ticked counts for this week too. Taking away only takes back what was added in this week:
+  {
+    // What is added by hand counts for this week too. Taking away only takes back what was added in this week:
     // a tick made by mistake is undone where it was made.
     const monday = mondayOf(appDay(state, toDate(now)));
     const w = goal.count[what].week;
@@ -612,6 +681,8 @@ export function goalsView(state, now) {
     const days = daysIn(year);
     const times = task ? timesOf(state, goal.taskId, year, today) : null;
     const monday = mondayOf(today);
+    const inWeek = countedBetween(state, monday, today);
+    const lately = countedBetween(state, addDays(today, -6), today);
     const meters = goal.count ? kindsOf(goal).map((c) => {
       const n = have[c.id].have;
       const m = goal.count[c.id];
@@ -626,22 +697,27 @@ export function goalsView(state, now) {
         have: n, auto: have[c.id].auto, by: have[c.id].by, to, next: marks(to).find((x) => x > n) || null, done: n >= to,
         step: stepOf(to), fixed: !!c.fixed, choice: !c.fixed && paces(c).length > 1, pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
         // A pace a week has its own nearer number: this week (his ticks, and what was added by hand), towards that pace.
-        week: c.aWeek && pace ? { have: (times ? times.week : 0) + (m.week && m.week.of === monday ? m.week.n : 0), to: pace } : null,
+        week: pace ? { have: (c.aWeek ? (times ? times.week : 0) : inWeek[c.id]) + (m.week && m.week.of === monday ? m.week.n : 0), to: c.aWeek ? pace : pace * 7 } : null,
+        // For a grown-up: about how many a day in the last seven days, as Lichess told them.
+        lately: c.aWeek ? null : Math.round(lately[c.id] / 7),
       };
     }) : null;
     const open = meters ? meters.filter((m) => !m.done) : [];
-    const weekly = open.find((m) => m.week);
-    const left = weekly ? weekly.week.to - weekly.week.have : 0;
+    // The near number is the week: what is left of it, in words. A week that is full says so, all week. With the card
+    // of a goal that counts ticks switched off there is nothing he could tick, so nothing is asked of him.
+    const weekly = open.filter((m) => m.week);
+    const left = weekly.filter((m) => m.week.have < m.week.to);
+    const ticked = weekly.some((m) => m.id === 'times');
     const next = !meters ? (step ? { id: step.id, text: step.text } : null)
-      // A week that is full says so, all week: there is nothing more to do for it. With its card switched off there is
-      // nothing he could tick, so nothing is asked of him.
-      : weekly ? (left > 0 ? !(task && task.active) ? null : { id: null, text: weekly.week.have ? `${many(left, 'more time')} this week` : `${many(left, 'time')} this week` }
-        : { id: null, text: `${many(weekly.week.to, 'time')} this week: done!`, done: true })
-        : open.length ? { id: null, text: open.map((m) => many(m.next, m.one)).join(' and ') } : null;
+      : weekly.length && !left.length ? { id: null, text: ticked ? `${many(weekly[0].week.to, 'time')} this week: done!` : 'This week: done!', done: true }
+        : weekly.length ? (ticked && !(task && task.active) ? null
+          : { id: null, text: `${left.map((m) => (m.week.have > 0 ? many(m.week.to - m.week.have, `more ${m.one}`) : many(m.week.to, m.one))).join(' and ')} this week` })
+          : open.length ? { id: null, text: open.map((m) => many(m.next, m.one)).join(' and ') } : null;
     return {
       id: goal.id, name: goal.name, icon: goal.icon, by: goal.by, ladder: !!goal.ladder, taskId: task ? goal.taskId : null,
       taskName: task ? taskName(task, state.settings) : null, taskOn: !!(task && task.active),
-      steps: steps.map((s) => ({ id: s.id, text: s.text, doneOn: s.doneOn, isNext: s === step })),
+      steps: steps.map((s) => ({ id: s.id, text: s.text, doneOn: s.doneOn, isNext: s === step, note: (s.doneOn && s.note) || null, asked: !s.doneOn && !!s.askedOn })),
+      asked: step && step.askedOn ? { id: step.id, text: step.text } : null,
       total: steps.length, done: steps.filter((s) => s.doneOn).length, next,
       finished: meters ? !open.length : steps.length > 0 && !step,
       times,
@@ -649,6 +725,70 @@ export function goalsView(state, now) {
     };
   });
   return { year, title: `My ${year} goals`, goals, plan: planText(state), planId: g.plan ? g.plan.id : null, plans: PLANS, canAdd: g.list.length < MAX_GOALS };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A look back at the month that is over
+// ---------------------------------------------------------------------------------------------------------------
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthBefore = (day) => (day.slice(5, 7) === '01' ? `${Number(day.slice(0, 4)) - 1}-12` : `${day.slice(0, 4)}-${String(Number(day.slice(5, 7)) - 1).padStart(2, '0')}`);
+
+/**
+ * What he did for his goals in the month before this one, in one sentence: only what there was, nothing about what
+ * there was not, and no comparing. -> { key: 'YYYY-MM', name: 'January', text } or null when there is nothing to say.
+ */
+export function monthView(state, now) {
+  return monthOf(state, monthBefore(appDay(state, toDate(now))));
+}
+
+/** The sentence that goes with a note about a month (its key ends in the month, 'YYYY-MM'), or ''. It is made when it is read: a note holds few words. */
+export function monthOfKey(state, key) {
+  const m = /^goal:month:(\d{4}-\d{2})$/.exec(String(key || ''));
+  const view = m ? monthOf(state, m[1]) : null;
+  return view ? view.text : '';
+}
+
+function monthOf(state, key) {
+  const g = state.goals;
+  if (!g.list.length) return null;
+  const inMonth = (day) => typeof day === 'string' && day.slice(0, 7) === key;
+  const counted = countedBetween(state, `${key}-01`, `${key}-31`);
+  const parts = [];
+  if (g.list.some((x) => x.count && x.count.puzzles)) {
+    if (counted.puzzles > 0) parts.push(`${many(counted.puzzles, 'puzzle')} solved`);
+    if (counted.games > 0) parts.push(`${many(counted.games, 'game')} played`);
+  }
+  for (const goal of g.list.filter((x) => x.count && x.count.times && x.taskId)) {
+    const task = findTask(state, goal.taskId);
+    const n = Object.entries(state.days).reduce((sum, [day, d]) => sum + (inMonth(day) ? ((d.ticks || {})[goal.taskId] || []).length : 0), 0);
+    if (task && n > 0) parts.push(`${taskName(task, state.settings)} ${n === 1 ? 'once' : n === 2 ? 'twice' : `${fmtCoins(n)} times`}`);
+  }
+  const steps = g.list.reduce((sum, goal) => sum + goal.steps.filter((s) => inMonth(s.doneOn)).length, 0);
+  if (steps > 0) parts.push(`${many(steps, 'step')} done`);
+  if (!parts.length) return null;
+  const name = MONTHS[Number(key.slice(5, 7)) - 1];
+  const words = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return { key, name, text: `In ${name}: ${words}.` };
+}
+
+/**
+ * Once a month, the first time the app is open in a new month, he is told what he did in the month before.
+ * The month in which his goals arrived is not looked back at from its own first day. -> was anything changed?
+ */
+export function monthNote(state, now) {
+  const g = state.goals;
+  if (!g.list.length) return false;
+  const at = toDate(now);
+  const key = monthBefore(appDay(state, at));
+  if (g.month === key) return false;
+  const first = !g.month;
+  g.month = key;
+  const view = first ? null : monthView(state, at);
+  if (view) {
+    addEntry(state, { at: at.toISOString(), day: appDay(state, at), type: 'note', sub: 'month', key: `goal:month:${key}`, name: 'My goals', reason: view.name, amount: 0, by: 'app', away: true });
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -693,7 +833,12 @@ export function cleanGoals(input, { hasTask, note, today }) {
       }
       stepIds.add(s.id);
       if (isId('S', s.id)) ids.push(s.id);
-      steps.push({ id: s.id, text, order: Number.isFinite(Number(s.order)) ? Number(s.order) : 1000 + steps.length, doneOn: isDayKey(s.doneOn) ? s.doneOn : null });
+      const doneOn = isDayKey(s.doneOn) ? s.doneOn : null;
+      const words = doneOn ? cleanText(s.note, LIMITS.goalNote) : '';
+      steps.push({
+        id: s.id, text, order: Number.isFinite(Number(s.order)) ? Number(s.order) : 1000 + steps.length, doneOn,
+        ...(words ? { note: words } : {}), ...(!doneOn && isDayKey(s.askedOn) ? { askedOn: s.askedOn } : {}),
+      });
     }
     const goal = {
       id: g.id, name, icon: (typeof g.icon === 'string' && cleanText(g.icon, LIMITS.icon)) || ICON, by: g.by === 'child' ? 'child' : 'parent',
@@ -710,7 +855,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
         const m = obj(g.count[c.id]) ? g.count[c.id] : {};
         const to = !c.fixed && Number.isInteger(m.to) && m.to >= c.min && m.to <= c.max ? m.to : yearOf(c, paces(c)[0], SEED_YEAR);
         goal.count[c.id] = { to, told: Number.isInteger(m.told) && m.told >= 0 && m.told <= to ? m.told : 0, by: Number.isInteger(m.by) && Math.abs(m.by) <= MOST_BY_HAND * 10 ? m.by : 0 };
-        const w = c.aWeek && obj(m.week) ? m.week : null;
+        const w = obj(m.week) ? m.week : null;
         if (w && isDayKey(w.of) && mondayOf(w.of) === w.of && Number.isInteger(w.n) && w.n > 0 && w.n <= MOST_BY_HAND * 10) goal.count[c.id].week = { of: w.of, n: w.n };
       }
     }
@@ -719,6 +864,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
   }
   if (dropped) note('A goal or a step that could not be read was left out.');
   if (out.list.length && !out.year) out.year = Number(today.slice(0, 4));
+  if (typeof input.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) out.month = input.month;
 
   const p = input.plan;
   if (obj(p) && p.id === 'own' && letters(cleanText(p.text, LIMITS.plan)) >= 8) out.plan = { id: 'own', text: cleanText(p.text, LIMITS.plan) };

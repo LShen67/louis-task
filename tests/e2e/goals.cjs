@@ -49,8 +49,14 @@ async function child(browser, size, tag) {
   await L.seed(page, { start: L.at(MON, '06:45'), build: READY + ' rules.markDelivered(state);' });
   await L.clearMoment(page);
   const card = await page.locator('#td-goals .td-goals__next').allInnerTexts();
-  check(tag + 'Today shows the next step of each goal, and nothing else of them', card.join('|') === 'Pick my three pieces with my teacher|Play five tunes from my book|500 puzzles and 25 games|2 times this week'
+  check(tag + 'Today shows the next step of each goal, and nothing else of them', card.join('|') === 'Pick my three pieces with my teacher|Play five tunes from my book|175 puzzles and 7 games this week|2 times this week'
     && /My 2027 goals/.test(await words(page, '#td-goals')) && /Violin Grade 1: step 2 of 10/.test(await words(page, '#td-goals')), card.join('|'));
+  // A card that counts for a goal says so, and the others do not.
+  await L.showCard(page, 'piano');
+  check(tag + 'a card on Today shows the goal it counts for', /🎯 Piano Grade 4/.test(await words(page, '#td-card-piano')) && /🎯 Violin Grade 1/.test(await words(page, '#td-card-violin'))
+    && !/🎯/.test(await words(page, '#td-card-brush-am')) && (await page.locator('#td-fun-swim .td-fun__goal, #td-fun-chess .td-fun__goal').count()) === 2
+    && (await page.locator('#td-fun-play .td-fun__goal').count()) === 0 && /It counts for your goal: Swimming: twice a week/.test(await page.getAttribute('#td-fun-swim', 'aria-label')),
+    await words(page, '#td-card-piano'));
   await L.checkLayout(page, tag + 'Today with his goals');
   await L.shot(page, tag + 'goals-today', true);
   await page.click('#td-goals');
@@ -67,14 +73,16 @@ async function child(browser, size, tag) {
   const did = await words(page, '#gl-did-g-piano');
   check(tag + 'with nothing done yet it shows no zero', /Every time you tick "Play piano", it is counted here\./.test(did) && !/\b0\b/.test(await L.words(page)), did);
   check(tag + 'the chess goal has two bars in place of steps, and says what comes first', (await page.locator('#gl-g-chess .gl-step').count()) === 0
-    && /^Puzzles solved ?about 25 a day ?The first 500 puzzles come next\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')) && /^Games played ?about 1 a day ?The first 25 games come next\.$/.test(await words(page, '#gl-meter-g-chess-games'))
+    && /^Puzzles solved ?about 25 a day ?The first 500 puzzles come next\. ?This week: 175 puzzles is the plan\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles'))
+    && /^Games played ?about 1 a day ?The first 25 games come next\. ?This week: 7 games is the plan\.$/.test(await words(page, '#gl-meter-g-chess-games'))
     && /A grown-up adds these for you/.test(await words(page, '#gl-counts-g-chess')), await words(page, '#gl-g-chess'));
   const swim = await words(page, '#gl-g-swim');
   check(tag + 'swimming has one bar, named after its card, and the plan for this week', (await page.locator('#gl-g-swim .gl-step').count()) === 0
     && /^Go swimming ?about 2 a week ?Every time you tick "Go swimming", it is counted here\. ?This week: twice is the plan\.$/.test(await words(page, '#gl-meter-g-swim-times'))
     && (await page.locator('#gl-did-g-swim, #gl-counts-g-swim').count()) === 0 && /^🏊 ?Swimming: twice a week/.test(swim), swim);
-  check(tag + 'no step can be ticked from his page: the one button picks his puzzles a day', (await page.locator('.gl-goal input').count()) === 0
-    && (await page.locator('.gl-goal button').count()) === 1 && (await page.locator('#gl-pace-g-chess-puzzles').innerText()) === 'Pick how many a day'
+  check(tag + 'no step can be ticked from his page: he can say that his next step is done, and pick his puzzles a day', (await page.locator('.gl-goal input').count()) === 0
+    && (await page.locator('.gl-goal button').count()) === 3 && (await page.locator('#gl-claim-g-piano, #gl-claim-g-violin').count()) === 2
+    && (await page.locator('#gl-pace-g-chess-puzzles').innerText()) === 'Pick how many a day'
     && (await page.locator('#gl-pace-g-chess-games, #gl-pace-g-swim-times').count()) === 0);
   // ---- He picks how many puzzles a day ----
   await page.click('#gl-pace-g-chess-puzzles');
@@ -87,7 +95,7 @@ async function child(browser, size, tag) {
   await L.shot(page, tag + 'goals-pace');
   await twice(page, '#gl-pace-pick-35');
   check(tag + 'two fast taps pick 35 a day and open nothing else', (await goal(page, 'g-chess')).meters[0].to === 13000 && (await page.locator('.sheet').count()) === 0 && (await L.route(page)) === 'goals'
-    && /^Puzzles solved ?about 35 a day ?The first 1,000 puzzles come next\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
+    && /^Puzzles solved ?about 35 a day ?The first 1,000 puzzles come next\. ?This week: 245 puzzles is the plan\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
   await page.click('#gl-pace-g-chess-puzzles');
   await page.waitForTimeout(350);
   check(tag + 'the sheet shows which one is his now', (await page.locator('#gl-pace-pick-35').getAttribute('aria-pressed')) === 'true');
@@ -96,6 +104,21 @@ async function child(browser, size, tag) {
   check(tag + '"Not now" changes nothing', (await goal(page, 'g-chess')).meters[0].to === 13000 && (await page.locator('.sheet').count()) === 0);
   await L.checkLayout(page, tag + 'his goals');
   await L.shot(page, tag + 'goals', true);
+
+  // ---- "I did my next step!": he says so, and a grown-up has the last word ----
+  await twice(page, '#gl-claim-g-piano');
+  check(tag + 'two fast taps say once that his next step is done, and nothing is ticked', (await goal(page, 'g-piano')).asked.text === 'Pick my three pieces with my teacher' && (await goal(page, 'g-piano')).done === 0
+    && /You said you did your next step\. A grown-up will look at it\./.test(await words(page, '#gl-asked-g-piano')) && (await page.locator('#gl-claim-g-piano').count()) === 0
+    && (await page.locator('#gl-g-piano .gl-step.is-next').count()) === 1);
+  await L.checkLayout(page, tag + 'his goals after "I did my next step"');
+  await L.shot(page, tag + 'goals-claim', true);
+  await page.evaluate(async () => {
+    const g = await import('./js/goals.js');
+    window.ltApp.commit((st) => g.unclaimStep(st, { goalId: 'g-piano', stepId: 's1' }));
+  });
+  await go(page, '#/today');
+  await go(page, '#/goals');
+  check(tag + 'after "Not yet" he can say so again', (await page.locator('#gl-claim-g-piano').count()) === 1 && (await page.locator('#gl-asked-g-piano').count()) === 0);
 
   // ---- What he did himself ----
   await go(page, '#/today');
@@ -242,7 +265,7 @@ async function child(browser, size, tag) {
 /** A grown-up ticks and changes steps, and he is told. */
 async function grownup(browser, size, tag) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, size, { time: L.at(TUE, '18:00') }));
-  await L.seed(page, { start: L.at(MON, '06:45'), build: READY + " g.addGoal(state, { name: 'Ride my bike', icon: '🚲', by: 'child', now }); rules.markDelivered(state);" });
+  await L.seed(page, { start: L.at(MON, '06:45'), build: READY + " g.addGoal(state, { name: 'Ride my bike', icon: '🚲', by: 'child', now }); kit.must(g.claimStep(state, { goalId: 'g-violin', stepId: 's2', now })); rules.markDelivered(state);" });
   await L.clearMoment(page);
   const coins = (await L.wallet(page)).balance;
 
@@ -251,10 +274,18 @@ async function grownup(browser, size, tag) {
   await page.waitForTimeout(300);
   check(tag + 'Home shows the next step of each goal', /2027 goals for Sam/.test(await words(page, '#home-goals')) && /Next step: Pick my three pieces with my teacher/.test(await words(page, '#home-goal-g-piano'))
     && /He chose this one himself\. It has no steps yet\./.test(await words(page, '#home-goals'))
-    && /0 of 9,000 puzzles and 0 of 350 games this year\. Add to it by hand in Goals/.test(await words(page, '#home-goal-g-chess')) && (await page.locator('#home-goal-done-g-chess').count()) === 0);
-  check(tag + 'and how far swimming is, this year and this week', /0 of 100 times this year, 0 of 2 this week\. It counts the card "Go swimming"\./.test(await words(page, '#home-goal-g-swim'))
+    && /This week: 0 of 175 puzzles and 0 of 7 games\. 0 of 9,000 puzzles and 0 of 350 games this year\. Add to it by hand in Goals/.test(await words(page, '#home-goal-g-chess')) && (await page.locator('#home-goal-done-g-chess').count()) === 0, await words(page, '#home-goal-g-chess'));
+  check(tag + 'and how far swimming is, this week and this year', /This week: 0 of 2 times\. 0 of 100 times this year\. It counts the card "Go swimming"\./.test(await words(page, '#home-goal-g-swim'))
     && (await page.locator('#home-goal-done-g-swim').count()) === 0, await words(page, '#home-goal-g-swim'));
+  // He said on his page that his next violin step is done: Home asks, and "Not yet" says nothing to him.
+  check(tag + 'Home says which step he says he did, with yes and not yet', /He says he did: Play five tunes from my book/.test(await words(page, '#home-goal-g-violin'))
+    && (await page.locator('#home-goal-done-g-violin').innerText()) === 'Yes, it is done' && (await page.locator('#home-goal-notyet-g-violin').count()) === 1
+    && (await page.locator('#home-goal-notyet-g-piano').count()) === 0);
   await L.checkLayout(page, tag + 'Home with his goals');
+  await page.click('#home-goal-notyet-g-violin');
+  await page.waitForTimeout(400);
+  check(tag + '"Not yet" makes it his next step again', (await goal(page, 'g-violin')).asked === null && /Next step: Play five tunes from my book/.test(await words(page, '#home-goal-g-violin'))
+    && (await page.locator('#home-goal-done-g-violin').innerText()) === 'Step done' && (await goal(page, 'g-violin')).done === 1);
   await twice(page, '#home-goal-done-g-piano');
   check(tag + 'two fast taps on "Step done" tick one step, not two', (await goal(page, 'g-piano')).done === 1 && /Next step: First piece: play all the notes/.test(await words(page, '#home-goal-g-piano')));
   await page.click('#home-goal-done-g-piano');
@@ -378,6 +409,18 @@ async function grownup(browser, size, tag) {
   check(tag + 'and then it is saved', (await goal(page, 'g-chess')).meters.map((m) => m.to).join() === '500,100' && /Puzzles solved: 0 of 500 this year/.test(await words(page, '#goal-g-chess')));
   await page.click('#step-tick-g-violin-s2');
   await page.waitForTimeout(300);
+  // A few words about the work he put in.
+  await page.click('#step-note-g-violin-s2');
+  await page.waitForTimeout(300);
+  await L.checkLayout(page, tag + 'a few words for a step');
+  await L.shot(page, tag + 'goals-note');
+  await page.click('#note-pick-0');
+  check(tag + 'a ready sentence fills the words', (await page.inputValue('#note-text')) === 'You worked hard on this.');
+  await page.fill('#note-text', 'You worked hard on the slow tune.');
+  await page.click('#note-save');
+  await page.waitForTimeout(300);
+  check(tag + 'your words are kept with the step', (await goal(page, 'g-violin')).steps[1].note === 'You worked hard on the slow tune.' && /You wrote: You worked hard on the slow tune\./.test(await words(page, '#goal-g-violin'))
+    && (await page.locator('#step-note-g-violin-s2').innerText()) === 'Change your words' && (await page.locator('#step-note-g-violin-s3').count()) === 0);
 
   await page.click('#step-edit-g-piano-s3');
   await page.waitForTimeout(300);
@@ -457,7 +500,7 @@ async function grownup(browser, size, tag) {
   await page.waitForTimeout(500);
   const news = (await page.locator('.fx-row__title').allInnerTexts()).map(flat);
   check(tag + 'he is told which steps are done and which count was reached, and nothing about ticks that were taken back or a swim that was added', news.join('|') === [
-    'Piano Grade 4: a step is done. Pick my three pieces with my teacher', 'Chess: puzzles and games: 25 games played!', 'Violin Grade 1: a step is done. Play five tunes from my book',
+    'Piano Grade 4: a step is done. Pick my three pieces with my teacher', 'Chess: puzzles and games: 25 games played!', 'Violin Grade 1: a step is done. Play five tunes from my book. You worked hard on the slow tune.',
   ].join('|'), news.join('|'));
   check(tag + 'steps bring no coins', (await page.locator('.fx-row .coin, .fx-big__total').count()) === 0 && (await L.wallet(page)).balance === coins);
   await L.checkLayout(page, tag + 'the news of his steps');
@@ -465,7 +508,7 @@ async function grownup(browser, size, tag) {
   await L.clearMoment(page);
   await page.waitForTimeout(300);
   const card = await page.locator('#td-goals .td-goals__next').allInnerTexts();
-  check(tag + 'and Today shows the new next steps', card.join('|') === 'First piece: play all the notes|Play a scale with a steady bow|50 puzzles and 30 games|Ride to the gate and back|1 more time this week', card.join('|'));
+  check(tag + 'and Today shows the new next steps', card.join('|') === 'First piece: play all the notes|Play a scale with a steady bow|7 puzzles this week|Ride to the gate and back|1 more time this week', card.join('|'));
   await page.reload();
   await L.ready(page);
   await page.waitForTimeout(700);
@@ -487,6 +530,7 @@ async function grownup(browser, size, tag) {
   await L.clearMoment(page);
   await go(page, '#/goals');
   check(tag + 'a goal with every step done says so', /Every step is done\. You did it!/.test(await words(page, '#gl-finished-' + ride.id)) && (await words(page, `#gl-${ride.id} .gl-goal__count`)) === '1 of 1');
+  check(tag + 'your words stand under the step on his page', (await words(page, '#gl-g-violin .gl-step__note')) === 'You worked hard on the slow tune.');
   check(tag + 'his page shows the chess numbers as bars', /25 of 100\. Next: 30\./.test(await words(page, '#gl-meter-g-chess-games')) && /The first 50 puzzles come next\./.test(await words(page, '#gl-meter-g-chess-puzzles')));
   await L.checkLayout(page, tag + 'his goals with the chess bars');
   await go(page, '#/today');
@@ -517,12 +561,13 @@ async function lichess(browser) {
   await go(page, '#/goals');
   check('the chess goal counts the puzzles he solved and the games he played this year', /65 of 9,000\. Next: 500\./.test(await words(page, '#gl-meter-g-chess-puzzles'))
     && /3 of 350\. Next: 25\./.test(await words(page, '#gl-meter-g-chess-games')), await words(page, '#gl-g-chess'));
+  check('and the week has its own number', (await words(page, '#gl-week-g-chess-puzzles')) === 'This week: 65 of 175.' && (await words(page, '#gl-week-g-chess-games')) === 'This week: 3 of 7.');
   check('and says where the numbers come from', /The app counts these by itself, from Lichess\. A puzzle counts when you get it right\./.test(await words(page, '#gl-counts-g-chess')));
   check('only his name was sent, to one page of Lichess', asked.length > 0 && asked.every((p) => p === '/api/user/knight_rider/activity'), asked.join(' '));
   await L.checkLayout(page, 'the chess goal with numbers');
   await L.shot(page, 'goals-chess', true);
   await go(page, '#/today');
-  check('Today says what he has so far', /So far: 65 puzzles and 3 games/.test(await words(page, '#td-goals [data-goal="g-chess"]')) && (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '500 puzzles and 25 games');
+  check('Today says what he has so far', /So far: 65 puzzles and 3 games/.test(await words(page, '#td-goals [data-goal="g-chess"]')) && (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '110 more puzzles and 4 more games this week');
   // The test's clock jumps, and a jump is one tick of the app's minute: each jump is one chance to look.
   const n = asked.length;
   await L.forward(page, 5 * 60000, 300);
@@ -537,7 +582,7 @@ async function lichess(browser) {
   const news = (await page.locator('.fx-row__title').allInnerTexts()).map(flat);
   check('a round number on the way is news', news.includes('Chess: puzzles and games: 500 puzzles solved!'), news.join('|'));
   await L.clearMoment(page);
-  check('and the card moves on', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '1,000 puzzles and 25 games');
+  check('and the card moves on: the puzzles of this week are done', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '4 more games this week');
   await L.unlock(page, '#/parent/goals');
   await page.waitForTimeout(300);
   check('a grown-up sees where the numbers come from', /Puzzles solved: 510 of 9,000 this year/.test(await words(page, '#goal-g-chess')) && /510 from Lichess/.test(await words(page, '#goal-g-chess'))
@@ -547,7 +592,17 @@ async function lichess(browser) {
   await page.fill('#count-by', '15');
   await page.click('#count-save');
   await page.waitForTimeout(300);
+  check('and about how many a day he really does', /Lately about 80 a day\./.test(await words(page, '#goal-g-chess')), await words(page, '#goal-g-chess'));
   check('and adds puzzles from a book on top', /Puzzles solved: 525 of 9,000 this year/.test(await words(page, '#goal-g-chess')) && /510 from Lichess, 15 added by hand/.test(await words(page, '#goal-g-chess')));
+  // Day by day on the Week page: what he really earned and did.
+  await go(page, '#/parent/week');
+  await L.openFold(page, 'wk-days');
+  await page.waitForTimeout(200);
+  const rows = await page.locator('#wk-days-body tbody tr').count();
+  check('Week shows day by day what he earned and did', rows === 2 && /^Tue 5 Jan ?\d+ ?470 ?1 ?0$/.test(flat((await page.locator('#wk-days-body tr[data-day="2027-01-05"]').innerText()).replace(/\t/g, ' ')))
+    && /^About \d+ coins a day, 255 puzzles and 2 games a day, over these 2 days\.$/.test(await words(page, '#wk-days-mean')), `${rows} ${await words(page, '#wk-days-body')}`);
+  await L.checkLayout(page, 'Week, day by day');
+  await L.shot(page, 'week-days');
   up = false;
   await L.jumpTo(page, L.at('2027-01-06', '16:00'));
   await page.waitForTimeout(800);
@@ -614,7 +669,7 @@ async function update(browser) {
   const chess = await goal(page, 'g-chess');
   check('the update: the chess goal that was a rating now counts by itself', chess.name === 'Chess: puzzles and games' && chess.total === 0 && chess.meters.map((m) => m.to).join() === '9000,350'
     && (await view(page)).goals.length === 4 && (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0, JSON.stringify(chess).slice(0, 200));
-  check('the update: and Today shows it', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '500 puzzles and 25 games');
+  check('the update: and Today shows it', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '175 puzzles and 7 games this week');
   // For a few hours its numbers were 1,000 puzzles and 200 games: they become the round numbers of a pace a day.
   // And there was no swimming yet: neither the goal nor its card.
   await page.evaluate(() => {
@@ -639,6 +694,32 @@ async function update(browser) {
   await L.ready(page);
   check('the update: and that happens once', (await view(page)).goals.length === 4 && (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0);
   await L.checkInvariants(page, 'the update');
+  await context.close();
+  return problems;
+}
+
+/** A new month: he is told once what he did in the month before, and his page keeps it. */
+async function month(browser) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at('2027-02-01', '16:00') }));
+  await L.seed(page, {
+    start: L.at(MON, '06:45'),
+    build: READY + " rules.tick(state, now); kit.must(g.tickStep(state, { goalId: 'g-piano', stepId: 's1', now })); kit.must(rules.completeTask(state, { taskId: 'swim', now })); rules.markDelivered(state);",
+  });
+  await page.waitForTimeout(700);
+  if (await page.locator('#td-delivery').count()) await page.click('#td-delivery');
+  await page.waitForTimeout(500);
+  const news = (await page.locator('.fx-row__title').allInnerTexts()).map(flat);
+  check('a new month: he is told what he did in the month before', news.join('|') === 'In January: Go swimming once and 2 steps done.', news.join('|'));
+  await L.checkLayout(page, 'the news of the month');
+  await L.clearMoment(page);
+  await go(page, '#/goals');
+  check('and his goals page keeps it', /^📅 ?January ?In January: Go swimming once and 2 steps done\.$/.test(await words(page, '#gl-month')), await words(page, '#gl-month'));
+  await L.checkLayout(page, 'his goals with last month');
+  await page.reload();
+  await L.ready(page);
+  await page.waitForTimeout(700);
+  check('it is told once', (await page.locator('#td-delivery, .fx-moment').count()) === 0);
+  await L.checkInvariants(page, 'the month');
   await context.close();
   return problems;
 }
@@ -730,7 +811,7 @@ L.run(async (browser) => {
   const problems = (await Promise.all([
     child(browser, L.PHONE, 'phone: '), child(browser, L.TABLET, 'tablet: '),
     grownup(browser, L.PHONE, 'phone: '), grownup(browser, { width: 820, height: 1180 }, 'iPad: '),
-    lichess(browser), update(browser), twoDevices(browser),
+    lichess(browser), update(browser), twoDevices(browser), month(browser),
   ])).flat();
   await L.finish(browser, problems);
 });

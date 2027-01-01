@@ -8,6 +8,7 @@ import {
 import { sunnyTotal, levelView } from './levels.js';
 import { economyWarnings } from './shop.js';
 import { grownupBonusWeek, othersFirst, canTickAgain } from './rules.js';
+import { countedBetween } from './goals.js';
 
 const EMPTY = { ticks: {}, skips: {}, steps: {}, sunny: false, restDay: false };
 
@@ -87,6 +88,32 @@ export function weekSummary(state, monday) {
     else if (e.type === 'spend' || e.type === 'refund') spent -= e.amount;
   }
   return { ...opensBetween(state, monday, end), sunnyDays, soloStars, earned: Math.max(0, earned), spent: Math.max(0, spent), ticks, focusSessions, recorded };
+}
+
+/**
+ * Day by day, for a grown-up: the coins he earned, and what was counted for his goals. The last `n` days with today
+ * last, and none from before the app was set up.
+ * -> { days: [{ day, earned, puzzles, games, times }], perDay: { earned, puzzles, games }, chess, ticked: a card name or null }
+ */
+export function dayByDay(state, now, n = 14) {
+  const last = appDay(state, toDate(now));
+  const start = state.meta.setupOn || last;
+  const chess = state.goals.list.some((g) => g.count && g.count.puzzles);
+  const counted = state.goals.list.filter((g) => g.count && g.count.times && g.taskId);
+  const task = counted.length ? state.tasks.find((t) => t.id === counted[0].taskId) : null;
+  const days = [];
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const day = addDays(last, -i);
+    if (day < start) continue;
+    const c = countedBetween(state, day, day);
+    const d = state.days[day];
+    days.push({ day, earned: 0, puzzles: c.puzzles, games: c.games, times: counted.reduce((sum, g) => sum + ((((d || {}).ticks || {})[g.taskId]) || []).length, 0) });
+  }
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  for (const e of state.ledger) if (byDay.has(e.day) && countsAsEarned(e)) byDay.get(e.day).earned += e.amount;
+  for (const d of days) d.earned = Math.max(0, d.earned);
+  const mean = (k) => (days.length ? Math.round(days.reduce((sum, d) => sum + d[k], 0) / days.length) : 0);
+  return { days, perDay: { earned: mean('earned'), puzzles: mean('puzzles'), games: mean('games') }, chess, ticked: task ? taskName(task, state.settings) : null };
 }
 
 /**

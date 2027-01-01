@@ -7,7 +7,7 @@
 import * as ui from '../ui.js';
 import { CORRECTION_REASONS, SKIP_REASONS, LIMITS, PARENT_DAYS, REST_DAYS_BACK } from '../defaults.js';
 import { today, dayView, completeTask, canTickAgain, correctableList, correctEntry, setHow, setRestDay } from '../rules.js';
-import { weekView, weekLine, weekReport } from '../insight.js';
+import { weekView, weekLine, weekReport, dayByDay } from '../insight.js';
 import { addDays, diffDays } from '../time.js';
 import { formError, reasonPicker, item } from './pinpad.js';
 
@@ -199,6 +199,23 @@ export function openReport(app, monday) {
 }
 
 // ---------------------------------------------------------------------------
+// Day by day: what he really earned and did, to set his numbers by
+// ---------------------------------------------------------------------------
+
+function daysTable(app) {
+  const v = dayByDay(app.state, app.now(), 14);
+  const cols = [['Coins earned', 'earned'], ...(v.chess ? [['Puzzles', 'puzzles'], ['Games', 'games']] : []), ...(v.ticked ? [[v.ticked, 'times']] : [])];
+  const about = [`About ${ui.coinsText(v.perDay.earned)} a day`, ...(v.chess ? [`${ui.plural(v.perDay.puzzles, 'puzzle')} and ${ui.plural(v.perDay.games, 'game')} a day`] : [])];
+  return h('div.stack.stack--tight', { id: 'wk-days-body' },
+    h('p.bold', { id: 'wk-days-mean' }, `${about.join(', ')}, over ${v.days.length === 1 ? 'this day' : `these ${v.days.length} days`}.`),
+    h('div.pa-days', null, h('table.pa-days__table', null,
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), cols.map(([label]) => h('th', { scope: 'col' }, label)))),
+      h('tbody', null, v.days.slice().reverse().map((d) => h('tr', { dataset: { day: d.day } },
+        h('th', { scope: 'row' }, ui.fmtDay(d.day)), cols.map(([, key]) => h('td', null, ui.fmt(d[key])))))))),
+    h('p.muted.small', null, `Coins are what he earned with tasks and bonuses, before he spent any.${v.chess ? ' Puzzles and games are what Lichess told for each day; what you added by hand has no day.' : ''} If a goal\'s number asks for much more than he really does, pick a smaller one: a number he can reach works better.`));
+}
+
+// ---------------------------------------------------------------------------
 // Fix a day: add a missed tick, rest day, undo an entry, star to tick
 // ---------------------------------------------------------------------------
 
@@ -384,6 +401,7 @@ export function render(app, root) {
       h('p.muted.small', null, 'Tap a task for its numbers.'),
       h('div', null, ui.button('This week in words', { kind: 'ghost', small: true, id: 'wk-report', onClick: () => openReport(app, view.monday) }))),
     h('div.card', { id: 'wk-more' },
+      fold('wk-days', 'Day by day: coins and goals', 0, daysTable(app)),
       fold('wk-fix', 'Fix a day', 0, fixDay(app, mem, t)),
       skips.length ? fold('wk-skips', '"Not today" this week', skips.length, h('ul.pa-bullets.small', null, skips.map((x) => h('li', null, x)))) : null,
       fold('wk-legend', 'What the marks mean', 0, legend()),

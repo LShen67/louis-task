@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { goalsView, addGoal, removeGoal, setPlan, pickPace } from '../goals.js';
+import { goalsView, addGoal, removeGoal, setPlan, pickPace, claimStep, monthView } from '../goals.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -34,7 +34,7 @@ function meterNode(goal, m, app) {
   return h('div.gl-meter', { id: `gl-meter-${goal.id}-${m.id}`, dataset: { meter: m.id, have: String(m.have) } },
     h('p.gl-meter__label', null, m.label, m.pace ? h('span.tag.tag--line.gl-meter__pace', null, `about ${ui.fmt(m.pace.n)} a ${m.pace.per}`) : null),
     ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }),
-    m.week && !m.done && weekLine(goal, m.week) ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekLine(goal, m.week)) : null,
+    m.week && !m.done && weekLine(goal, m) ? h('p.gl-meter__week', { id: mine ? `gl-week-${goal.id}` : `gl-week-${goal.id}-${m.id}` }, weekLine(goal, m)) : null,
     // How many a day is his own choice, also when he has reached his number: then he can pick a bigger one.
     m.choice && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
       kind: 'ghost', id: `gl-pace-${goal.id}-${m.id}`, onClick: () => openPace(app, goal, m),
@@ -76,7 +76,13 @@ function weekWords(w) {
 }
 
 /** A card that is switched off cannot be ticked: then the week is not spoken of until it is full. */
-function weekLine(goal, w) {
+function weekLine(goal, m) {
+  const w = m.week;
+  // What Lichess or a grown-up counts: the week in numbers.
+  if (m.id !== 'times') {
+    if (w.have >= w.to) return `This week: ${ui.plural(w.have, m.one)}. That is this week done!`;
+    return w.have > 0 ? `This week: ${ui.fmt(w.have)} of ${ui.fmt(w.to)}.` : `This week: ${ui.plural(w.to, m.one)} is the plan.`;
+  }
   return goal.taskOn || w.have >= w.to ? weekWords(w) : w.have > 0 ? `This week: ${timesWords(w.have)}.` : null;
 }
 
@@ -84,10 +90,12 @@ function stepNode(step, n) {
   const done = !!step.doneOn;
   return h('li', {
     class: ['gl-step', done && 'is-done', step.isNext && 'is-next'], dataset: { step: step.id },
-    'aria-label': `Step ${n}: ${step.text}. ${done ? 'Done' : step.isNext ? 'This is your next step' : 'Later'}`,
+    'aria-label': `Step ${n}: ${step.text}. ${done ? 'Done' : step.isNext ? 'This is your next step' : 'Later'}${step.note ? `. A grown-up says: ${step.note}` : ''}`,
   },
   h('span.gl-step__mark', { 'aria-hidden': 'true' }, done ? ui.svg(ui.artMarkup('tickSvg', { badge: true }), 'gl-step__tick') : h('span.gl-step__n', null, String(n))),
-  h('span.gl-step__text', { 'aria-hidden': 'true' }, step.text),
+  h('span.gl-step__text', { 'aria-hidden': 'true' }, step.text,
+    // A grown-up's own words about a step that is done.
+    step.note ? h('span.gl-step__note', null, step.note) : null),
   step.isNext ? h('span.tag.gl-step__tag', { 'aria-hidden': 'true' }, 'Next') : null);
 }
 
@@ -112,6 +120,20 @@ function goalCard(app, goal) {
     }
   } else if (goal.total) {
     card.append(h('ol.gl-steps', { 'aria-label': 'Steps' }, goal.steps.map((s, i) => stepNode(s, i + 1))));
+    // He can say that his next step is done. A grown-up has the last word.
+    const next = goal.steps.find((s) => s.isNext);
+    if (next && next.asked) card.append(h('p.gl-goal__asked', { id: 'gl-asked-' + goal.id }, 'You said you did your next step. A grown-up will look at it.'));
+    else if (next) {
+      card.append(h('div.gl-goal__claim', null, ui.button('I did my next step!', {
+        kind: 'ghost', id: 'gl-claim-' + goal.id, label: `${goal.name}: I did my next step, ${next.text}`,
+        onClick: () => {
+          ui.tapShield();
+          const result = app.commit((state) => claimStep(state, { goalId: goal.id, stepId: next.id, now: app.now() }));
+          if (result.ok) audio.done();
+          app.toast(result.ok ? 'Well done for saying so. A grown-up will look at it.' : result.message);
+        },
+      })));
+    }
   } else {
     card.append(h('p.gl-goal__empty', null, 'A grown-up will help you pick the first steps.'));
     if (goal.by === 'child') {
@@ -236,6 +258,9 @@ export function render(app, root) {
     return;
   }
   body.append(h('div.gl-goals', null, v.goals.map((g) => goalCard(app, g))));
+  // The month that is over, in one sentence: only what he did.
+  const month = monthView(app.state, app.now());
+  if (month) body.append(ui.card({ class: 'gl-month', id: 'gl-month' }, h('h2.gl-plancard__title', null, ui.emoji('📅'), ` ${month.name}`), h('p', null, month.text)));
   body.append(planCard(app, v));
   if (add) body.append(h('div.gl-add', null, add));
 }

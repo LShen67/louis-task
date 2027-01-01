@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import {
-  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, MAX_STEPS, COUNTED,
+  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, MAX_STEPS, COUNTED,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
 import { setTaskActive } from '../rules.js';
@@ -165,6 +165,39 @@ function openAdjust(app, goal, m) {
   });
 }
 
+const PRAISE = ['You worked hard on this.', 'You kept going when it was hard.', 'You practised a lot for this.'];
+
+/** A few words about the work he put in. He reads them with the news of the step and under the step. */
+export function openNote(app, goal, step) {
+  const err = formError('note-error');
+  const input = ui.textInput({ value: step.note || '', maxLength: LIMITS.goalNote, id: 'note-text', placeholder: 'You worked hard on the slow part.' });
+  ui.sheet({
+    title: 'A few words for him', parent: true,
+    body: [
+      h('p', null, `About "${step.text}". Say what he did to get there: the work, not the talent.`),
+      ui.field('Your words', input),
+      h('div.chips', null, PRAISE.map((p, i) => ui.chip(p, { id: 'note-pick-' + i, onClick: () => { input.value = p; } }))),
+      err.el,
+    ],
+    actions: [
+      {
+        label: 'Save', id: 'note-save',
+        onClick: () => {
+          err.clear();
+          const result = app.commit((state) => noteStep(state, { goalId: goal.id, stepId: step.id, text: input.value }));
+          if (!result.ok) {
+            err.show(result.message);
+            return false;
+          }
+          app.toast(result.note ? 'Saved. He reads it with this step.' : 'Your words are taken off.');
+          return true;
+        },
+      },
+      { label: 'Cancel', kind: 'ghost', id: 'note-cancel' },
+    ],
+  });
+}
+
 function stepRow(app, goal, step) {
   const done = !!step.doneOn;
   const box = h('button.pa-goalstep__box', {
@@ -184,7 +217,15 @@ function stepRow(app, goal, step) {
     box,
     h('span.pa-goalstep__main', null,
       h('span.pa-goalstep__text', null, step.text),
-      done ? h('span.pa-goalstep__sub', null, 'Done ' + ui.fmtDay(step.doneOn)) : step.isNext ? h('span.pa-goalstep__sub', null, 'His next step') : null),
+      done ? h('span.pa-goalstep__sub', null, 'Done ' + ui.fmtDay(step.doneOn), step.note ? `. You wrote: ${step.note}` : '') : step.isNext ? h('span.pa-goalstep__sub', null, step.asked ? 'He says he did this one. Tick it, or tap "Not yet".' : 'His next step') : null,
+      done ? h('span', null, ui.button(step.note ? 'Change your words' : 'Add a few words for him', { kind: 'link', id: `step-note-${goal.id}-${step.id}`, onClick: () => openNote(app, goal, step) })) : null,
+      step.asked ? h('span', null, ui.button('Not yet', {
+        kind: 'link', id: `step-notyet-${goal.id}-${step.id}`,
+        onClick: () => {
+          const result = app.commit((state) => unclaimStep(state, { goalId: goal.id, stepId: step.id }));
+          app.toast(result.ok ? 'It is his next step again. Nothing is said to him.' : result.message);
+        },
+      })) : null),
     ui.button('Change', { kind: 'link', id: `step-edit-${goal.id}-${step.id}`, label: `Change the step: ${step.text}`, onClick: () => openStep(app, goal, step) }));
 }
 
@@ -204,7 +245,7 @@ function goalCard(app, goal) {
       h('ul.pa-goalsteps', null, goal.meters.map((m) => h('li.pa-goalstep', { dataset: { meter: m.id } },
         h('span.pa-goalstep__main', null,
           h('span.pa-goalstep__text', null, `${m.label}: ${ui.fmt(m.have)} of ${ui.fmt(m.to)} this year`),
-          h('span.pa-goalstep__sub', null, `${m.pace ? `That is about ${ui.fmt(m.pace.n)} a ${m.pace.per}. ` : ''}${m.week ? `This week: ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)}. ` : ''}${ui.fmt(m.auto)} ${m.id === 'times' ? (goal.taskName ? 'from his ticks' : 'from ticks') : 'from Lichess'}${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}.${m.id === 'times' ? '' : ` ${m.step === 1 ? 'He is told at each one.' : `He is told every ${ui.fmt(m.step)}.`}`}`)),
+          h('span.pa-goalstep__sub', null, `${m.pace ? `That is about ${ui.fmt(m.pace.n)} a ${m.pace.per}. ` : ''}${m.week ? `This week: ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)}. ` : ''}${m.lately !== null && goal.named ? `Lately about ${ui.fmt(m.lately)} a day. ` : ''}${ui.fmt(m.auto)} ${m.id === 'times' ? (goal.taskName ? 'from his ticks' : 'from ticks') : 'from Lichess'}${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}.${m.id === 'times' ? '' : ` ${m.step === 1 ? 'He is told at each one.' : `He is told every ${ui.fmt(m.step)}.`}`}`)),
         ui.button('Change by hand', { kind: 'link', id: `count-by-${goal.id}-${m.id}`, label: `${m.label}: change by hand`, onClick: () => openAdjust(app, goal, m) })))),
       h('p.muted.small', null, goal.lichess
         ? 'This goal has no steps to tick. The app adds up what his public Lichess page shows for each day: puzzles he solved (one he got wrong does not count), and rapid and classical games. What he does elsewhere you add by hand.'

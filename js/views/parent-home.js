@@ -10,8 +10,8 @@ import {
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { potOf } from '../levels.js';
-import { goalsView, untickStep } from '../goals.js';
-import { tickAndTell } from './parent-goals.js';
+import { goalsView, untickStep, unclaimStep } from '../goals.js';
+import { tickAndTell, openNote } from './parent-goals.js';
 import { digest, flags, reportDue } from '../insight.js';
 import { openReport, openUndoEntry } from './parent-week.js';
 import { addDays, isGoodnight } from '../time.js';
@@ -340,10 +340,12 @@ function goalsCard(app, mem) {
     const last = mem.goalTick && mem.goalTick.goalId === g.id ? g.steps.find((s) => s.id === mem.goalTick.stepId && s.doneOn) : null;
     card.append(item({
       id: 'home-goal-' + g.id, icon: g.icon, title: g.name,
-      sub: g.meters ? `${g.meters.map((m) => `${ui.fmt(m.have)} of ${ui.plural(m.to, m.one)}`).join(' and ')} this year${g.meters.filter((m) => m.week).map((m) => `, ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)} this week`).join('')}. ${!g.lichess ? (g.taskName ? `It counts the card "${g.taskName}".` : 'Add to it by hand in Goals.') : g.named ? 'It counts by itself.' : 'Add to it by hand in Goals, or fill in his Lichess name in Settings.'}`
-        : g.finished ? 'Every step is done.' : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
+      sub: g.meters ? `${g.meters.some((m) => m.week) ? `This week: ${g.meters.filter((m) => m.week).map((m) => `${ui.fmt(m.week.have)} of ${ui.plural(m.week.to, m.one)}`).join(' and ')}. ` : ''}${g.meters.map((m) => `${ui.fmt(m.have)} of ${ui.plural(m.to, m.one)}`).join(' and ')} this year. ${!g.lichess ? (g.taskName ? `It counts the card "${g.taskName}".` : 'Add to it by hand in Goals.') : g.named ? 'It counts by itself.' : 'Add to it by hand in Goals, or fill in his Lichess name in Settings.'}`
+        : g.finished ? 'Every step is done.' : g.asked ? `He says he did: ${g.asked.text}` : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
       end: g.total ? `${g.done} of ${g.total}` : null,
-      under: [last ? h('span', { id: 'home-goal-ticked-' + g.id }, `Ticked: ${last.text}. `, ui.button('Undo', {
+      under: [last ? h('span', { id: 'home-goal-ticked-' + g.id }, `Ticked: ${last.text}. `, ui.button(last.note ? 'Change your words' : 'Add a few words for him', {
+        kind: 'link', id: 'home-goal-note-' + g.id, onClick: () => openNote(app, g, last),
+      }), ' ', ui.button('Undo', {
         kind: 'link', id: 'home-goal-undo-' + g.id,
         onClick: () => {
           const result = app.commit((state) => untickStep(state, { goalId: g.id, stepId: last.id, now: app.now() }));
@@ -353,7 +355,14 @@ function goalsCard(app, mem) {
         },
       })) : null],
       actions: [
-        g.next && !g.meters ? ui.button('Step done', {
+        g.asked ? ui.button('Not yet', {
+          kind: 'ghost', small: true, id: 'home-goal-notyet-' + g.id, label: `${g.name}: the step "${g.asked.text}" is not done yet`,
+          onClick: () => {
+            const result = app.commit((state) => unclaimStep(state, { goalId: g.id, stepId: g.asked.id }));
+            app.toast(result.ok ? 'It is his next step again. Nothing is said to him.' : result.message);
+          },
+        }) : null,
+        g.next && !g.meters ? ui.button(g.asked ? 'Yes, it is done' : 'Step done', {
           small: true, id: 'home-goal-done-' + g.id, label: `${g.name}: the step "${g.next.text}" is done`,
           onClick: () => {
             ui.tapShield();                                   // the next step's button comes up under the finger

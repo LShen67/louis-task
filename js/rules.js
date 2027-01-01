@@ -21,7 +21,7 @@ import {
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
-import { cleanGoals, seedGoals, chessCounts, paceNumbers, swimGoal, swimJoins, goalOfKey } from './goals.js';
+import { cleanGoals, seedGoals, chessCounts, paceNumbers, swimGoal, swimJoins, goalOfKey, noteOfKey, monthNote, monthOfKey } from './goals.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 import { namesOf } from './chess.js';
 
@@ -86,7 +86,7 @@ const KIND_IDS = ['must', 'fun', 'focus'];
 const BLOCK_IDS = ['morning', 'afternoon', 'evening', 'any'];
 const LEDGER_TYPES = ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note', 'pot'];
 /** Notes about his goals for the year (goals.js): a step that is done, a goal that is finished, a count that was reached. */
-const GOAL_NOTES = ['step', 'goal', 'count'];
+const GOAL_NOTES = ['step', 'goal', 'count', 'month'];
 
 // ---------------------------------------------------------------------------------------------------------------
 // The app day
@@ -1733,8 +1733,11 @@ function entryLine(state, e) {
     return { icon: '✏️', kind: 'correction', text: `Grown-up correction: ${name}. ${e.reason || 'Changed by a grown-up'}` };
   }
   if (e.type === 'note' && GOAL_NOTES.includes(e.sub)) {
+    if (e.sub === 'month') return { icon: '📅', kind: 'goal', text: monthOfKey(state, e.key) || 'A new month for your goals.' };
     const goal = goalOfKey(state, e.key);
-    const what = e.reason ? ` ${e.reason}` : '';
+    // A grown-up's own words about the step go with it: "You worked hard on the slow part."
+    const words = noteOfKey(state, e.key);
+    const what = `${e.reason ? ` ${e.reason}` : ''}${words ? `. ${words}` : ''}`;
     if (e.sub === 'count') return { icon: goal ? goal.icon : '🎯', kind: 'goal', text: `${e.name || 'My goal'}:${what}!` };
     return { icon: goal ? goal.icon : '🎯', kind: 'goal', text: e.sub === 'goal' ? `${e.name || 'My goal'}: every step is done!${what}` : `${e.name || 'My goal'}: a step is done.${what}` };
   }
@@ -2119,6 +2122,7 @@ export function tick(state, now) {
 
   if (endTimers(state, at)) changed = true;
   if (growPot(state, at)) changed = true;
+  if (monthNote(state, at)) changed = true;      // a new month: what he did for his goals in the one before
   settleToday(state, at);                     // a card that left his list can have made the day complete
   if (!state.meta.tag && foldHistory(state)) changed = true;      // with sync on, sync.js does this just before it shares
   // Fed while the device date was wrong: the pet's day starts again from now.

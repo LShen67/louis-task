@@ -58,7 +58,7 @@ export const shelfRoom = (shelf) => (shelf === 'big' ? 10 : MAX_PER_SHELF);
 /** Longest text kept for things people type (the screens escape it; the engine only trims and limits it). */
 export const LIMITS = {
   taskName: 40, wish: 30, reason: 60, note: 80, monsterName: 12, childName: 20, friendName: 20,
-  rewardName: 60, line: 120, job: 40, stepLabel: 24, icon: 16, goalName: 40, goalStep: 60, plan: 80,
+  rewardName: 60, line: 120, job: 40, stepLabel: 24, icon: 16, goalName: 40, goalStep: 60, goalNote: 80, plan: 80,
 };
 
 export const MONSTERS = [
@@ -521,7 +521,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 24;
+export const REWARD_SET = 25;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -692,7 +692,7 @@ export function createState(now) {
     monsters: { companionId: null, owned: [], eggs: 0, floorReached: 0, flagsReached: 0, stage: 0, hats: [], wearing: null },
     pet: newPet(d),
     records: { bestRun: 0, medals: [] },
-    goals: { year: null, list: [], plan: null, lichess: null },          // his goals for the year (goals.js)
+    goals: { year: null, list: [], plan: null, lichess: null, month: null },          // his goals for the year (goals.js)
     opens: {},                 // day -> how many times he opened the app himself just to look (opens.js)
     useful: {},                // day -> how many times he opened it and did something
     timer: null,

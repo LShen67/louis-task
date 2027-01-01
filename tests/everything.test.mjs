@@ -81,6 +81,9 @@ export function something(s, r, now) {
     () => goals.countLichess(s, { names: ['knight_rider'], byDay: { [before]: { games: r.int(6), solved: r.int(700) } }, now }),
     () => goals.setPlan(s, { id: r.pick(['mini', 'best', 'help', 'first']) }),
     () => goals.pickPace(s, { goalId: goal.id, what: 'puzzles', pace: r.pick([25, 30, 35]), now }),
+    () => goals.claimStep(s, { goalId: goal.id, stepId: any((goal.steps || []).filter((x) => !x.doneOn)).id, now }),
+    () => goals.unclaimStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id }),
+    () => goals.noteStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id, text: r.pick(['You worked hard on this.', 'You kept going.', '']) }),
   ];
   r.pick(deeds)();
 }

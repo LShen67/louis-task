@@ -1288,6 +1288,20 @@
   margin-top: var(--s-2);
   font-weight: 600;
 }
+.gl-step__note {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-s);
+  font-weight: 400;
+  font-style: italic;
+}
+.gl-goal__claim,
+.gl-goal__asked {
+  margin-top: var(--s-3);
+}
+.gl-goal__asked {
+  font-weight: 600;
+}
 .gl-meter__pick {
   margin-top: var(--s-2);
 }

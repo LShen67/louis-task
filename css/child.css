@@ -606,6 +606,13 @@
   border-style: dotted;
   box-shadow: none;
 }
+.td-fun__goal {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  font-size: 18px;
+  line-height: 1;
+}
 .td-fun__stamp {
   position: absolute;
   right: -6px;

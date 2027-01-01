@@ -210,13 +210,20 @@ function undoButton(app, card) {
   });
 }
 
+/** The goal that a card counts for, while that goal is not finished: its name, or null. */
+function goalFor(app, taskId) {
+  const goal = goalsView(app.state, app.now()).goals.find((g) => g.taskId === taskId && !g.finished);
+  return goal ? goal.name : null;
+}
+
 function cardNode(app, card, mem) {
   const state = CARD_STATE[card.status] || 'todo';
+  const forGoal = goalFor(app, card.taskId);
   let label = null;
   if (card.status === 'done') label = `${card.name}. Done`;
   if (card.status === 'nextDay') label = `${card.name}. Tick this in the morning`;
   const el = ui.taskCard({
-    icon: card.icon, name: card.name, coins: card.paid || card.coins, state, note: cardNote(card), label,
+    icon: card.icon, name: card.name, coins: card.paid || card.coins, state, note: [cardNote(card), forGoal ? `🎯 ${forGoal}` : ''].filter(Boolean).join(' · '), label,
     id: `td-card-${card.taskId}`, dataset: { task: card.taskId, status: card.status },
     class: card.status === 'nextDay' ? 'td-card--morning' : null,
     onClick: () => openTaskSheet(app, card.taskId),
@@ -373,10 +380,11 @@ function funNode(app, view) {
     const tile = ui.h('button.td-fun__tile', {
       type: 'button', id: `td-fun-${card.taskId}`, dataset: { task: card.taskId, status: card.status },
       class: [done && 'is-done', folded && 'is-folded'],
-      'aria-label': `${card.name}. ${done ? 'Done' : folded ? 'Not today' : ui.coinsText(card.coins) + (later ? ' tomorrow' : '')}`,
+      'aria-label': `${card.name}. ${done ? 'Done' : folded ? 'Not today' : ui.coinsText(card.coins) + (later ? ' tomorrow' : '')}${goalFor(app, card.taskId) ? `. It counts for your goal: ${goalFor(app, card.taskId)}` : ''}`,
     },
     ui.h('span.td-fun__disc', { 'aria-hidden': 'true' },
       ui.h('span.emoji', null, card.icon),
+      goalFor(app, card.taskId) ? ui.h('span.td-fun__goal.emoji', null, '🎯') : null,
       done ? artSpan('tickSvg', 'td-fun__stamp', { badge: true }) : null),
     ui.h('span.td-fun__name', { 'aria-hidden': 'true' }, card.name),
     done

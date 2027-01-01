@@ -20,7 +20,9 @@ to the home screen of a tablet, phone or Chromebook.
 - **Goals for the year.** Each goal (a music grade, one he chooses himself) is a path of about ten small steps. A grown-up
   ticks a step when it is done; he sees only the next one on Today. The chess goal counts by itself: puzzles solved and games played on Lichess,
   towards a round number for the year that comes from a pace a day (9,000 puzzles and 350 games to start with: about 25 puzzles and 1 game a day). He picks his own puzzles a day: 25, 30 or 35. A grown-up can add by hand what he did elsewhere.
-  The swimming goal counts how often he ticks the card "Go swimming": twice a week, about 100 in the year. Beside each goal the app counts how often he ticked its task this year. He also
+  The swimming goal counts how often he ticks the card "Go swimming": twice a week, about 100 in the year.
+  Every number has a week of its own, he can say "I did my next step" for a grown-up to confirm, a grown-up can add a few
+  words to a step that is done, and once a month he is told what he did in the month before. Beside each goal the app counts how often he ticked its task this year. He also
   picks one plan for a hard day ("If I don't feel like it, then I do the mini session"). Steps pay no coins.
 - **In bed by 8:30.** That time is on the card itself, whenever the lights go out. The next day Today asks about it, and "Yes" pays 10 coins, until Goodnight that evening.
 - **Coins.** Every task pays at least 10 coins. Coins are never taken away as a punishment and never run out.

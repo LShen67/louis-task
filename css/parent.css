@@ -1270,6 +1270,23 @@
 
 /* ---------- Goals for the year ---------- */
 
+.pa-days {
+  overflow-x: auto;
+}
+.pa-days__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-s);
+}
+.pa-days__table th,
+.pa-days__table td {
+  padding: var(--s-1) var(--s-2);
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.pa-days__table th:first-child {
+  text-align: left;
+}
 /* A long task name in "Counts: ..." goes onto a second line on a narrow screen with large text. */
 .pa-goal .tag {
   white-space: normal;
