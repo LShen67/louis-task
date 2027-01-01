@@ -692,6 +692,8 @@ export function countLichess(state, { names, byDay, now } = {}) {
  *   goals: [{ id, name, icon, by, ladder, taskId, taskName, steps: [{ id, text, doneOn, isNext }], total, done, next, finished,
  *             times: null | { year, week }, meters, named }]
  *   next: the first step that is not done, or null. finished: it has steps and all are done.
+ *   (and beside the goals: week: [{ goalId, id, icon, label, one, have, to, done }], every number for this week at a glance,
+ *   and weekDone: all of them are reached)
  *   meters: null, or for a goal that counts by itself [{ id, label, one, did, have, auto, by, to, next, done, step, pace, picks, week }]
  *     (have = auto, from Lichess or from his ticks, + by, added by hand; next: the next round number on the way, `step` apart;
  *     pace: about how many a day or a week `to` comes to, { n, per }, or null; picks: the paces a grown-up can take with one tap;
@@ -759,7 +761,16 @@ export function goalsView(state, now) {
       meters, named: meters ? named : null, lichess: meters ? meters.some((m) => CHESS.includes(m.id)) : false,
     };
   });
-  return { year, title: `My ${year} goals`, goals, plan: planText(state), planId: g.plan ? g.plan.id : null, plans: PLANS, canAdd: g.list.length < MAX_GOALS };
+  // His week at a glance: every number for the week, of the goals that are not finished, in the order of his goals.
+  // A card that is switched off asks nothing of him, so its week is only shown once something is counted.
+  const week = goals.filter((x) => !x.finished).flatMap((x) => (x.meters
+    ? x.meters.filter((m) => m.week && !m.done && (m.id !== 'times' || x.taskOn || m.week.have > 0)).map((m) => ({ goalId: x.id, id: m.id, icon: x.icon, label: m.label, one: m.one, have: m.week.have, to: m.week.to }))
+    : x.practice ? [{ goalId: x.id, id: 'practice', icon: x.icon, label: x.taskName, one: 'time', have: x.practice.have, to: x.practice.to }] : []))
+    .map((w) => ({ ...w, done: w.have >= w.to }));
+  return {
+    year, title: `My ${year} goals`, goals, plan: planText(state), planId: g.plan ? g.plan.id : null, plans: PLANS, canAdd: g.list.length < MAX_GOALS,
+    week, weekDone: week.length > 0 && week.every((w) => w.done),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

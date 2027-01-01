@@ -63,6 +63,12 @@ async function child(browser, size, tag) {
   await page.waitForFunction(() => window.ltApp.route.name === 'goals');
   await page.waitForTimeout(250);
 
+  // ---- His week at a glance ----
+  const rows = (await page.locator('#gl-thisweek .gl-week__row').allInnerTexts()).map(flat);
+  check(tag + 'the page starts with his week at a glance: every number for this week, and no zero', rows.join('|') === [
+    '🎹 Play piano 5 times is the plan', '🎻 Play violin 5 times is the plan', '♟️ Puzzles solved 175 puzzles is the plan', '♟️ Games played 7 games is the plan', '🏊 Go swimming 2 times is the plan',
+  ].join('|') && (await page.locator('#gl-week-all').count()) === 0 && (await page.locator('#gl-thisweek ~ .gl-goals').count()) === 1, rows.join('|'));
+
   // ---- The paths ----
   check(tag + 'his page has his four goals', (await page.locator('.gl-goal').count()) === 4 && (await page.locator('#gl-g-piano .gl-step').count()) === 10
     && (await page.locator('.topbar__title').innerText()) === 'My 2027 goals');
@@ -142,6 +148,7 @@ async function child(browser, size, tag) {
   await twice(page, '#gl-weekly-pick-4');
   check(tag + 'two fast taps pick 4 times a week and open nothing else', (await goal(page, 'g-piano')).weekly === 4 && (await page.locator('.sheet').count()) === 0 && (await L.route(page)) === 'goals'
     && (await words(page, '#gl-did-g-piano')) === 'Play piano: 1 of 4 this week. Once this year.' && (await goal(page, 'g-violin')).weekly === 5, await words(page, '#gl-did-g-piano'));
+  check(tag + 'and his week at a glance moves with it', /^🎹 ?Play piano ?1 of 4$/.test(await words(page, '#gl-thisweek [data-goal="g-piano"]')), await words(page, '#gl-thisweek'));
   await go(page, '#/today');
   check(tag + 'Today says where his practice is this week', /Piano Grade 4: step 1 of 10\. Practice this week: 1 of 4$/.test(await words(page, '#td-goals [data-goal="g-piano"]'))
     && /Violin Grade 1: step 2 of 10$/.test(await words(page, '#td-goals [data-goal="g-violin"]')), await words(page, '#td-goals'));
@@ -168,6 +175,8 @@ async function child(browser, size, tag) {
   today = await words(page, '#td-goals [data-goal="g-swim"]');
   check(tag + 'twice in one week: Today says that the week is done', /^🏊 ?2 times this week: done! ?So far: 2 times this year$/.test(today), today);
   await go(page, '#/goals');
+  check(tag + 'and his week at a glance says that swimming is done', /^🏊 ?Go swimming ?2 times\. Done!$/.test(await words(page, '#gl-thisweek [data-goal="g-swim"]'))
+    && (await page.locator('#gl-thisweek [data-goal="g-swim"]').getAttribute('data-done')) === 'true' && (await page.locator('#gl-week-all').count()) === 0, await words(page, '#gl-thisweek'));
   check(tag + 'and so does his page', /2 of 100\. Next: 10\. ?This week: twice\. That is this week done!$/.test(await words(page, '#gl-meter-g-swim-times')) && (await page.locator('#gl-finished-g-swim').count()) === 0,
     await words(page, '#gl-meter-g-swim-times'));
   await L.checkLayout(page, tag + 'his goals with swimming done for the week');
@@ -775,6 +784,35 @@ async function talk(browser) {
   return problems;
 }
 
+/** A week in which every number is reached. */
+async function fullWeek(browser) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at('2027-01-08', '18:00') }));
+  await L.seed(page, {
+    start: L.at(MON, '06:45'),
+    build: READY + ` rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now });
+      for (let i = 0; i < 5; i += 1) { const day = time.addDays('2027-01-04', i); rules.tick(state, kit.at(day, '07:00')); kit.doTask(state, 'piano', day, '16:00', 'solo'); kit.doTask(state, 'violin', day, '16:30', 'solo');
+        if (i < 2) kit.must(rules.completeTask(state, { taskId: 'swim', now: kit.at(day, '17:00') })); }
+      kit.must(g.countLichess(state, { names: ['knight_rider'], byDay: { '2027-01-04': { games: 4, solved: 100 }, '2027-01-05': { games: 3, solved: 80 } }, now: kit.at('2027-01-08', '17:30') }));
+      rules.markDelivered(state);`,
+  });
+  await context.route('https://lichess.org/**', (route) => route.abort());
+  await L.clearMoment(page);
+  await go(page, '#/goals');
+  const rows = (await page.locator('#gl-thisweek .gl-week__row').allInnerTexts()).map(flat);
+  check('a week with every number reached says so at the top of his page', /Everything is done this week\. What a week!/.test(await words(page, '#gl-week-all')) && rows.join('|') === [
+    '🎹 Play piano 5 times. Done!', '🎻 Play violin 5 times. Done!', '♟️ Puzzles solved 180 puzzles. Done!', '♟️ Games played 7 games. Done!', '🏊 Go swimming 2 times. Done!',
+  ].join('|'), rows.join('|'));
+  await L.checkLayout(page, 'his goals with a full week');
+  await L.shot(page, 'goals-full-week', true);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '30px'; });
+  await page.waitForTimeout(150);
+  await L.checkLayout(page, 'his week at a glance in very large text');
+  await L.checkInvariants(page, 'a full week');
+  await context.close();
+  return ours(problems);
+}
+
 /** A grown-up's phone and his iPad. */
 async function twoDevices(browser) {
   const hub = makeHub();
@@ -862,7 +900,7 @@ L.run(async (browser) => {
   const problems = (await Promise.all([
     child(browser, L.PHONE, 'phone: '), child(browser, L.TABLET, 'tablet: '),
     grownup(browser, L.PHONE, 'phone: '), grownup(browser, { width: 820, height: 1180 }, 'iPad: '),
-    lichess(browser), update(browser), twoDevices(browser), month(browser), talk(browser),
+    lichess(browser), update(browser), twoDevices(browser), month(browser), talk(browser), fullWeek(browser),
   ])).flat();
   await L.finish(browser, problems);
 });

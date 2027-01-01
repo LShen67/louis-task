@@ -7,11 +7,11 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'e6871438e2b7';
+const VERSION = 'a9d6c0dcd262';
 const FILES = {
   'css/base.css': '03995769e4a62f75f5eacfd49dcafc157962b9e838d16ea4cae3468e94995cd9',
   'css/child.css': '14c627a6e93ae2561b52b36e8497dc7e76a84dd9552d846568bf319218190b9d',
-  'css/more.css': 'f9a46724b7403d4c8c9b7c70301a4b9fda88b4027aa513f451da6aa24b9fbe0d',
+  'css/more.css': '64b3b46267114f3ad907df335b045dc96d49151804638264d3fa2712891e8ba6',
   'css/parent.css': '3c5ffae66c60731004f3d096111ae35f53b6cd18541a35f6ef6df570b19076df',
   'css/pet.css': '7146f8c07d851225ec47f9e6eebc5fa8701e79a3422fa7d9e646f881979ab332',
   'fonts/fredoka-latin-500-normal.woff2': 'd9ca0de0aaddc3bf82221903d1d41c3eb173dff9a786dfd1d534721fae9c242e',
@@ -30,7 +30,7 @@ const FILES = {
   'js/chess.js': '26f45c5cbc19df24fba63e5c588ae436af60e9ca3b9e11491bd14ec01ee43bde',
   'js/defaults.js': 'e3e62f46c177b91f387f44d1a9e836bda4c6f8fbb38b7e5478bb8d0a5908250c',
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
-  'js/goals.js': '06d45dd7766b00705d5b9bcd89f11d98e177ba68aee8b6d41669f21fcc29a0f0',
+  'js/goals.js': '2a2d0015b3d48808bf592f6917652937e2f29113ff165232b9954ef21fe780f7',
   'js/insight.js': '67f689bf31a205cf55e10c9c121dcb8b9f48651c2dfcfb0d5a1b5f4f81ea5b1b',
   'js/install.js': '3ae655a2669d70f2f24e03b287f51e8f5ff92f236da817c5e385ab0f2cbe7f86',
   'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
@@ -51,7 +51,7 @@ const FILES = {
   'js/ui.js': '61cba260ab7c9a97097dda3e54c9bcfd0ab69f9843278223a9b36de53882b67e',
   'js/update.js': 'be143679ea2ea408b301bf543ee44f0693a27240ff2815e0f96a3e51c475110b',
   'js/views/coins.js': 'b305a0f3271ce9453011b49f4490ec7619cb6ee6be966f61bbbafec509696f67',
-  'js/views/goals.js': '469f0e2dbf83250ab59704d95d5c2e12664bc23deb54588ae37f2d64b18db13a',
+  'js/views/goals.js': 'ee55ac8326daca035781a1762e99dda6bef1bff1846b5b034eb74f26d648722e',
   'js/views/goodnight.js': '19ca997c248a4ba85c5a1d245c9918233ad40e2b408a39179a2fa735a38b1ccd',
   'js/views/monsters.js': '728d913eaa93563466809f0f7f94f7dd18fb5035f43e0b6a8743dd22cfbf2915',
   'js/views/parent-goals.js': '27d9da2e96be42dcd1990bb5642790e34b92f3b6719b418f6538bfb15388bc46',

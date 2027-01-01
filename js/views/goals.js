@@ -234,6 +234,20 @@ function openPlan(app, v) {
   });
 }
 
+/** His week at a glance: one bar for every number of this week. Never a zero: an empty week says what the plan is. */
+function weekCard(v) {
+  if (!v.week.length) return null;
+  return ui.card({ class: 'gl-week', id: 'gl-thisweek' },
+    h('h2.gl-plancard__title', null, ui.emoji('🗓️'), ' This week'),
+    v.weekDone ? h('p.gl-week__all', { id: 'gl-week-all' }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), ' Everything is done this week. What a week!') : null,
+    h('div.gl-week__rows', null, v.week.map((w) => h('div.gl-week__row', { dataset: { goal: w.goalId, what: w.id, done: String(w.done) } },
+      h('p.gl-week__label', null, h('span.emoji', { 'aria-hidden': 'true' }, w.icon), ` ${w.label}`),
+      ui.progress({
+        value: w.have, max: w.to, gold: w.done, label: `${w.label} this week`,
+        text: w.done ? `${ui.plural(w.have, w.one)}. Done!` : w.have > 0 ? `${ui.fmt(w.have)} of ${ui.fmt(w.to)}` : `${ui.plural(w.to, w.one)} is the plan`,
+      })))));
+}
+
 function planCard(app, v) {
   return ui.card({ class: 'gl-plancard', id: 'gl-plan' },
     h('h2.gl-plancard__title', null, ui.emoji('💡'), ' My plan for a hard day'),
@@ -297,6 +311,8 @@ export function render(app, root) {
     body.append(ui.empty({ icon: '🎯', title: 'No goals yet', text: 'Pick something you want to learn or do this year.', action: add }));
     return;
   }
+  const week = weekCard(v);
+  if (week) body.append(week);
   body.append(h('div.gl-goals', null, v.goals.map((g) => goalCard(app, g))));
   // The month that is over, in one sentence: only what he did.
   const month = monthView(app.state, app.now());

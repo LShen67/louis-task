@@ -654,6 +654,35 @@ test('goals: practising for a goal with steps has his own number for the week: 4
   for (const d of [ipad, phone]) assert.deepEqual([goal(d.state, 'g-piano').weekly, goal(d.state, 'g-violin').weekly], [4, undefined]);
 });
 
+test('goals: his week at a glance has every number for this week, and says when all of it is done', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  const week = (day = TUE) => goalsView(state, at(day, '18:00'));
+  assert.deepEqual(week().week.map((w) => [w.goalId, w.id, w.label, w.have, w.to, w.done]), [
+    ['g-piano', 'practice', 'Play piano', 0, 5, false], ['g-violin', 'practice', 'Play violin', 0, 5, false],
+    ['g-chess', 'puzzles', 'Puzzles solved', 0, 175, false], ['g-chess', 'games', 'Games played', 0, 7, false], ['g-swim', 'times', 'Go swimming', 0, 2, false],
+  ]);
+  assert.equal(week().weekDone, false);
+  // He does everything for the week: five times each instrument, the puzzles and games, two swims.
+  for (let i = 0; i < 5; i += 1) {
+    const day = addDays(MON, i);
+    ok(rules.tick(state, at(day, '07:00')));
+    doTask(state, 'piano', day, '16:00');
+    doTask(state, 'violin', day, '16:30');
+    if (i < 2) ok(rules.completeTask(state, { taskId: 'swim', now: at(day, '17:00') }));
+  }
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 4, solved: 100 }, [TUE]: { games: 3, solved: 80 } }, now: at(addDays(MON, 4)) }));
+  const full = week(addDays(MON, 4));
+  assert.deepEqual([full.week.map((w) => [w.have, w.done]), full.weekDone], [[[5, true], [5, true], [180, true], [7, true], [2, true]], true]);
+  assert.deepEqual([week(addDays(MON, 7)).week.map((w) => w.have), week(addDays(MON, 7)).weekDone], [[0, 0, 0, 0, 0], false], 'a new week starts empty');
+  // What asks nothing of him is not in it: a card that is switched off, a goal that is finished, a goal without a number.
+  ok(rules.setTaskActive(state, { taskId: 'swim', active: false, now: at(addDays(MON, 7), '08:00') }));
+  ok(saveGoal(state, { goalId: 'g-violin', patch: { weekly: null } }));
+  for (const step of goal(state, 'g-piano').steps) ok(tickStep(state, { goalId: 'g-piano', stepId: step.id, now: at(addDays(MON, 7)) }));
+  assert.deepEqual(week(addDays(MON, 7)).week.map((w) => w.id), ['puzzles', 'games']);
+  assert.deepEqual([goalsView(setup(), at(MON)).week, goalsView(setup(), at(MON)).weekDone], [[], false]);
+});
+
 test('goals: two weeks after his goals arrived, and then every three months, a grown-up is reminded of a goal talk', () => {
   const state = started();
   ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));

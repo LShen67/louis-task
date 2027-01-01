@@ -1288,6 +1288,18 @@
   margin-top: var(--s-2);
   font-weight: 600;
 }
+.gl-week__rows {
+  display: grid;
+  gap: var(--s-3);
+}
+.gl-week__label {
+  margin-bottom: var(--s-1);
+  font-weight: 600;
+}
+.gl-week__all {
+  margin-bottom: var(--s-3);
+  font-weight: 700;
+}
 .gl-step__note {
   display: block;
   margin-top: 2px;
