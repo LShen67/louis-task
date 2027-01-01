@@ -21,9 +21,10 @@ export function tickAndTell(app, goal, step) {
   return result;
 }
 
-function taskOptions(app) {
-  const tasks = tasksInOrder(app.state).filter((t) => t.active && t.kind !== 'focus');
-  return [{ value: '', label: 'Nothing' }].concat(tasks.map((t) => ({ value: t.id, label: `${t.icon || ''} ${taskName(t, app.state.settings)}`.trim() })));
+/** The cards that can be counted: those that are on, and the one this goal counts now, also when it is switched off. */
+function taskOptions(app, now) {
+  const tasks = tasksInOrder(app.state).filter((t) => (t.active || t.id === now) && t.kind !== 'focus');
+  return [{ value: '', label: 'Nothing' }].concat(tasks.map((t) => ({ value: t.id, label: `${t.icon || ''} ${taskName(t, app.state.settings)}${t.active ? '' : ' (switched off)'}`.trim() })));
 }
 
 /** Name, picture and the task that is counted beside it: for a new goal, or one that is there. */
@@ -56,7 +57,7 @@ function openGoal(app, goal) {
     body: [
       ui.field('Name', name),
       numbers.map((n) => n.field),
-      ui.field(ticked ? 'The card it counts' : 'Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app), onChange: (v) => { d.taskId = v; } }),
+      ui.field(ticked ? 'The card it counts' : 'Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app, d.taskId), onChange: (v) => { d.taskId = v; } }),
         { hint: ticked ? 'Each tick of this card is one time.' : 'He sees "34 times this year" under the goal. It counts by itself.' }),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Picture'), ui.pickGrid({ label: 'Picture', value: d.icon, options: pictures, onChange: (v) => { d.icon = v; } })),
       err.el,
@@ -203,11 +204,20 @@ function goalCard(app, goal) {
       h('ul.pa-goalsteps', null, goal.meters.map((m) => h('li.pa-goalstep', { dataset: { meter: m.id } },
         h('span.pa-goalstep__main', null,
           h('span.pa-goalstep__text', null, `${m.label}: ${ui.fmt(m.have)} of ${ui.fmt(m.to)} this year`),
-          h('span.pa-goalstep__sub', null, `${m.pace ? `That is about ${ui.fmt(m.pace.n)} a ${m.pace.per}. ` : ''}${m.week ? `This week: ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)}. ` : ''}${ui.fmt(m.auto)} ${m.id === 'times' ? (goal.taskName ? 'from his ticks' : 'from ticks') : 'from Lichess'}${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}.${m.id === 'times' ? '' : ` He is told every ${ui.fmt(m.step)}.`}`)),
+          h('span.pa-goalstep__sub', null, `${m.pace ? `That is about ${ui.fmt(m.pace.n)} a ${m.pace.per}. ` : ''}${m.week ? `This week: ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)}. ` : ''}${ui.fmt(m.auto)} ${m.id === 'times' ? (goal.taskName ? 'from his ticks' : 'from ticks') : 'from Lichess'}${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}.${m.id === 'times' ? '' : ` ${m.step === 1 ? 'He is told at each one.' : `He is told every ${ui.fmt(m.step)}.`}`}`)),
         ui.button('Change by hand', { kind: 'link', id: `count-by-${goal.id}-${m.id}`, label: `${m.label}: change by hand`, onClick: () => openAdjust(app, goal, m) })))),
       h('p.muted.small', null, goal.lichess
         ? 'This goal has no steps to tick. The app adds up what his public Lichess page shows for each day: puzzles he solved (one he got wrong does not count), and rapid and classical games. What he does elsewhere you add by hand.'
         : `This goal has no steps to tick. It counts how often he ticks ${goal.taskName ? `the card "${goal.taskName}"` : 'the card you choose under "Change"'}. A time that was not ticked you add by hand.`),
+      // The card that it counts is switched off: nothing can be ticked until it is on again.
+      goal.meters.some((m) => m.id === 'times') && goal.taskName && !goal.taskOn ? ui.note(h('span', { id: 'goal-card-off-' + goal.id }, `The card "${goal.taskName}" is switched off, so he cannot tick it. `,
+        ui.button('Switch it on', {
+          kind: 'link', id: 'goal-card-on-' + goal.id,
+          onClick: () => {
+            const result = app.commit((state) => setTaskActive(state, { taskId: goal.taskId, active: true, now: app.now() }));
+            app.toast(result.ok ? 'It is on. He finds it on Today.' : 'That card cannot be switched on here. Look in Tasks.');
+          },
+        })), { warn: true }) : null,
       !goal.lichess || goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
     return card;
   }

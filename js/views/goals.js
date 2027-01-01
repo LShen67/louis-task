@@ -29,14 +29,14 @@ function meterNode(goal, m, app) {
   const mine = m.id === 'times';                            // what his own card counts: no puzzles "solved", and no "first 10"
   const text = m.done ? `${ui.plural(m.to, m.one)}${mine ? '' : ` ${m.did}`}. You reached your number!`
     : m.have > 0 ? `${ui.fmt(m.have)} of ${ui.fmt(m.to)}. Next: ${ui.fmt(m.next)}.`
-      : !mine ? `The first ${ui.plural(m.next, m.one)} come next.`
-        : goal.taskName ? `Every time you tick "${goal.taskName}", it is counted here.` : 'A grown-up counts these for you.';
+      : !mine ? `The first ${ui.plural(m.next, m.one)} ${m.next === 1 ? 'comes' : 'come'} next.`
+        : goal.taskOn ? `Every time you tick "${goal.taskName}", it is counted here.` : 'A grown-up counts these for you.';
   return h('div.gl-meter', { id: `gl-meter-${goal.id}-${m.id}`, dataset: { meter: m.id, have: String(m.have) } },
     h('p.gl-meter__label', null, m.label, m.pace ? h('span.tag.tag--line.gl-meter__pace', null, `about ${ui.fmt(m.pace.n)} a ${m.pace.per}`) : null),
     ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }),
-    m.week && !m.done ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekWords(m.week)) : null,
-    // How many a day is his own choice.
-    m.choice && !m.done && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
+    m.week && !m.done && weekLine(goal, m.week) ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekLine(goal, m.week)) : null,
+    // How many a day is his own choice, also when he has reached his number: then he can pick a bigger one.
+    m.choice && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
       kind: 'ghost', id: `gl-pace-${goal.id}-${m.id}`, onClick: () => openPace(app, goal, m),
     })) : null);
 }
@@ -73,6 +73,11 @@ function openPace(app, goal, m) {
 function weekWords(w) {
   if (w.have >= w.to) return `This week: ${timesWords(w.have)}. That is this week done!`;
   return w.have > 0 ? `This week: ${w.have} of ${w.to}.` : `This week: ${timesWords(w.to)} is the plan.`;
+}
+
+/** A card that is switched off cannot be ticked: then the week is not spoken of until it is full. */
+function weekLine(goal, w) {
+  return goal.taskOn || w.have >= w.to ? weekWords(w) : w.have > 0 ? `This week: ${timesWords(w.have)}.` : null;
 }
 
 function stepNode(step, n) {

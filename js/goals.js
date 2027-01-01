@@ -129,6 +129,7 @@ export function seedGoals(state) {
 export function chessCounts(state) {
   const goal = state.goals.list.find((g) => g.id === 'g-chess');
   if (!goal || goal.count || !goal.ladder || !goal.steps.length || !goal.steps.every((s) => /^Reach \d+$/.test(s.text))) return false;
+  if (state.goals.list.some((g) => g.count && g.count.puzzles)) return false;       // there is only ever one that counts puzzles
   hush(state, goal, goal.steps);
   Object.assign(goal, { name: state.goals.list.some((g) => g !== goal && g.name === CHESS_NAME) ? goal.name : CHESS_NAME, ladder: false, steps: [], count: newCount(state.goals.year || SEED_YEAR) });
   return true;
@@ -276,7 +277,7 @@ export function addCountGoal(state, { what = 'chess', now } = {}) {
     taskId: findTask(state, task) ? task : null, ladder: false, on: day, steps: [], count: newCount(g.year, swim ? ['times'] : CHESS),
   };
   g.list.push(goal);
-  tellCounts(state, toDate(now), true);
+  tellCounts(state, toDate(now), goal.id);
   return done([], { goal });
 }
 
@@ -520,14 +521,15 @@ export function pickPace(state, { goalId, what, pace, now } = {}) {
 
 /**
  * Tells him, once, when a count has passed a round number on its way: "500 puzzles solved". Of several passed at once only
- * the highest is told. `quiet`: what was reached before the goal was there is not news.
+ * the highest is told. `quietFor`: the id of a goal that was just added, for which what was reached before is not news.
  */
-function tellCounts(state, at, quiet) {
+function tellCounts(state, at, quietFor) {
   const g = state.goals;
   let told = 0;
   for (const goal of g.list) {
     if (!goal.count) continue;
     const have = haveOf(state, goal, g.year);
+    const quiet = goal.id === quietFor;
     // What his own tick counts he sees at once, on the card he ticked: only what arrives from elsewhere is news.
     for (const c of kindsOf(goal).filter((x) => x.id !== 'times')) {
       const m = goal.count[c.id];
@@ -631,13 +633,14 @@ export function goalsView(state, now) {
     const weekly = open.find((m) => m.week);
     const left = weekly ? weekly.week.to - weekly.week.have : 0;
     const next = !meters ? (step ? { id: step.id, text: step.text } : null)
-      // A week that is full says so, all week: there is nothing more to do for it.
-      : weekly ? (left > 0 ? { id: null, text: weekly.week.have ? `${many(left, 'more time')} this week` : `${many(left, 'time')} this week` }
+      // A week that is full says so, all week: there is nothing more to do for it. With its card switched off there is
+      // nothing he could tick, so nothing is asked of him.
+      : weekly ? (left > 0 ? !(task && task.active) ? null : { id: null, text: weekly.week.have ? `${many(left, 'more time')} this week` : `${many(left, 'time')} this week` }
         : { id: null, text: `${many(weekly.week.to, 'time')} this week: done!`, done: true })
         : open.length ? { id: null, text: open.map((m) => many(m.next, m.one)).join(' and ') } : null;
     return {
       id: goal.id, name: goal.name, icon: goal.icon, by: goal.by, ladder: !!goal.ladder, taskId: task ? goal.taskId : null,
-      taskName: task ? taskName(task, state.settings) : null,
+      taskName: task ? taskName(task, state.settings) : null, taskOn: !!(task && task.active),
       steps: steps.map((s) => ({ id: s.id, text: s.text, doneOn: s.doneOn, isNext: s === step })),
       total: steps.length, done: steps.filter((s) => s.doneOn).length, next,
       finished: meters ? !open.length : steps.length > 0 && !step,

@@ -13,7 +13,7 @@ import {
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
-import { sharedOf } from '../js/merge.js';
+import { sharedOf, mergeInto } from '../js/merge.js';
 import { MON, TUE, WED, THU, SUN, at, ok, bad, setup, doTask, checkInvariants } from './kit.test.mjs';
 import { family, settle } from './devices.mjs';
 
@@ -22,9 +22,11 @@ const goal = (state, id) => state.goals.list.find((g) => g.id === id);
 const seen = (state, id, now = at(TUE)) => goalsView(state, now).goals.find((g) => g.id === id);
 const news = (state) => rules.delivery(state).items.map((x) => x.text);
 /** A state in use, with the three ready-made goals. */
+/** The ready-made goals, with the card "Go swimming" on, as an app in use gets them. */
 function started() {
   const state = setup();
   assert.equal(seedGoals(state), true);
+  ok(rules.setTaskActive(state, { taskId: 'swim', active: true, now: at(MON, '06:50') }));
   return state;
 }
 /** A rating in steps of 50, as the chess goal was for a few days: a step stands for the ones before it. -> its id */
@@ -44,8 +46,10 @@ test('goals: an app in use gets the ready-made goals once, and a new family star
   const old = clone(setup());
   old.shop.set = 20;
   delete old.goals;
+  old.tasks = old.tasks.filter((t) => t.id !== 'swim');           // that card came later, with the swimming goal
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
+  assert.equal(state.tasks.find((t) => t.id === 'swim').active, true, 'the card that swimming counts is on');
   assert.deepEqual([state.shop.set, state.goals.year], [24, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
     ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
@@ -490,6 +494,12 @@ test('goals: swimming twice a week counts the card he ticks, this week and this 
   three.goals.list.find((g) => g.id === 'g-swim').count.times.to = 160;
   const two = rules.sanitize(three, at(THU));
   assert.deepEqual([two.notes, goal(two.state, 'g-swim').count.times.to, seen(two.state, 'g-swim', at(THU)).meters[0].pace], [[], 100, { n: 2, per: 'week' }]);
+  // With the card switched off there is nothing he could tick: nothing is asked of him, and what is counted stays.
+  ok(rules.setTaskActive(state, { taskId: 'swim', active: false, now: at(next, '19:04') }));
+  const off = swim(addDays(next, 7));
+  assert.deepEqual([off.taskOn, off.taskName, off.next, off.meters[0].have, off.meters[0].week], [false, 'Go swimming', null, 3, { have: 0, to: 2 }]);
+  ok(rules.setTaskActive(state, { taskId: 'swim', active: true, now: at(next, '19:04') }));
+  assert.deepEqual([swim(addDays(next, 7)).taskOn, swim(addDays(next, 7)).next.text], [true, '2 times this week']);
   // His plan for a hard day goes with the swimming card too.
   ok(setPlan(state, { id: 'best' }));
   assert.equal(planFor(state, 'swim'), PLANS[1].text);
@@ -569,6 +579,27 @@ test('goals: swimming joins an app that already has goals, with its card switche
   for (const d of [ipad, phone]) assert.deepEqual(goal(d.state, 'g-swim').count.times, { to: 100, told: 0, by: 2, week: { of: later, n: 1 } });
 });
 
+test('goals: what a grown-up changed back after an update stays changed back when another device updates later', () => {
+  const old = clone(started());
+  old.goals.list = old.goals.list.filter((g) => g.id !== 'g-swim');
+  old.tasks = old.tasks.filter((t) => t.id !== 'swim');
+  old.shop.set = 22;
+  old.settings.focus.paidPerDay = 3;
+  old.goals.list.find((g) => g.id === 'g-chess').count = { puzzles: { to: 1000, told: 0, by: 0 }, games: { to: 200, told: 0, by: 0 } };
+  // The iPad updates: five eye breaks, swimming and its card, 9,000 puzzles. A grown-up wants none of it.
+  const a = rules.sanitize(clone(old), at(TUE, '08:00')).state;
+  assert.deepEqual([a.settings.focus.paidPerDay, a.goals.list.length, a.tasks.find((t) => t.id === 'swim').active, goal(a, 'g-chess').count.puzzles.to], [5, 4, true, 9000]);
+  ok(rules.saveSettings(a, { patch: { focus: { paidPerDay: 3 } }, now: at(TUE, '08:01') }));
+  ok(removeGoal(a, { goalId: 'g-swim' }));
+  ok(rules.setTaskActive(a, { taskId: 'swim', active: false, now: at(TUE, '08:02') }));
+  ok(saveGoal(a, { goalId: 'g-chess', patch: { count: { puzzles: 1000, games: 200 } }, now: at(TUE, '08:03') }));
+  // The phone updates in the evening and meets the shared copy: the update's own changes are not taken for a grown-up's.
+  const b = rules.sanitize(clone(old), at(TUE, '18:00')).state;
+  const both = mergeInto(b, sharedOf(old), sharedOf(a), at(TUE, '18:00'));
+  assert.deepEqual([both.notes, both.state.settings.focus.paidPerDay, both.state.goals.list.map((g) => g.id), both.state.tasks.find((t) => t.id === 'swim').active,
+    goal(both.state, 'g-chess').count.puzzles.to, goal(both.state, 'g-chess').count.games.to], [[], 3, ['g-piano', 'g-violin', 'g-chess'], false, 1000, 200]);
+});
+
 test('goals: the chess goal that was a rating becomes the one that counts, once', () => {
   // As the app made it on 1 January 2027: a rating in steps of 50. Two are ticked, and he has not been shown that yet.
   const old = clone(started());
@@ -598,6 +629,36 @@ test('goals: the chess goal that was a rating becomes the one that counts, once'
   older.shop.set = 20;
   delete older.goals;
   assert.deepEqual(goal(rules.sanitize(older, at(TUE)).state, 'g-chess').count, TENTHS);
+});
+
+test('goals: putting the swimming goal back does not swallow a chess number that was about to be told', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  rules.markDelivered(state);
+  ok(removeGoal(state, { goalId: 'g-swim' }));
+  // As after two devices joined what Lichess said: more is counted than he was told about.
+  state.goals.lichess = { for: 'knight_rider', days: { [MON]: { g: 0, p: 600 } }, on: MON };
+  ok(addCountGoal(state, { what: 'swim', now: at(TUE) }));
+  assert.deepEqual([news(state), goal(state, 'g-chess').count.puzzles.told], [['Chess: puzzles and games: 500 puzzles solved!'], 500], 'it is told, not dropped');
+  // A chess goal that is put back is quiet about what was solved before it was there.
+  ok(removeGoal(state, { goalId: 'g-chess' }));
+  ok(rules.markDelivered(state));
+  ok(addCountGoal(state, { now: at(TUE, '11:00') }));
+  assert.deepEqual([news(state), goal(state, 'g-chess').count.puzzles.told], [[], 500]);
+});
+
+test('goals: a rating goal does not become a second goal that counts puzzles', () => {
+  const old = clone(started());
+  old.shop.set = 21;
+  const own = { ...clone(old.goals.list.find((g) => g.id === 'g-chess')), id: 'g-other', name: 'Chess: what I do' };
+  Object.assign(old.goals.list.find((g) => g.id === 'g-chess'), { name: 'Chess rating 1300', ladder: true, count: undefined,
+    steps: [850, 900].map((n, i) => ({ id: 's' + (i + 1), text: 'Reach ' + n, order: i + 1, doneOn: null })) });
+  delete old.goals.list.find((g) => g.id === 'g-chess').count;
+  old.goals.list.push(own);
+  const once = rules.sanitize(clone(old), at(TUE)).state;
+  const twice = rules.sanitize(clone(once), at(TUE));
+  assert.deepEqual([twice.notes, sharedOf(twice.state).goals], [[], sharedOf(once).goals], 'put right once, it stays as it is');
+  assert.deepEqual(once.goals.list.filter((g) => g.count && g.count.puzzles).map((g) => g.id), ['g-other']);
 });
 
 test('goals: the chess goal can be taken off and put back, and there is only ever one', () => {

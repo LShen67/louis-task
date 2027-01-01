@@ -1270,6 +1270,10 @@
 
 /* ---------- Goals for the year ---------- */
 
+/* A long task name in "Counts: ..." goes onto a second line on a narrow screen with large text. */
+.pa-goal .tag {
+  white-space: normal;
+}
 .pa-goals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
