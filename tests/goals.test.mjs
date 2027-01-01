@@ -9,7 +9,7 @@ import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import {
   MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, addCountGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
-  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote, pickWeekly, talkView, talked, monthNumbers, setMonth,
+  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote, pickWeekly, talkView, talked, monthNumbers, setMonth, weekCheers, cheered,
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
@@ -765,6 +765,35 @@ test('goals: his week at a glance has every number for this week, and says when 
   for (const step of goal(state, 'g-piano').steps) ok(tickStep(state, { goalId: 'g-piano', stepId: step.id, now: at(addDays(MON, 7)) }));
   assert.deepEqual(week(addDays(MON, 7)).week.map((w) => w.id), ['puzzles', 'games']);
   assert.deepEqual([goalsView(setup(), at(MON)).week, goalsView(setup(), at(MON)).weekDone], [[], false]);
+});
+
+test('goals: a number of the week that becomes full is cheered once on each device', () => {
+  const state = started();
+  assert.deepEqual(weekCheers(state, at(MON, '18:00')), []);
+  ok(rules.tick(state, at(MON, '07:00')));
+  ok(rules.completeTask(state, { taskId: 'swim', now: at(MON, '17:00') }));
+  assert.deepEqual(weekCheers(state, at(MON, '18:00')), [], 'one of two is not full');
+  ok(rules.tick(state, at(TUE, '07:00')));
+  ok(rules.completeTask(state, { taskId: 'swim', now: at(TUE, '17:00') }));
+  assert.deepEqual(weekCheers(state, at(TUE, '18:00')), [{ key: 'g-swim:times', goalId: 'g-swim', id: 'times', label: 'Go swimming' }]);
+  ok(cheered(state, { keys: ['g-swim:times'], now: at(TUE, '18:00') }));
+  assert.deepEqual([weekCheers(state, at(TUE, '18:01')), state.meta.weekCheer], [[], { of: MON, keys: ['g-swim:times'] }]);
+  assert.deepEqual(rules.sanitize(clone(state), at(TUE, '18:02')).state.meta.weekCheer, { of: MON, keys: ['g-swim:times'] });
+  // It is kept with the device: the other device cheers for itself, and the shared copy knows nothing of it.
+  assert.equal('weekCheer' in sharedOf(state).meta, false);
+  const { cloud, devices: [ipad, phone] } = family(state);
+  delete phone.state.meta.weekCheer;                     // the phone has not shown it yet
+  settle(cloud, [ipad, phone], at(TUE, '18:05'));
+  assert.deepEqual([weekCheers(ipad.state, at(TUE, '18:06')).length, weekCheers(phone.state, at(TUE, '18:06')).length], [0, 1]);
+  // Next week it can be cheered again, and a note that cannot be read is dropped.
+  for (const day of [addDays(MON, 7), addDays(MON, 8)]) {
+    ok(rules.tick(state, at(day, '07:00')));
+    ok(rules.completeTask(state, { taskId: 'swim', now: at(day, '17:00') }));
+  }
+  assert.equal(weekCheers(state, at(addDays(MON, 8), '18:00')).length, 1);
+  const odd = clone(state);
+  odd.meta.weekCheer = { of: 'soon', keys: 'all' };
+  assert.equal('weekCheer' in rules.sanitize(odd, at(TUE, '18:02')).state.meta, false);
 });
 
 test('goals: two weeks after his goals arrived, and then every three months, a grown-up is reminded of a goal talk', () => {

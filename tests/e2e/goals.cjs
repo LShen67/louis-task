@@ -59,6 +59,15 @@ async function child(browser, size, tag) {
     await words(page, '#td-card-piano'));
   await L.checkLayout(page, tag + 'Today with his goals');
   await L.shot(page, tag + 'goals-today', true);
+  // His goals have a place of their own in the bottom bar.
+  const tabs = (await page.locator('.bottombar__btn').allInnerTexts()).map(flat);
+  check(tag + 'the bottom bar has a Goals tab', tabs.join('|') === 'Today|Goals|My Pet|Shop' && (await page.locator('.bottombar__btn[data-tab="goals"]').getAttribute('href')) === '#/goals');
+  await page.click('.bottombar__btn[data-tab="goals"]');
+  await page.waitForFunction(() => window.ltApp.route.name === 'goals');
+  await page.waitForTimeout(250);
+  check(tag + 'it opens his goals and is marked as the page he is on', (await page.locator('.bottombar__btn.is-active').getAttribute('data-tab')) === 'goals'
+    && (await page.locator('.bottombar__btn[aria-current="page"]').count()) === 1);
+  await go(page, '#/today');
   await page.click('#td-goals');
   await page.waitForFunction(() => window.ltApp.route.name === 'goals');
   await page.waitForTimeout(250);
@@ -160,7 +169,9 @@ async function child(browser, size, tag) {
     await page.click('#td-fun-swim');
     await page.click('.sheet #td-done-fun');
     await page.waitForTimeout(600);
+    const said = (await page.locator('.toast').allInnerTexts()).map(flat);      // what the app says at once
     await L.clearMoment(page);
+    return said;
   };
   await tickSwim();
   let today = await words(page, '#td-goals [data-goal="g-swim"]');
@@ -171,7 +182,16 @@ async function child(browser, size, tag) {
   await L.jumpTo(page, L.at('2027-01-07', '16:00'));
   await page.waitForTimeout(600);
   await L.clearMoment(page);
-  await tickSwim();
+  const said = await tickSwim();
+  const cheer = await page.evaluate(() => ({ item: !!document.querySelector('#td-goals [data-goal="g-swim"].is-cheer'), hop: !!document.querySelector('.td-hero .monster.is-hop'),
+    kept: window.ltApp.state.meta.weekCheer }));
+  cheer.toast = said.includes('Go swimming: this week is done!');
+  cheer.said = said;
+  check(tag + 'the second swim is cheered on the spot: a few words, a sparkle on its line, and his pet hops', cheer.item && cheer.hop && cheer.toast
+    && cheer.kept.keys.join() === 'g-swim:times', JSON.stringify(cheer));
+  await go(page, '#/goals');
+  await go(page, '#/today');
+  check(tag + 'and only once', (await page.locator('.is-cheer, .is-hop').count()) === 0);
   today = await words(page, '#td-goals [data-goal="g-swim"]');
   check(tag + 'twice in one week: Today says that the week is done', /^🏊 ?2 times this week: done! ?So far: 2 times this year$/.test(today), today);
   await go(page, '#/goals');
@@ -271,6 +291,9 @@ async function child(browser, size, tag) {
   await page.evaluate(() => { document.documentElement.style.fontSize = '30px'; });
   await page.waitForTimeout(150);
   await L.checkLayout(page, tag + 'his goals in very large text');
+  const tabBoxes = await page.locator('.bottombar__btn').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), e.scrollWidth > e.clientWidth + 1]; }));
+  check(tag + 'the four tabs stay big enough to tap and their words fit, also on a narrow screen with very large text', tabBoxes.length === 4 && tabBoxes.every((b) => b[0] >= 44 && b[1] >= 44 && !b[2]),
+    JSON.stringify(tabBoxes));
   await go(page, '#/today');
   await L.checkLayout(page, tag + 'Today with his goals in very large text');
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
@@ -813,9 +836,13 @@ async function fullWeek(browser) {
       rules.markDelivered(state);`,
   });
   await context.route('https://lichess.org/**', (route) => route.abort());
+  const said = (await page.locator('.toast').allInnerTexts()).map(flat);
+  check('a week in which everything is done is cheered where he first sees it: on Today', (await page.locator('#td-goals .td-goals__item.is-cheer').count()) === 4
+    && said.includes('Everything is done this week. What a week!') && (await page.locator('.td-hero .monster.is-hop').count()) === 1, said.join(' | '));
   await L.clearMoment(page);
   await go(page, '#/goals');
   const rows = (await page.locator('#gl-thisweek .gl-week__row').allInnerTexts()).map(flat);
+  check('and is not cheered a second time here', (await page.locator('.is-cheer').count()) === 0);
   check('a week with every number reached says so at the top of his page', /Everything is done this week\. What a week!/.test(await words(page, '#gl-week-all')) && rows.join('|') === [
     '🎹 Play piano 5 times. Done!', '🎻 Play violin 5 times. Done!', '♟️ Puzzles solved 180 puzzles. Done!', '♟️ Games played 7 games. Done!', '🏊 Go swimming 2 times. Done!',
   ].join('|'), rows.join('|'));

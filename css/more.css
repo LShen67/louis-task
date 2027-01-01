@@ -1288,6 +1288,38 @@
   margin-top: var(--s-2);
   font-weight: 600;
 }
+/* A number of the week has just become full: a little pop and a sparkle, once. With "less motion" it stays still. */
+.gl-week__row.is-cheer,
+.td-goals__item.is-cheer {
+  position: relative;
+  animation: gl-cheer 900ms cubic-bezier(.2, .8, .3, 1.2);
+}
+.gl-week__row.is-cheer::after,
+.td-goals__item.is-cheer::after {
+  content: '✨';
+  position: absolute;
+  top: -6px;
+  right: 4px;
+  font-size: 26px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  animation: gl-spark 1500ms ease-out;
+}
+@keyframes gl-cheer { 0% { transform: none; } 30% { transform: scale(1.045); } 60% { transform: scale(.99); } 100% { transform: none; } }
+@keyframes gl-spark { 0% { opacity: 0; transform: translateY(8px) scale(.4) rotate(-20deg); } 25% { opacity: 1; transform: translateY(-4px) scale(1.25) rotate(8deg); } 70% { opacity: 1; transform: translateY(-10px) scale(1) rotate(0); } 100% { opacity: 0; transform: translateY(-20px) scale(.8); } }
+.td-hero .monster.is-hop {
+  transform-origin: 50% 92%;
+  animation: gl-hop 900ms linear;
+}
+@keyframes gl-hop {
+  0% { transform: none; animation-timing-function: ease-out; }
+  18% { transform: scale(1.1, .86); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  48% { transform: translateY(-16%) scale(.95, 1.07); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  74% { transform: scale(1.12, .84); animation-timing-function: ease-out; }
+  88% { transform: translateY(-3%) scale(.98, 1.03); }
+  100% { transform: none; }
+}
 .gl-week__rows {
   display: grid;
   gap: var(--s-3);

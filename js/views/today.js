@@ -11,6 +11,7 @@ import * as fx from '../fx.js';
 import { tummy, happiness, tripNow } from '../pet.js';
 import { potTip, putIn, tipSeen } from '../pot.js';
 import { goalsView } from '../goals.js';
+import { cheerWeek } from './goals.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -165,9 +166,12 @@ function goalsNode(app, now) {
   const v = goalsView(app.state, now);
   const going = v.goals.filter((g) => g.next);
   if (!going.length) return null;
+  // A number of the week that has just become full is cheered right here: the line sparkles and his pet hops.
+  const fresh = new Set([...cheerWeek(app)].map((key) => key.split(':')[0]));
+  if (fresh.size) Promise.resolve().then(() => { const pet = document.querySelector('.td-hero .monster'); if (pet) pet.classList.add('is-hop'); });
   return ui.h('a.card.card--tap.td-goals', { href: '#/goals', id: 'td-goals', 'aria-label': `${v.title}. ${going.map((g) => `${g.name}, ${g.next.done ? '' : 'next step: '}${g.next.text}`).join('. ')}. Open my goals` },
     ui.h('span.td-goals__title', { 'aria-hidden': 'true' }, v.title),
-    ui.h('span.td-goals__list', { 'aria-hidden': 'true' }, going.map((g) => ui.h('span.td-goals__item', { dataset: { goal: g.id } },
+    ui.h('span.td-goals__list', { 'aria-hidden': 'true' }, going.map((g) => ui.h('span', { class: ['td-goals__item', fresh.has(g.id) && 'is-cheer'], dataset: { goal: g.id } },
       ui.h('span.td-goals__icon.emoji', null, g.icon),
       ui.h('span.td-goals__main', null,
         ui.h('span.td-goals__next', null, g.next.text),

@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { goalsView, addGoal, removeGoal, setPlan, pickPace, pickWeekly, claimStep, monthView } from '../goals.js';
+import { goalsView, addGoal, removeGoal, setPlan, pickPace, pickWeekly, claimStep, monthView, weekCheers, cheered } from '../goals.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -235,12 +235,27 @@ function openPlan(app, v) {
 }
 
 /** His week at a glance: one bar for every number of this week. Never a zero: an empty week says what the plan is. */
-function weekCard(v) {
+/**
+ * A number of this week has just become full: once on each device it is cheered, with a sound and a few words.
+ * -> the keys ('goal:number') that are new, for the page to make sparkle. Used here and on Today.
+ */
+export function cheerWeek(app) {
+  const fresh = weekCheers(app.state, app.now());
+  if (!fresh.length) return new Set();
+  app.commit((state) => cheered(state, { keys: fresh.map((w) => w.key), now: app.now() }), { silent: true, itself: true });
+  audio.done();
+  const names = fresh.map((w) => w.label);
+  app.toast(goalsView(app.state, app.now()).weekDone ? 'Everything is done this week. What a week!'
+    : names.length > 1 ? `This week is done for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}!` : `${names[0]}: this week is done!`, { ms: 5000 });
+  return new Set(fresh.map((w) => w.key));
+}
+
+function weekCard(v, fresh) {
   if (!v.week.length) return null;
   return ui.card({ class: 'gl-week', id: 'gl-thisweek' },
     h('h2.gl-plancard__title', null, ui.emoji('🗓️'), ' This week'),
     v.weekDone ? h('p.gl-week__all', { id: 'gl-week-all' }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), ' Everything is done this week. What a week!') : null,
-    h('div.gl-week__rows', null, v.week.map((w) => h('div.gl-week__row', { dataset: { goal: w.goalId, what: w.id, done: String(w.done) } },
+    h('div.gl-week__rows', null, v.week.map((w) => h('div', { class: ['gl-week__row', fresh && fresh.has(`${w.goalId}:${w.id}`) && 'is-cheer'], dataset: { goal: w.goalId, what: w.id, done: String(w.done) } },
       h('p.gl-week__label', null, h('span.emoji', { 'aria-hidden': 'true' }, w.icon), ` ${w.label}`),
       ui.progress({
         value: w.have, max: w.to, gold: w.done, label: `${w.label} this week`,
@@ -304,14 +319,14 @@ function openOwn(app) {
 
 export function render(app, root) {
   const v = goalsView(app.state, app.now());
-  const body = ui.page(app, root, { title: v.title, back: '#/today', class: 'gl-page', wallet: false });      // not about coins
+  const body = ui.page(app, root, { title: v.title, tab: 'goals', back: '#/today', class: 'gl-page', wallet: false });      // not about coins
   const add = v.canAdd ? ui.button('Add a goal of my own', { kind: 'ghost', icon: ui.icon('plus'), id: 'gl-own', onClick: () => openOwn(app) }) : null;
 
   if (!v.goals.length) {
     body.append(ui.empty({ icon: '🎯', title: 'No goals yet', text: 'Pick something you want to learn or do this year.', action: add }));
     return;
   }
-  const week = weekCard(v);
+  const week = weekCard(v, cheerWeek(app));
   if (week) body.append(week);
   body.append(h('div.gl-goals', null, v.goals.map((g) => goalCard(app, g))));
   // The month that is over, in one sentence: only what he did.

@@ -831,6 +831,29 @@ export function goalsView(state, now) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// A cheer when a number of the week is full
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The numbers of this week that are full now and were not cheered on this device yet: [{ key, goalId, id, label }].
+ * Each device cheers once for each: it is kept with the device, not shared.
+ */
+export function weekCheers(state, now) {
+  const monday = mondayOf(appDay(state, toDate(now)));
+  const had = state.meta.weekCheer && state.meta.weekCheer.of === monday ? state.meta.weekCheer.keys : [];
+  return goalsView(state, now).week.filter((w) => w.done).map((w) => ({ key: `${w.goalId}:${w.id}`, goalId: w.goalId, id: w.id, label: w.label }))
+    .filter((w) => !had.includes(w.key));
+}
+
+/** These were cheered. */
+export function cheered(state, { keys, now } = {}) {
+  const monday = mondayOf(appDay(state, toDate(now)));
+  const had = state.meta.weekCheer && state.meta.weekCheer.of === monday ? state.meta.weekCheer.keys : [];
+  state.meta.weekCheer = { of: monday, keys: [...new Set([...had, ...(Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string')])].slice(-24) };
+  return done([]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // A goal talk: every three months a grown-up and he look at his goals together
 // ---------------------------------------------------------------------------------------------------------------
 

@@ -783,7 +783,7 @@ html.has-banner .topbar {
 }
 .bottombar__inner {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
   max-width: 560px;
@@ -804,6 +804,13 @@ html.has-banner .topbar {
   border-radius: var(--r-m);
   -webkit-user-select: none;
   user-select: none;
+}
+/* Four words share the bar: on a narrow screen with very large text they may not grow wider than their place. */
+.bottombar__label {
+  max-width: 100%;
+  font-size: min(1em, 5vw);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .bottombar__icon {
   display: grid;

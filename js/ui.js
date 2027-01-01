@@ -75,6 +75,7 @@ const ICONS = {
   key: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.4 12.1L20 3.5M16 7.5l3 3M13.2 10.3l2.2 2.2"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   today: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8.2 12.4l2.8 2.8 5-6"/>',
+  goal: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r=".9"/>',
   shop: '<path d="M4 10l1.6-5.5h12.8L20 10M5.5 12.5V20h13v-7.5"/><path d="M4 10a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0A2.7 2.7 0 0020 10M10 20v-4.5h4V20"/>',
   paw: '<path d="M12 12.5c-3.2 0-5.6 2.6-5.6 5 0 1.700 1.300 2.700 2.900 2.700 1 0 1.800-.5 2.700-.5s1.700.5 2.700.5c1.600 0 2.900-1 2.900-2.700 0-2.400-2.400-5-5.600-5z"/><ellipse cx="5.300" cy="11" rx="1.700" ry="2.200"/><ellipse cx="9.400" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="14.600" cy="6.300" rx="1.700" ry="2.300"/><ellipse cx="18.700" cy="11" rx="1.700" ry="2.200"/>',
   week: '<rect x="4" y="5.5" width="16" height="15" rx="4"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01"/>',
@@ -1107,6 +1108,7 @@ export function toast(text, opts) {
 
 const CHILD_TABS = [
   { id: 'today', label: 'Today', hash: '#/today', icon: 'today' },
+  { id: 'goals', label: 'Goals', hash: '#/goals', icon: 'goal' },
   { id: 'pet', label: 'My Pet', hash: '#/pet', icon: 'paw' },
   { id: 'shop', label: 'Shop', hash: '#/shop', icon: 'shop' },
 ];
@@ -1199,7 +1201,7 @@ export function kidBar(app) {
   }));
 }
 
-/** The bottom bar: Today, My Pet, Shop. active is one of their ids or null. */
+/** The bottom bar: Today, Goals, My Pet, Shop. active is one of their ids or null. */
 export function bottomBar(app, active) {
   const inner = h('div.bottombar__inner');
   for (const t of CHILD_TABS) {

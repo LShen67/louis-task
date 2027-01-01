@@ -111,7 +111,7 @@ async function shopFlow(page, tag) {
   await page.click('.bottombar__btn[data-tab="pet"]');
   await page.waitForFunction(() => window.ltApp.route.name === 'pet');
   words = await L.words(page);
-  check(tag + 'three tabs only', (await page.locator('.bottombar__btn').count()) === 3);
+  check(tag + 'four tabs only: Today, Goals, My Pet, Shop', (await page.locator('.bottombar__btn').allInnerTexts()).map((t) => t.trim()).join('|') === 'Today|Goals|My Pet|Shop');
   check(tag + 'two eggs are ready, with two silhouettes to choose from', /2 eggs are ready/.test(words) && (await page.locator('[id^="tw-egg-"]').count()) === 2);
   check(tag + 'and how far the next one is', /Earn 925 coins more for the next egg\./.test(await L.text(page, '#tw-next')), await L.text(page, '#tw-next'));
   await L.checkLayout(page, tag + 'My Pet with eggs');

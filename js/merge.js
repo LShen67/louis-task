@@ -18,7 +18,7 @@ export const FORMAT = [SCHEMA, REWARD_SET, 12];
 export const isNewer = (format) => !Array.isArray(format) || FORMAT.some((n, i) => (Number(format[i]) || 0) > n);
 
 // These belong to one device and never leave it: the PIN, a running timer, what has been shown here, its clock and sound.
-const LOCAL_META = ['tag', 'synced', 'rev', 'lastSeenDay', 'clockOdd', 'deliveredSeq', 'late', 'awayEvents', 'lastExportAt', 'potTip'];
+const LOCAL_META = ['tag', 'synced', 'rev', 'lastSeenDay', 'clockOdd', 'deliveredSeq', 'late', 'awayEvents', 'lastExportAt', 'potTip', 'weekCheer'];
 const LOCAL_SETTINGS = ['sound', 'reduceMotion'];
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));

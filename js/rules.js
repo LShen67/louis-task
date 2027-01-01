@@ -2213,6 +2213,9 @@ export function sanitize(input, now) {
   if (m.tag !== undefined && !(typeof m.tag === 'string' && /^[a-z][a-z0-9]{2,5}$/.test(m.tag))) delete m.tag;
   if (m.synced !== undefined && typeof m.synced !== 'string') delete m.synced;
   if (m.potTip !== undefined && !isDayKey(m.potTip)) delete m.potTip;
+  // Which full weeks of his goals were cheered on this device (goals.js).
+  const wc = m.weekCheer;
+  if (wc !== undefined && !(isObj(wc) && isDayKey(wc.of) && Array.isArray(wc.keys) && wc.keys.length <= 24 && wc.keys.every((k) => typeof k === 'string' && k.length <= 60))) delete m.weekCheer;
   if (m.late !== undefined) m.late = Array.isArray(m.late) ? m.late.filter((id) => isId('L', id)) : [];
   m.awayEvents = Array.isArray(m.awayEvents) ? m.awayEvents.filter((e) => isObj(e) && typeof e.type === 'string').slice(-60) : [];
   if (m.lastExportAt !== null && !isIso(m.lastExportAt)) {
