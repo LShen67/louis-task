@@ -192,7 +192,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   assert.deepEqual(s.settings.schoolDays, [1, 2, 3, 4, 5]);
   assert.equal(s.settings.sunnyThreshold, 5);
   assert.equal(s.settings.autoApprove, true);
-  assert.deepEqual(s.settings.focus, { minutes: 20, lookSeconds: 20, paidPerDay: 3 });
+  assert.deepEqual(s.settings.focus, { minutes: 20, lookSeconds: 20, paidPerDay: 5 });
   assert.equal(s.settings.theme, 'lagoon');
   assert.equal(s.settings.childName.length, 20);
   assert.equal(s.settings.friendName, '');

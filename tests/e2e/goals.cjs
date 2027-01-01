@@ -253,8 +253,8 @@ async function grownup(browser, size, tag) {
     && (await page.locator('#goals-add-swim, #goals-add-count').count()) === 0, await words(page, '#goal-g-swim'));
   await page.click('#goal-edit-g-swim');
   await page.waitForTimeout(300);
-  check(tag + 'its number for the year comes from a pace a week', (await page.inputValue('#goal-count-times')) === '100' && (await page.locator('#goal-pick-times-2').getAttribute('aria-pressed')) === 'true'
-    && /About 3 a week: 160/.test(await words(page, '#goal-pick-times-3')) && /The card it counts/.test(await L.words(page)) && (await page.inputValue('#goal-task')) === 'swim');
+  check(tag + 'twice a week is not a choice: there is no number to change, only the card it counts', (await page.locator('#goal-count-times, [id^="goal-pick-times"], .sheet .chips').count()) === 0
+    && /The card it counts/.test(await L.words(page)) && (await page.inputValue('#goal-task')) === 'swim' && !/a week:/.test(await L.words(page)));
   await L.checkLayout(page, tag + 'changing the swimming goal');
   await L.shot(page, tag + 'goals-swim-numbers');
   await page.click('#goal-remove');

@@ -301,7 +301,7 @@ export function checkInvariants(state, now, seen, { shared } = {}) {
       const task = state.tasks.find((t) => t.id === taskId);
       assert.ok(list.length > 0, 'no empty tick lists are kept');
       if (task && task.kind === 'focus') {
-        assert.ok(list.filter((t) => t.paid).length <= 4, 'paid focus sessions stay under the cap');
+        assert.ok(list.filter((t) => t.paid).length <= 6, 'paid focus sessions stay under the cap');           // six is the most a grown-up can set
       } else {
         assert.equal(list.length, 1, `${taskId} has one tick on ${day}`);
       }

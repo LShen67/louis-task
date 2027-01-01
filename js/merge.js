@@ -520,7 +520,7 @@ function mergeShared(b, m, t, day) {
     .sort((x, y) => x.order - y.order).map((x, i) => ({ ...x, order: i + 1 }));
   const focusIds = new Set(s.tasks.filter((x) => x.kind === 'focus').map((x) => x.id));
   const refused = refusedIn(m.ledger, t.ledger);
-  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone, { minutes: 20, paidPerDay: 3, ...s.settings.focus }, refused);
+  s.days = joinDays(base.days, m.days, t.days, focusIds, swapped, gone, { minutes: 20, paidPerDay: 5, ...s.settings.focus }, refused);
   s.ledger = joinLedger(base.ledger, m.ledger, t.ledger, gone, mineNew);
   s.archive = t.archive;                    // only a device that is sharing folds old days away, just before it shares
   s.shop = {

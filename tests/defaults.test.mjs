@@ -190,7 +190,7 @@ test('defaults: a new state has every part, and nothing else', () => {
   assert.deepEqual(usualSettings, {
     childName: '', friendName: '', wake: '07:00', lightsOut: '20:00', schoolDays: [1, 2, 3, 4, 5], schoolHoliday: false,
     sunnyThreshold: 3, autoApprove: true, goodnight: true,
-    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon', petHunger: true,
+    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 5 }, sound: true, theme: 'lagoon', petHunger: true,
   });
   assert.equal(s.pin, null);
   assert.equal(s.tasks.length, 18);

@@ -521,7 +521,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 23;
+export const REWARD_SET = 24;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later
@@ -641,7 +641,7 @@ export function defaultSettings() {
   return {
     childName: '', friendName: '', wake: '07:00', lightsOut: '20:00', schoolDays: [1, 2, 3, 4, 5], schoolHoliday: false,
     sunnyThreshold: 3, autoApprove: true, goodnight: true,
-    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon', reduceMotion: false,
+    focus: { minutes: 20, lookSeconds: 20, paidPerDay: 5 }, sound: true, theme: 'lagoon', reduceMotion: false,
     petHunger: true,
   };
 }

@@ -46,7 +46,7 @@ test('goals: an app in use gets the ready-made goals once, and a new family star
   delete old.goals;
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
-  assert.deepEqual([state.shop.set, state.goals.year], [23, 2027]);
+  assert.deepEqual([state.shop.set, state.goals.year], [24, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
     ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
     ['g-swim', 'Swimming: twice a week', 'swim', false, 0],
@@ -301,7 +301,7 @@ test('goals: the numbers the app first set are brought along once, and a grown-u
     old.shop.set = 22;
     old.goals.list.find((g) => g.id === 'g-chess').count = count;
     const { state, notes } = rules.sanitize(old, at(TUE));
-    assert.deepEqual([notes, state.shop.set], [[], 23]);
+    assert.deepEqual([notes, state.shop.set], [[], 24]);
     return goal(state, 'g-chess').count;
   };
   assert.deepEqual(at22({ puzzles: { to: 1000, told: 100, by: 0 }, games: { to: 200, told: 20, by: 3 } }), { puzzles: { to: 9000, told: 100, by: 0 }, games: { to: 350, told: 20, by: 3 } }, 'what he has done and been told stays');
@@ -425,7 +425,7 @@ test('goals: swimming twice a week counts the card he ticks, this week and this 
   const swim = (day = TUE) => seen(state, 'g-swim', at(day, '18:00'));
   assert.deepEqual(swim().meters.map((m) => [m.id, m.label, m.to, m.pace, m.step, m.next, m.week]), [['times', 'Go swimming', 100, { n: 2, per: 'week' }, 10, 10, { have: 0, to: 2 }]]);
   assert.deepEqual([swim().next.text, swim().lichess, swim().total, swim().taskName, swim().finished], ['2 times this week', false, 0, 'Go swimming', false]);
-  assert.deepEqual(swim().meters[0].picks, [{ n: 1, per: 'week', to: 50 }, { n: 2, per: 'week', to: 100 }, { n: 3, per: 'week', to: 160 }]);
+  assert.deepEqual([swim().meters[0].picks, swim().meters[0].fixed, seen(state, 'g-chess').meters.map((m) => m.fixed)], [[{ n: 2, per: 'week', to: 100 }], true, [false, false]]);
   // The card is on the Fun shelf, pays like any card, and each tick counts.
   ok(rules.tick(state, at(TUE, '07:00')));
   assert.equal(ok(rules.completeTask(state, { taskId: 'swim', now: at(TUE, '17:00') })).events.find((e) => e.type === 'earn').amount, 15);
@@ -449,10 +449,12 @@ test('goals: swimming twice a week counts the card he ticks, this week and this 
   ok(adjustCount(state, { goalId: 'g-swim', what: 'times', by: 2, now: at(next, '19:03') }));
   assert.deepEqual([swim(addDays(next, 7)).meters[0].week, swim(addDays(next, 7)).meters[0].have], [{ have: 0, to: 2 }, 3], 'in the week after, that is last week');
   bad(adjustCount(state, { goalId: 'g-swim', what: 'games', by: 1, now: at(THU) }), 'no-count');
-  for (const count of [{ times: 5 }, { times: 1001 }, { puzzles: 100, games: 10 }, null]) bad(saveGoal(state, { goalId: 'g-swim', patch: { count }, now: at(THU) }), 'bad-number');
-  // Another pace: three times a week.
-  ok(saveGoal(state, { goalId: 'g-swim', patch: { count: { times: 160 } }, now: at(THU) }));
-  assert.deepEqual([swim(THU).meters[0].pace, swim(THU).meters[0].week, swim(THU).next.text], [{ n: 3, per: 'week' }, { have: 2, to: 3 }, '1 more time this week']);
+  // Twice a week is not a choice: its number cannot be changed, and one that was changed for a few hours comes back.
+  for (const count of [{ times: 5 }, { times: 160 }, { times: 100 }, { puzzles: 100, games: 10 }, null]) bad(saveGoal(state, { goalId: 'g-swim', patch: { count }, now: at(THU) }), 'bad-number');
+  const three = clone(state);
+  three.goals.list.find((g) => g.id === 'g-swim').count.times.to = 160;
+  const two = rules.sanitize(three, at(THU));
+  assert.deepEqual([two.notes, goal(two.state, 'g-swim').count.times.to, seen(two.state, 'g-swim', at(THU)).meters[0].pace], [[], 100, { n: 2, per: 'week' }]);
   // His plan for a hard day goes with the swimming card too.
   ok(setPlan(state, { id: 'best' }));
   assert.equal(planFor(state, 'swim'), PLANS[1].text);
@@ -460,15 +462,15 @@ test('goals: swimming twice a week counts the card he ticks, this week and this 
   ok(saveGoal(state, { goalId: 'g-swim', patch: { taskId: 'play' } }));
   assert.deepEqual([swim(THU).meters[0].label, swim(THU).meters[0].auto], ['Play with Alex', 0]);
   ok(saveGoal(state, { goalId: 'g-swim', patch: { taskId: null } }));
-  assert.deepEqual([swim(next).meters[0].have, swim(next).meters[0].auto, swim(next).meters[0].label, swim(next).meters[0].week, swim(next).taskName], [1, 0, 'Times', { have: 2, to: 3 }, null]);
+  assert.deepEqual([swim(next).meters[0].have, swim(next).meters[0].auto, swim(next).meters[0].label, swim(next).meters[0].week, swim(next).taskName], [1, 0, 'Times', { have: 2, to: 2 }, null]);
   checkInvariants(state, at(next, '19:05'));
   const again = rules.sanitize(clone(state), at(next, '19:06'));
-  assert.deepEqual([again.notes, goal(again.state, 'g-swim').count], [[], { times: { to: 160, told: 0, by: 1, week: { of: next, n: 2 } } }]);
+  assert.deepEqual([again.notes, goal(again.state, 'g-swim').count], [[], { times: { to: 100, told: 0, by: 1, week: { of: next, n: 2 } } }]);
   // A week that cannot be read is left out, and the rest of the goal stays.
   for (const week of [{ of: TUE, n: 1 }, { of: MON, n: 0 }, { of: MON, n: 1.5 }, { of: 'soon', n: 1 }, 'this one', { of: MON }]) {
     const odd = clone(state);
     odd.goals.list.find((g) => g.id === 'g-swim').count.times.week = week;
-    assert.deepEqual(goal(rules.sanitize(odd, at(next, '19:06')).state, 'g-swim').count, { times: { to: 160, told: 0, by: 1 } }, JSON.stringify(week));
+    assert.deepEqual(goal(rules.sanitize(odd, at(next, '19:06')).state, 'g-swim').count, { times: { to: 100, told: 0, by: 1 } }, JSON.stringify(week));
   }
   // Taken off and put back: there is only ever one, it is empty again, and his ticks are still counted.
   ok(removeGoal(state, { goalId: 'g-swim' }));
@@ -545,7 +547,7 @@ test('goals: the chess goal that was a rating becomes the one that counts, once'
   const { state, notes } = rules.sanitize(clone(old), at(TUE));
   assert.deepEqual(notes, []);
   const g = goal(state, 'g-chess');
-  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [23, 'Chess: puzzles and games', false, [], TENTHS, null]);
+  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [24, 'Chess: puzzles and games', false, [], TENTHS, null]);
   assert.deepEqual([news(state), state.goals.list.map((x) => x.id)], [[], ['g-piano', 'g-violin', 'g-chess', 'g-swim']], 'a rating he was going to be told about is not told');
   assert.deepEqual(sharedOf(rules.sanitize(clone(old), at(WED)).state).goals, sharedOf(state).goals, 'the same on every device');
   checkInvariants(state, at(TUE));

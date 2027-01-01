@@ -337,7 +337,7 @@ function focusCard(app) {
       h('div.pa-setting__text', null,
         h('span.bold', null, 'Paid sessions a day'),
         h('span.muted.small', null, 'Later sessions still run. They are logged without coins.')),
-      ui.stepper({ value: Number(f.paidPerDay) || 3, min: 1, max: 4, label: 'Paid sessions a day', onChange: (n) => save(app, { focus: { paidPerDay: n } }) })));
+      ui.stepper({ value: Number(f.paidPerDay) || 5, min: 1, max: 6, label: 'Paid sessions a day', onChange: (n) => save(app, { focus: { paidPerDay: n } }) })));
 }
 
 function lookCard(app) {

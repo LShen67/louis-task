@@ -197,8 +197,8 @@ test('focus: 20 minutes, then a 20-second far-look, pays 10 and fills an eye dot
   const state = setup();
   const start = at(MON, '10:00');
   let f = rules.dayView(state, MON, start).focus;
-  assert.deepEqual([f.paid, f.extra, f.cap, f.coins, f.canStart, f.running], [0, 0, 3, 10, true, false]);
-  assert.deepEqual(f.dots, [false, false, false]);
+  assert.deepEqual([f.paid, f.extra, f.cap, f.coins, f.canStart, f.running], [0, 0, 5, 10, true, false]);
+  assert.deepEqual(f.dots, [false, false, false, false, false]);
 
   const s = ok(rules.startTimer(state, { taskId: 'focus', activity: 'reading', now: start }));
   assert.equal(s.timer.phase, 'focus');
@@ -225,7 +225,7 @@ test('focus: 20 minutes, then a 20-second far-look, pays 10 and fills an eye dot
   v = rules.timerView(state, plus(start, 1250));
   assert.deepEqual([v.phase, v.canFinish, v.look.done], ['lookDone', true, true]);
   const r = ok(rules.focusFinish(state, { now: plus(start, 1250) }));
-  assert.deepEqual(r.session, { n: 1, paid: true, late: false, overCap: false, coins: 10, paidToday: 1, cap: 3 });
+  assert.deepEqual(r.session, { n: 1, paid: true, late: false, overCap: false, coins: 10, paidToday: 1, cap: 5 });
   assert.equal(r.events[0].type, 'earn');
   assert.equal(r.events[0].amount, 10);
   assert.equal(r.events[0].n, 1);
@@ -233,7 +233,7 @@ test('focus: 20 minutes, then a 20-second far-look, pays 10 and fills an eye dot
   assert.deepEqual(rules.wallet(state), { balance: 10, pending: 0, lifetime: 10 });
   f = rules.dayView(state, MON, plus(start, 1251)).focus;
   assert.deepEqual([f.paid, f.extra, f.total], [1, 0, 1]);
-  assert.deepEqual(f.dots, [true, false, false]);
+  assert.deepEqual(f.dots, [true, false, false, false, false]);
   assert.equal(f.sessions[0].activity, 'reading');
   const tick = state.days[MON].ticks.focus[0];
   assert.equal(tick.paid, true);
@@ -268,7 +268,7 @@ test('focus: the far-look must start within 10 minutes of the chime to earn coin
   // He is still offered the far-look: a dot, no coins.
   ok(rules.focusLook(late, { mode: 'look', now: plus(start, 1200 + 601) }));
   const r = ok(rules.focusFinish(late, { now: plus(start, 1200 + 621) }));
-  assert.deepEqual(r.session, { n: 1, paid: false, late: true, overCap: false, coins: 0, paidToday: 0, cap: 3 });
+  assert.deepEqual(r.session, { n: 1, paid: false, late: true, overCap: false, coins: 0, paidToday: 0, cap: 5 });
   assert.ok(!r.events.some((e) => e.type === 'earn'));
   assert.equal(late.ledger.length, 0);
   const f = rules.dayView(late, MON, plus(start, 1900)).focus;
@@ -295,32 +295,50 @@ test('focus: coming back after the window, a fresh timer can be started straight
   assert.equal(state.days[MON], undefined, 'nothing was logged for the one he walked away from');
 });
 
-test('focus: 3 paid sessions a day; later ones still run and are logged without coins', () => {
+test('focus: 5 paid sessions a day; later ones still run and are logged without coins', () => {
   const state = setup();
   let start = at(MON, '08:00');
   const results = [];
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 7; i += 1) {
     const s = focusSession(state, start);
     results.push(ok(s.result).session);
     start = plus(s.end, 120);
   }
-  assert.deepEqual(results.map((s) => s.paid), [true, true, true, false, false]);
-  assert.deepEqual(results.map((s) => s.overCap), [false, false, false, true, true]);
-  assert.deepEqual(results.map((s) => s.n), [1, 2, 3, 4, 5]);
-  assert.equal(rules.wallet(state).balance, 30);
-  assert.equal(state.ledger.filter((e) => e.taskId === 'focus').length, 3);
+  assert.deepEqual(results.map((s) => s.paid), [true, true, true, true, true, false, false]);
+  assert.deepEqual(results.map((s) => s.overCap), [false, false, false, false, false, true, true]);
+  assert.deepEqual(results.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(rules.wallet(state).balance, 50);
+  assert.equal(state.ledger.filter((e) => e.taskId === 'focus').length, 5);
   const f = rules.dayView(state, MON, start).focus;
-  assert.deepEqual([f.paid, f.extra, f.total, f.coinsLeft], [3, 2, 5, false]);
-  assert.deepEqual(f.dots, [true, true, true]);
-  // Before a fourth, the timer already knows coins are done for today.
+  assert.deepEqual([f.paid, f.extra, f.total, f.coinsLeft], [5, 2, 7, false]);
+  assert.deepEqual(f.dots, [true, true, true, true, true]);
+  // Before a sixth paid one, the timer already knows coins are done for today.
   ok(rules.startTimer(state, { taskId: 'focus', now: start }));
   const v = rules.timerView(state, plus(start, 10));
-  assert.deepEqual([v.paidToday, v.cap, v.coinsLeft, v.willPay, v.sessionNumber], [3, 3, false, false, 6]);
+  assert.deepEqual([v.paidToday, v.cap, v.coinsLeft, v.willPay, v.sessionNumber], [5, 5, false, false, 8]);
   ok(rules.stopTimer(state, { now: plus(start, 20) }));
-  // A new day, three more.
+  // A new day, five more.
   ok(rules.tick(state, at(TUE, '07:00')));
   assert.equal(ok(focusSession(state, at(TUE, '08:00')).result).session.paid, true);
   checkInvariants(state, at(TUE, '09:00'), []);
+});
+
+test('focus: five eye breaks a day pay where there were the usual three, once; a number a grown-up chose stays', () => {
+  const from23 = (paidPerDay) => {
+    const old = JSON.parse(JSON.stringify(setup()));
+    old.shop.set = 23;
+    old.settings.focus.paidPerDay = paidPerDay;
+    const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
+    assert.deepEqual(notes, []);
+    return state;
+  };
+  assert.deepEqual([3, 2, 4, 1].map((n) => from23(n).settings.focus.paidPerDay), [5, 2, 4, 1]);
+  // Afterwards three is a choice like any other, and six is the most.
+  const state = from23(3);
+  ok(rules.saveSettings(state, { patch: { focus: { paidPerDay: 3 } }, now: at(MON, '09:05') }));
+  assert.equal(rules.sanitize(JSON.parse(JSON.stringify(state)), at(MON, '09:06')).state.settings.focus.paidPerDay, 3);
+  ok(rules.saveSettings(state, { patch: { focus: { paidPerDay: 6 } }, now: at(MON, '09:07') }));
+  assert.equal(rules.dayView(state, MON, at(MON, '09:08')).focus.dots.length, 6);
 });
 
 test('focus: the grown-up settings (length, far-look, paid sessions) are followed', () => {
@@ -337,7 +355,7 @@ test('focus: the grown-up settings (length, far-look, paid sessions) are followe
   assert.equal(ok(second.result).session.paid, false);
   assert.equal(rules.dayView(state, MON, second.end).focus.cap, 1);
   assert.deepEqual(rules.dayView(state, MON, second.end).focus.dots, [true]);
-  for (const patch of [{ minutes: 10 }, { minutes: 45 }, { lookSeconds: 5 }, { paidPerDay: 0 }, { paidPerDay: 5 }]) {
+  for (const patch of [{ minutes: 10 }, { minutes: 45 }, { lookSeconds: 5 }, { paidPerDay: 0 }, { paidPerDay: 7 }]) {
     bad(rules.saveSettings(state, { patch: { focus: patch }, now: at(MON, '12:00') }), 'bad-setting');
   }
   assert.deepEqual(state.settings.focus, { minutes: 30, lookSeconds: 60, paidPerDay: 1 });

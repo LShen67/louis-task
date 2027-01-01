@@ -589,7 +589,7 @@ function focusSettings(state) {
   return {
     minutes: Math.max(1, Number(f.minutes) || 20),
     lookSeconds: Math.max(1, Number(f.lookSeconds) || 20),
-    paidPerDay: Math.max(1, Math.round(Number(f.paidPerDay) || 3)),
+    paidPerDay: Math.max(1, Math.round(Number(f.paidPerDay) || 5)),
   };
 }
 
@@ -1507,7 +1507,7 @@ function normDays(value) {
 
 /**
  * Changes settings. `patch` may hold any of: childName, friendName, wake, lightsOut, schoolDays, schoolHoliday,
- * sunnyThreshold (2 to 5), autoApprove, goodnight, focus { minutes 15|20|25|30, lookSeconds 20|30|60, paidPerDay 1..4 },
+ * sunnyThreshold (2 to 5), autoApprove, goodnight, focus { minutes 15|20|25|30, lookSeconds 20|30|60, paidPerDay 1..6 },
  * sound, reduceMotion, petHunger, theme, chess (his names on Lichess), and useDeviceDate: true (a grown-up accepts the device date after the clock looked odd).
  * Nothing is changed when any value is not valid.
  */
@@ -1553,7 +1553,7 @@ export function saveSettings(state, { patch, now } = {}) {
       }
       if (v.paidPerDay !== undefined) {
         const n = Math.round(Number(v.paidPerDay));
-        if (!(n >= 1 && n <= 4)) return bad('Paid eye breaks are 1 to 4 a day.');
+        if (!(n >= 1 && n <= 6)) return bad('Paid eye breaks are 1 to 6 a day.');
         focus.paidPerDay = n;
       }
     } else if (key === 'chess') {
@@ -2293,7 +2293,7 @@ export function sanitize(input, now) {
     };
     fixNum('minutes', 1, 60, 'The focus time');
     fixNum('lookSeconds', 5, 120, 'The far-look time');
-    fixNum('paidPerDay', 1, 4, 'The number of paid eye breaks');
+    fixNum('paidPerDay', 1, 6, 'The number of paid eye breaks');
   }
   if (!THEMES.some((x) => x.id === st.theme)) {
     note('The theme was not one of the three and was set to Lagoon.');
@@ -2912,6 +2912,8 @@ export function sanitize(input, now) {
   if (from < 22) chessCounts(s);                       // the ready-made chess goal was a rating for a few days: now it counts by itself
   if (from < 23) paceNumbers(s);                       // and its numbers for the year come from a pace a day
   if (from < 23 && m.setupDone) swimGoal(s, (id) => taskById.has(id));      // and swimming twice a week joins the ready-made goals
+  // Five eye breaks a day pay, where there were the usual three. Another number that a grown-up chose stays.
+  if (from < 24 && isObj(s.settings) && isObj(s.settings.focus) && s.settings.focus.paidPerDay === 3) s.settings.focus.paidPerDay = 5;
 
   // ---- how often he opened the app ----
   for (const key of ['opens', 'useful']) {

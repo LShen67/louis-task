@@ -30,7 +30,7 @@ function taskOptions(app) {
 function openGoal(app, goal) {
   const d = { name: goal ? goal.name : '', icon: goal ? goal.icon : PICTURES[0], taskId: goal ? goal.taskId || '' : '' };
   // A goal that counts by itself has a number for the year in place of steps.
-  const numbers = goal && goal.meters ? goal.meters.map((m) => {
+  const numbers = goal && goal.meters ? goal.meters.filter((m) => !m.fixed).map((m) => {
     const limits = COUNTED.find((c) => c.id === m.id);
     const input = ui.textInput({ value: m.to, type: 'number', inputMode: 'numeric', min: limits.min, max: limits.max, step: 1, id: 'goal-count-' + m.id });
     // A pace a day, turned into the number for the whole year with one tap.
@@ -43,11 +43,11 @@ function openGoal(app, goal) {
     }));
     input.addEventListener('input', () => { for (const c of chips) c.setAttribute('aria-pressed', 'false'); });
     const field = h('div.stack.stack--tight', null,
-      ui.field(m.id === 'times' ? 'How many times this year' : `${m.label} this year`, input, { hint: `For the whole year, from ${ui.fmt(limits.min)} to ${ui.fmt(limits.max)}.${m.id === 'times' ? ' He also sees how this week is going.' : ' He is told at round numbers on the way.'}` }),
+      ui.field(`${m.label} this year`, input, { hint: `For the whole year, from ${ui.fmt(limits.min)} to ${ui.fmt(limits.max)}. He is told at round numbers on the way.` }),
       h('div.chips', null, chips));
     return { id: m.id, input, field };
   }) : [];
-  const ticked = numbers.some((n) => n.id === 'times');       // this goal counts the ticks of a card
+  const ticked = !!(goal && goal.meters && goal.meters.some((m) => m.id === 'times'));       // this goal counts the ticks of a card: twice a week, always
   const err = formError('goal-error');
   const name = ui.textInput({ value: d.name, maxLength: LIMITS.goalName, id: 'goal-name', placeholder: 'Swim 25 metres', onInput: (v) => { d.name = v; } });
   const pictures = [d.icon].concat(PICTURES.filter((e) => e !== d.icon), EMOJI.filter((e) => e !== d.icon && !PICTURES.includes(e)));

@@ -241,12 +241,12 @@ test('merge: one eye break ticked on two devices pays once, and the most for a d
   settle(cloud, [a, b], at(MON, '13:00'));
   assert.equal(balance(a.state), 10);
   ({ cloud, devices: [a, b] } = family(setup()));
-  for (const time of ['12:00', '13:00', '14:00']) {
+  for (const time of ['10:00', '11:00', '12:00', '13:00', '14:00']) {
     ok(rules.focusAlready(a.state, { taskId: 'focus', now: at(MON, time) }));
     ok(rules.focusAlready(b.state, { taskId: 'focus', now: at(MON, time.replace(':00', ':30')) }));
   }
   settle(cloud, [a, b], at(MON, '15:00'));
-  assert.equal(balance(b.state), 30);
+  assert.equal(balance(b.state), 50);                   // five each, and five are paid
 });
 
 test('merge: a card that came on with an update and was switched off stays off when another device updates later', () => {

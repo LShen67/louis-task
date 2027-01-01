@@ -208,19 +208,22 @@ L.run(async (browser) => {
   check('focus: Stop ends it with no coins: "Stopped early. That\'s fine."', /Stopped early\. That's fine\./.test(await L.words(page)) && (await L.wallet(page)).balance === 55);
   await L.forward(page, 4000);
 
-  // The cap: 3 paid sessions a day. The engine plays one more paid session, then the next says coins are done.
-  await L.engine(page, 'kit.focus(state, now); return 1;');
+  // The cap: 5 paid sessions a day. The engine plays three more paid sessions (as if in the morning), then the next says coins are done.
+  await L.engine(page, "for (const t of ['08:00', '09:00', '10:00']) kit.focus(state, kit.at('2027-01-04', t)); return 1;");
   await L.jumpTo(page, L.at(MON, '18:10'));
-  check('focus: three paid sessions and three filled eye dots', (await L.wallet(page)).balance === 65 && (await page.getAttribute('#td-focus', 'data-paid')) === '3');
+  check('focus: five paid sessions and five filled eye dots', (await L.wallet(page)).balance === 85 && (await page.getAttribute('#td-focus', 'data-paid')) === '5'
+    && (await L.read(page, 'return rules.dayView(state, null, now).focus.dots.length;')) === 5);
+  await L.checkLayout(page, 'Today with five eye dots');
+  await L.shot(page, 'five-dots', true);
   await page.click('#td-focus');
   await page.waitForSelector('.sheet #td-start');
-  check('focus: before a fourth paid session: "Coins for this are done for today"', /Coins for this are done for today/.test(await L.text(page, '.sheet')));
+  check('focus: before a sixth paid session: "Coins for this are done for today"', /Coins for this are done for today/.test(await L.text(page, '.sheet')));
   await page.click('.sheet #td-start');
   await page.waitForFunction(() => window.ltApp.route.name === 'timer');
   await L.forward(page, 20 * 60000 + 1000);
   await page.click('#tm-look');
   await L.forward(page, 21000);
-  check('focus: a later session still runs and adds a small dot, without coins', (await L.wallet(page)).balance === 65 && (await L.read(page, 'return rules.dayView(state, null, now).focus.extra;')) === 2);
+  check('focus: a later session still runs and adds a small dot, without coins', (await L.wallet(page)).balance === 85 && (await L.read(page, 'return rules.dayView(state, null, now).focus.extra;')) === 2);
   await L.clearMoment(page);
   check('focus: sessions never give solo stars', (await L.state(page)).days[MON].ticks.focus.every((t) => t.how === null));
 
@@ -237,7 +240,7 @@ L.run(async (browser) => {
   // A focus session still running when Goodnight starts ends quietly.
   await L.jumpTo(page, L.at(MON, '19:00'));
   await L.forward(page, 61000, 500);
-  check('goodnight: a focus session still running ends quietly', (await L.route(page)) === 'goodnight' && (await L.state(page)).timer === null && (await L.wallet(page)).balance === 65);
+  check('goodnight: a focus session still running ends quietly', (await L.route(page)) === 'goodnight' && (await L.state(page)).timer === null && (await L.wallet(page)).balance === 85);
   check('goodnight: no timer starts during Goodnight', (await L.engine(page, "return rules.startTimer(state, { taskId: 'brush-pm', now });")).error === 'goodnight');
 
   await L.checkInvariants(page, 'after the timers');

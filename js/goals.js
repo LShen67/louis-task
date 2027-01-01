@@ -12,7 +12,7 @@
 //     (about 25 puzzles and 1 game a day to start with: 9,000 and 350), and he is told at the round numbers on the way. `by` is what a
 //     grown-up added by hand, or took away: games at a club, puzzles from a book.
 //     The swimming goal is the same with one number, count: { times: { to, told, by, week? } }: it counts how often its
-//     task is ticked, towards a pace a week (twice, so about 100 in the year). week: { of: a Monday, n } is what a grown-up
+//     task is ticked, towards twice a week (100 in the year, always). week: { of: a Monday, n } is what a grown-up
 //     added by hand in that week, so that it counts for "this week" too.
 //   lichess: what that page said about each day, { day: { g: games, p: puzzles solved } }, for the names in `for`.
 // A step that is ticked leaves a note in the ledger ({ type: 'note', sub: 'step' or 'goal', key }): that is how he is
@@ -43,8 +43,8 @@ export const PLANS = [
 export const COUNTED = [
   { id: 'puzzles', aDay: [25, 30], round: 1000, min: 50, max: 20000, one: 'puzzle', did: 'solved', label: 'Puzzles solved' },
   { id: 'games', aDay: [1], round: 50, min: 10, max: 5000, one: 'game', did: 'played', label: 'Games played' },
-  // How often the goal's own task was ticked: a pace a week (2, so 100 in a year of 52 weeks).
-  { id: 'times', aWeek: [2, 1, 3], round: 10, min: 10, max: 1000, one: 'time', did: 'done', label: 'Times' },
+  // How often the goal's own task was ticked: twice a week, so 100 in a year of 52 weeks. That number is not a choice.
+  { id: 'times', aWeek: [2], fixed: true, round: 10, one: 'time', did: 'done', label: 'Times' },
 ];
 const CHESS = ['puzzles', 'games'];
 const WEEKS = 52;
@@ -247,6 +247,7 @@ export function saveGoal(state, { goalId, patch, now } = {}) {
   if (p.count !== undefined) {
     if (!goal.count) return fail('no-count', 'This goal has steps. It does not count by itself.');
     const to = {};
+    if (kindsOf(goal).some((c) => c.fixed)) return fail('bad-number', 'This goal is twice a week. Its number cannot be changed.');
     for (const c of kindsOf(goal)) {
       const n = Number(p.count && p.count[c.id]);
       if (typeof (p.count && p.count[c.id]) !== 'number' || !Number.isInteger(n) || n < c.min || n > c.max) return fail('bad-number', `Pick a whole number of ${c.one}s for the year, from ${fmtCoins(c.min)} to ${fmtCoins(c.max)}.`);
@@ -604,7 +605,7 @@ export function goalsView(state, now) {
         // What his own card counts is named after the card: "Go swimming".
         id: c.id, label: c.id === 'times' && task ? taskName(task, state.settings) : c.label, one: c.one, did: c.did,
         have: n, auto: have[c.id].auto, by: have[c.id].by, to, next: marks(to).find((x) => x > n) || null, done: n >= to,
-        step: stepOf(to), pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
+        step: stepOf(to), fixed: !!c.fixed, pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
         // A pace a week has its own nearer number: this week (his ticks, and what was added by hand), towards that pace.
         week: c.aWeek && pace ? { have: (times ? times.week : 0) + (m.week && m.week.of === monday ? m.week.n : 0), to: pace } : null,
       };
@@ -687,7 +688,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
       goal.count = {};
       for (const c of COUNTED.filter((x) => kinds.includes(x.id))) {
         const m = obj(g.count[c.id]) ? g.count[c.id] : {};
-        const to = Number.isInteger(m.to) && m.to >= c.min && m.to <= c.max ? m.to : yearOf(c, paces(c)[0], SEED_YEAR);
+        const to = !c.fixed && Number.isInteger(m.to) && m.to >= c.min && m.to <= c.max ? m.to : yearOf(c, paces(c)[0], SEED_YEAR);
         goal.count[c.id] = { to, told: Number.isInteger(m.told) && m.told >= 0 && m.told <= to ? m.told : 0, by: Number.isInteger(m.by) && Math.abs(m.by) <= MOST_BY_HAND * 10 ? m.by : 0 };
         const w = c.aWeek && obj(m.week) ? m.week : null;
         if (w && isDayKey(w.of) && mondayOf(w.of) === w.of && Number.isInteger(w.n) && w.n > 0 && w.n <= MOST_BY_HAND * 10) goal.count[c.id].week = { of: w.of, n: w.n };
