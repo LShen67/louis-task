@@ -575,6 +575,31 @@ function wearHat(def, hat) {
   return G(`translate(${x} ${y})${rot ? ` rotate(${rot})` : ''} scale(${f(w / 40 * 100) / 100})`, h.map((n) => node(n, C)).join(''));
 }
 
+/** A short name for a piece of markup, the same every time: the ids of its light and its mask. Two equal pictures on a page share them. */
+function nameOf(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * A drawing with light on it, so that it looks round: a soft glow where the light falls (upper left, at lx ly), a shade
+ * on the side away from it, and a small glint. All of it lies only on the drawing itself: its own shape, in white, is the
+ * mask. No filters, so it is quick on an old tablet too.
+ */
+function lit(markup, lx, ly, r) {
+  const id = nameOf(markup + f(lx) + f(ly));
+  const white = markup.replace(/(fill|stroke)="(?!none)[^"]*"/g, '$1="#fff"');
+  return markup
+    + `<defs><mask id="lm${id}" maskUnits="userSpaceOnUse" x="0" y="-20" width="120" height="180">${white}</mask>`
+    + `<radialGradient id="lg${id}" gradientUnits="userSpaceOnUse" cx="${f(lx)}" cy="${f(ly)}" r="${f(r)}">`
+    + '<stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".3" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+    + `<radialGradient id="ls${id}" gradientUnits="userSpaceOnUse" cx="${f(lx)}" cy="${f(ly)}" r="${f(r * 1.45)}">`
+    + `<stop offset=".48" stop-color="${NIGHT}" stop-opacity="0"/><stop offset=".8" stop-color="${NIGHT}" stop-opacity=".15"/><stop offset="1" stop-color="${NIGHT}" stop-opacity=".28"/></radialGradient></defs>`
+    + `<g mask="url(#lm${id})"><rect x="0" y="-20" width="120" height="180" fill="url(#ls${id})"/><rect x="0" y="-20" width="120" height="180" fill="url(#lg${id})"/>`
+    + `<ellipse cx="${f(lx + 1)}" cy="${f(ly + 3)}" rx="${f(r * 0.1)}" ry="${f(r * 0.055)}" fill="#fff" opacity=".5" transform="rotate(-28 ${f(lx + 1)} ${f(ly + 3)})"/></g>`;
+}
+
 const SCALE = [0.78, 0.82, 0.87, 0.91, 0.96, 1];
 const FOOT_Y = 133;
 
@@ -589,6 +614,8 @@ function monsterBody(id, o = {}) {
   const arms = (def.arms || []).map((a) => arm(a, C)).join('');
   const key = own(M, id) ? id : 'pawnkin', on = {};
   for (const w of Array.isArray(o.wear) ? o.wear : []) { const c = own(CLOTHES, w); if (c) on[c.slot] = c; }
+  // Three layers: the body with its clothes, the face, and what is worn on top. The body and the top are lit (see lit()),
+  // the face is drawn flat on the lit body so that the eyes stay crisp.
   let s = (o.extra === 'cape' ? cape(def) : '') + list(def.back);
   if (stage >= 3) s += list(def.tail);
   s += (def.feet || []).map((q) => El(q[0], q[1], q[2], q[3], C.k[3])).join('');
@@ -598,19 +625,32 @@ function monsterBody(id, o = {}) {
   if (on.top) s += topOf(def, key, on.top);
   if (on.socks || on.shoes) s += footwear(def, key, on.socks, on.shoes);
   if (key === 'zoomra' && on.hands) s += glove(74, 128, -1, on.hands) + glove(90, 127.5, -1, on.hands);
-  s += (def.cheeks || []).map((q) => Ci(q[0], q[1], q[2] * 0.9, '#FFA58C', 0)).join('');
-  s += def.eyes.map((e) => eye(e, C, cx)).join('') + mouth(def.mouth, C) + list(def.front);
-  if (o.extra && !(mood === 'asleep' && o.extra !== 'bow')) s += wearExtra(def, o.extra);
-  if (on.neck) s += scarf(...def.neck, ...on.neck.k);
-  if (hat && !(hat === 'scarf' && on.neck)) s += wearHat(def, hat);
+  const base = s;
+  const face = (def.cheeks || []).map((q) => Ci(q[0], q[1], q[2] * 0.9, '#FFA58C', 0)).join('')
+    + def.eyes.map((e) => eye(e, C, cx)).join('') + mouth(def.mouth, C) + list(def.front);
+  let top = '';
+  if (o.extra && !(mood === 'asleep' && o.extra !== 'bow')) top += wearExtra(def, o.extra);
+  if (on.neck) top += scarf(...def.neck, ...on.neck.k);
+  if (hat && !(hat === 'scarf' && on.neck)) top += wearHat(def, hat);
+  s = base + face + top;
   const k = o.scale || SCALE[stage], lift = mood === 'cheer' ? -4 : 0;
   const tf = `translate(${f(60 * (1 - k))} ${f(FOOT_Y * (1 - k) + lift)}) scale(${k})`;
-  let out = o.rim ? G(tf, rim(s, o.rim, 2 / k)) : '';
-  if (!o.noShadow) out += El(60, FOOT_Y + 1.5, def.sh * k * (lift ? 0.86 : 1), 3.2, O, 0).replace('/>', ' opacity=".14"/>');
-  out += G(tf, s);
-  if (o.plain) return out;
   // things that float beside the monster keep their own size
   const at = (p) => [60 + (p[0] - 60) * k, FOOT_Y + (p[1] - FOOT_Y) * k + lift];
+  let out = o.rim ? G(tf, rim(s, o.rim, 2 / k)) : '';
+  if (!o.noShadow) {
+    // It stands on the ground: a wide soft shadow, and a darker one right under it.
+    const w = def.sh * k * (lift ? 0.86 : 1);
+    out += El(60, FOOT_Y + 2, w * 1.12, 4.4, O, 0).replace('/>', ' opacity=".08"/>') + El(60, FOOT_Y + 1.5, w * 0.82, 2.6, O, 0).replace('/>', ' opacity=".16"/>');
+  }
+  if (o.flat) out += G(tf, s);
+  else {
+    // The light comes from the upper left, a little above the eyes.
+    const eyeY = def.eyes.reduce((sum, e) => sum + e[1], 0) / def.eyes.length;
+    const [lx, ly] = at([cx - 13, eyeY - 16]);
+    out += lit(G(tf, base), lx, ly, 62 * k) + G(tf, face) + (top ? lit(G(tf, top), lx, ly, 62 * k) : '');
+  }
+  if (o.plain) return out;
   if (stage >= 5 && mood !== 'asleep') {
     out += def.sp.map((p) => { const [x, y] = at(p); return P(spark(x, y, p[2]), GOLD_L, 1.2, '#E0A31A'); }).join('');
   }
