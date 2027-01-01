@@ -515,7 +515,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 21;
+export const REWARD_SET = 22;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

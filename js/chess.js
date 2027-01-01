@@ -11,6 +11,7 @@ export const COUNTED = ['rapid', 'classical'];
 export const MOST_NAMES = 4;
 const AGAIN_MS = 5 * 60 * 1000;            // how often it looks while today's game is still to come
 const EARLIER_MS = 60 * 60 * 1000;         // and while only a day before today may still have one
+const COUNT_MS = 15 * 60 * 1000;           // and while a goal counts what he does there
 const SLOW_MS = 20000;
 
 /** "name1, name2" -> ['name1', 'name2'], or null when one of them cannot be a Lichess name. */
@@ -44,32 +45,40 @@ async function ask(path, fetch) {
   return res.json();
 }
 
-/** The games of all his names together. Throws when Lichess cannot be reached. One request at a time, as Lichess asks. */
-export async function fetchGames(names, fetch) {
+/** The same answer -> { '2026-12-28': 12 }: the puzzles he solved, by day. A puzzle he got wrong is not counted. */
+export function solvedByDay(activity) {
+  const out = {};
+  for (const x of Array.isArray(activity) ? activity : []) {
+    const start = x && x.interval && Number(x.interval.start);
+    const n = Number(x && x.puzzles && x.puzzles.score && x.puzzles.score.win) || 0;
+    if (!Number.isFinite(start) || n <= 0) continue;
+    const day = new Date(start).toISOString().slice(0, 10);
+    out[day] = (out[day] || 0) + Math.round(n);
+  }
+  return out;
+}
+
+/**
+ * What all his names together did on each of the last days: { day: { games, solved } }. Lichess tells about seven days.
+ * Throws when Lichess cannot be reached. One request at a time, as Lichess asks.
+ */
+export async function fetchDays(names, fetch) {
   const out = {};
   for (const name of names) {
-    const days = gamesByDay(await ask(`${encodeURIComponent(name)}/activity`, fetch));
-    for (const day of Object.keys(days)) out[day] = (out[day] || 0) + days[day];
+    const activity = await ask(`${encodeURIComponent(name)}/activity`, fetch);
+    const [games, solved] = [gamesByDay(activity), solvedByDay(activity)];
+    for (const day of new Set([...Object.keys(games), ...Object.keys(solved)])) {
+      const had = out[day] || { games: 0, solved: 0 };
+      out[day] = { games: had.games + (games[day] || 0), solved: had.solved + (solved[day] || 0) };
+    }
   }
   return out;
 }
 
-/** What his public page says he has done so far: the games that count, and the puzzles he has solved. */
-export function totalsOf(user) {
-  const perfs = (user && user.perfs) || {};
-  const n = (x) => Math.max(0, Math.round(Number(x && x.games) || 0));
-  return { games: COUNTED.reduce((sum, kind) => sum + n(perfs[kind]), 0), puzzles: n(perfs.puzzle) };
-}
-
-/** The totals of all his names together (beside his chess goal, goals.js). Throws when Lichess cannot be reached. */
-export async function fetchTotals(names, fetch) {
-  const out = { games: 0, puzzles: 0 };
-  for (const name of names) {
-    const t = totalsOf(await ask(encodeURIComponent(name), fetch));
-    out.games += t.games;
-    out.puzzles += t.puzzles;
-  }
-  return out;
+/** The games of all his names together, by day. */
+export async function fetchGames(names, fetch) {
+  const days = await fetchDays(names, fetch);
+  return Object.fromEntries(Object.keys(days).filter((day) => days[day].games > 0).map((day) => [day, days[day].games]));
 }
 
 /** The first of these names that nobody on Lichess has, or null. */
@@ -83,24 +92,27 @@ export async function unknownName(names, fetch) {
  *   get()        -> { names, from, need(day) }: from which day on it counts, and whether that day still lacks its tick
  *   played(days) -> a list of days with a game, oldest first
  */
-export function watchChess({ get, played, now, fetch }) {
+export function watchChess({ get, played, counted, now, fetch }) {
   let last = 0;
   let busy = null;
   async function look(force) {
-    const { names, from, need } = get();
+    const { names, from, need, count } = get();
     if (!names || !names.length) return null;
     const today = dayKey(now());
     // Not only today: the card may be for some days of the week, or be ticked by hand before yesterday's game was seen.
     const earlier = [1, 2, 3, 4, 5, 6].map((n) => addDays(today, -n)).some((d) => d >= from && need(d));
-    const every = need(today) ? AGAIN_MS : earlier ? EARLIER_MS : Infinity;
+    // While a goal counts his puzzles and games (goals.js) it keeps looking now and then, so the count is not a day behind.
+    const every = need(today) ? AGAIN_MS : Math.min(earlier ? EARLIER_MS : Infinity, count ? COUNT_MS : Infinity);
     if (!force && Date.now() - last < every) return null;
     if (busy) return busy;
     last = Date.now();
     busy = (async () => {
       try {
-        const games = await fetchGames(names, fetch);
+        const all = await fetchDays(names, fetch);
+        const games = Object.fromEntries(Object.keys(all).filter((d) => all[d].games > 0).map((d) => [d, all[d].games]));
         const days = Object.keys(games).filter((d) => d >= from && d >= addDays(today, -6) && d <= today && need(d)).sort();
         if (days.length) played(days);
+        if (count && typeof counted === 'function') counted(all);
         return games;
       } finally { busy = null; }
     })();

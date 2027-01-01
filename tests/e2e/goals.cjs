@@ -1,5 +1,6 @@
 // His goals for the year: the card on Today, his own page (paths, what he did, his plan, a goal of his own), a grown-up
-// ticking and changing steps, the news he gets, the totals from Lichess, an app that is updated, and two devices.
+// ticking and changing steps, the chess goal that counts by itself (from Lichess, and by hand), the news he gets, an app
+// that is updated, and two devices.
 //   node tests/e2e/goals.cjs [http://127.0.0.1:9331/]
 'use strict';
 
@@ -47,7 +48,7 @@ async function child(browser, size, tag) {
   await L.seed(page, { start: L.at(MON, '06:45'), build: READY + ' rules.markDelivered(state);' });
   await L.clearMoment(page);
   const card = await page.locator('#td-goals .td-goals__next').allInnerTexts();
-  check(tag + 'Today shows the next step of each goal, and nothing else of them', card.join('|') === 'Pick my three pieces with my teacher|Play five tunes from my book|Reach 850'
+  check(tag + 'Today shows the next step of each goal, and nothing else of them', card.join('|') === 'Pick my three pieces with my teacher|Play five tunes from my book|100 puzzles and 20 games'
     && /My 2027 goals/.test(await words(page, '#td-goals')) && /Violin Grade 1: step 2 of 10/.test(await words(page, '#td-goals')), card.join('|'));
   await L.checkLayout(page, tag + 'Today with his goals');
   await L.shot(page, tag + 'goals-today', true);
@@ -60,10 +61,13 @@ async function child(browser, size, tag) {
     && (await page.locator('.topbar__title').innerText()) === 'My 2027 goals');
   check(tag + 'each path marks what is done and what is next', (await page.locator('#gl-g-violin .gl-step.is-done').count()) === 1
     && (await page.locator('#gl-g-violin .gl-step.is-next .gl-step__text').innerText()) === 'Play five tunes from my book'
-    && (await page.locator('.gl-step.is-next').count()) === 3 && (await words(page, '#gl-g-violin .gl-goal__count')) === '1 of 10'
+    && (await page.locator('.gl-step.is-next').count()) === 2 && (await words(page, '#gl-g-violin .gl-goal__count')) === '1 of 10'
     && (await words(page, '#gl-g-piano .gl-goal__count')) === '10 steps');
   const did = await words(page, '#gl-did-g-piano');
   check(tag + 'with nothing done yet it shows no zero', /Every time you tick "Play piano", it is counted here\./.test(did) && !/\b0\b/.test(await L.words(page)), did);
+  check(tag + 'the chess goal has two bars in place of steps, and says what comes first', (await page.locator('#gl-g-chess .gl-step').count()) === 0
+    && /^Puzzles solved ?The first 100 puzzles come next\.$/.test(await words(page, '#gl-meter-g-chess-puzzles')) && /^Games played ?The first 20 games come next\.$/.test(await words(page, '#gl-meter-g-chess-games'))
+    && /A grown-up adds these for you/.test(await words(page, '#gl-counts-g-chess')), await words(page, '#gl-g-chess'));
   check(tag + 'no step can be ticked from his page', (await page.locator('.gl-goal button, .gl-goal input').count()) === 0);
   await L.checkLayout(page, tag + 'his goals');
   await L.shot(page, tag + 'goals', true);
@@ -177,7 +181,8 @@ async function grownup(browser, size, tag) {
   await L.unlock(page, '#/parent');
   await page.waitForTimeout(300);
   check(tag + 'Home shows the next step of each goal', /2027 goals for Sam/.test(await words(page, '#home-goals')) && /Next step: Pick my three pieces with my teacher/.test(await words(page, '#home-goal-g-piano'))
-    && /He chose this one himself\. It has no steps yet\./.test(await words(page, '#home-goals')));
+    && /He chose this one himself\. It has no steps yet\./.test(await words(page, '#home-goals'))
+    && /0 of 1,000 puzzles and 0 of 200 games this year\. Add to it by hand in Goals/.test(await words(page, '#home-goal-g-chess')) && (await page.locator('#home-goal-done-g-chess').count()) === 0);
   await L.checkLayout(page, tag + 'Home with his goals');
   await twice(page, '#home-goal-done-g-piano');
   check(tag + 'two fast taps on "Step done" tick one step, not two', (await goal(page, 'g-piano')).done === 1 && /Next step: First piece: play all the notes/.test(await words(page, '#home-goal-g-piano')));
@@ -194,15 +199,52 @@ async function grownup(browser, size, tag) {
   await page.click('#home-goals-open');
   await page.waitForFunction(() => window.ltApp.route.name === 'parent/goals');
   await page.waitForTimeout(250);
-  check(tag + 'the goals page lists every step with its tick', (await page.locator('.pa-goalstep').count()) === 30 && (await page.locator('.pa-goalstep__box[aria-pressed="true"]').count()) === 2
+  check(tag + 'the goals page lists every step with its tick', (await page.locator('.pa-goalstep[data-step]').count()) === 20 && (await page.locator('.pa-goalstep__box[aria-pressed="true"]').count()) === 2
     && /Steps pay no coins/.test(await words(page, '#goals-how')));
   await L.checkLayout(page, tag + 'the goals page');
   await L.shot(page, tag + 'goals-parent', true);
-  await twice(page, '#step-tick-g-chess-s4');
-  check(tag + 'a rating ticks the ones before it too, and a second fast tap does not undo it', (await goal(page, 'g-chess')).done === 4 && /also ticks the ones before it/.test(await words(page, '#goal-g-chess')));
-  await page.click('#step-tick-g-chess-s2');
+  await twice(page, '#step-tick-g-piano-s5');
+  check(tag + 'two fast taps on a box tick the step once and do not take the tick off again', (await goal(page, 'g-piano')).done === 2);
+  await page.click('#step-tick-g-piano-s5');
   await page.waitForTimeout(300);
-  check(tag + 'and a tick taken off takes the later ones with it', (await goal(page, 'g-chess')).done === 1);
+  check(tag + 'a tick can be taken off again', (await goal(page, 'g-piano')).done === 1);
+
+  // ---- The chess goal: no steps, two numbers, and a way to change them by hand ----
+  check(tag + 'the chess goal has no steps: it shows its two numbers', /Puzzles solved: 0 of 1,000 this year/.test(await words(page, '#goal-g-chess')) && /Games played: 0 of 200 this year/.test(await words(page, '#goal-g-chess'))
+    && /His Lichess name is not filled in yet/.test(await words(page, '#goal-g-chess')) && (await page.locator('#goal-g-chess .pa-goalstep__box, #goal-step-g-chess').count()) === 0);
+  await page.click('#count-by-g-chess-games');
+  await page.waitForTimeout(300);
+  await L.checkLayout(page, tag + 'changing a count by hand');
+  await L.shot(page, tag + 'goals-by-hand');
+  await page.fill('#count-by', '21');
+  await page.click('#count-save');
+  await page.waitForTimeout(300);
+  check(tag + 'games he played elsewhere are added by hand', (await goal(page, 'g-chess')).meters[1].have === 21 && /Games played: 21 of 200 this year/.test(await words(page, '#goal-g-chess'))
+    && /0 from Lichess, 21 added by hand/.test(await words(page, '#goal-g-chess')));
+  await page.click('#count-by-g-chess-games');
+  await page.waitForTimeout(300);
+  await page.click('.sheet button:has-text("Take away")');
+  await page.fill('#count-by', '30');
+  await page.click('#count-save');
+  await page.waitForTimeout(200);
+  check(tag + 'more than he has cannot be taken away', /You cannot take away more than that/.test(await words(page, '#count-error')) && (await page.locator('.sheet').count()) === 1);
+  await page.fill('#count-by', '1');
+  await page.click('#count-save');
+  await page.waitForTimeout(300);
+  check(tag + 'but some can', (await goal(page, 'g-chess')).meters[1].have === 20 && /20 added by hand/.test(await words(page, '#goal-g-chess')));
+  await page.click('#goal-edit-g-chess');
+  await page.waitForTimeout(300);
+  check(tag + 'each of its numbers for the year can be changed', (await page.inputValue('#goal-count-puzzles')) === '1000' && (await page.inputValue('#goal-count-games')) === '200');
+  await L.checkLayout(page, tag + 'changing the chess goal');
+  await page.fill('#goal-count-games', '55');
+  await page.click('#goal-save');
+  await page.waitForTimeout(200);
+  check(tag + 'to a round number only', /in steps of 10/.test(await words(page, '#goal-error')) && (await page.locator('.sheet').count()) === 1);
+  await page.fill('#goal-count-games', '100');
+  await page.fill('#goal-count-puzzles', '500');
+  await page.click('#goal-save');
+  await page.waitForTimeout(300);
+  check(tag + 'and then it is saved', (await goal(page, 'g-chess')).meters.map((m) => m.to).join() === '500,100' && /Puzzles solved: 0 of 500 this year/.test(await words(page, '#goal-g-chess')));
   await page.click('#step-tick-g-violin-s2');
   await page.waitForTimeout(300);
 
@@ -282,8 +324,8 @@ async function grownup(browser, size, tag) {
   await page.click('#td-delivery');
   await page.waitForTimeout(500);
   const news = (await page.locator('.fx-row__title').allInnerTexts()).map(flat);
-  check(tag + 'he is told which steps are done, and of a rating put right only the one that is true', news.join('|') === [
-    'Piano Grade 4: a step is done. Pick my three pieces with my teacher', 'Chess rating 1300: a step is done. Reach 850', 'Violin Grade 1: a step is done. Play five tunes from my book',
+  check(tag + 'he is told which steps are done and which count was reached, and nothing about ticks that were taken back', news.join('|') === [
+    'Piano Grade 4: a step is done. Pick my three pieces with my teacher', 'Chess: puzzles and games: 20 games played!', 'Violin Grade 1: a step is done. Play five tunes from my book',
   ].join('|'), news.join('|'));
   check(tag + 'steps bring no coins', (await page.locator('.fx-row .coin, .fx-big__total').count()) === 0 && (await L.wallet(page)).balance === coins);
   await L.checkLayout(page, tag + 'the news of his steps');
@@ -291,7 +333,7 @@ async function grownup(browser, size, tag) {
   await L.clearMoment(page);
   await page.waitForTimeout(300);
   const card = await page.locator('#td-goals .td-goals__next').allInnerTexts();
-  check(tag + 'and Today shows the new next steps', card.join('|') === 'First piece: play all the notes|Play a scale with a steady bow|Reach 900|Ride to the gate and back', card.join('|'));
+  check(tag + 'and Today shows the new next steps', card.join('|') === 'First piece: play all the notes|Play a scale with a steady bow|50 puzzles and 30 games|Ride to the gate and back', card.join('|'));
   await page.reload();
   await L.ready(page);
   await page.waitForTimeout(700);
@@ -299,51 +341,89 @@ async function grownup(browser, size, tag) {
   await go(page, '#/coins');
   check(tag + 'his coin history has no lines about steps', !/step is done/.test(await L.words(page)));
 
+  await go(page, '#/today');
+  check(tag + 'Today says what the chess goal has so far', /So far: 20 games/.test(await words(page, '#td-goals [data-goal="g-chess"]')), await words(page, '#td-goals'));
+
   // ---- The last step ----
   await page.evaluate(async () => {
     const g = await import('./js/goals.js');
-    window.ltApp.commit((s) => g.tickStep(s, { goalId: 'g-chess', stepId: 's10', now: window.ltApp.now() }));
+    const bike = window.ltApp.state.goals.list.find((x) => x.name === 'Ride without stabilisers');
+    window.ltApp.commit((s) => g.tickStep(s, { goalId: bike.id, stepId: bike.steps[0].id, now: window.ltApp.now() }));
   });
   await go(page, '#/today');
   await page.waitForTimeout(900);
   await L.clearMoment(page);
   await go(page, '#/goals');
-  check(tag + 'a goal with every step done says so, and leaves Today', /Every step is done\. You did it!/.test(await words(page, '#gl-finished-g-chess')) && (await words(page, '#gl-g-chess .gl-goal__count')) === '10 of 10');
+  check(tag + 'a goal with every step done says so', /Every step is done\. You did it!/.test(await words(page, '#gl-finished-' + ride.id)) && (await words(page, `#gl-${ride.id} .gl-goal__count`)) === '1 of 1');
+  check(tag + 'his page shows the chess numbers as bars', /20 of 100\. Next: 30\./.test(await words(page, '#gl-meter-g-chess-games')) && /The first 50 puzzles come next\./.test(await words(page, '#gl-meter-g-chess-puzzles')));
+  await L.checkLayout(page, tag + 'his goals with the chess bars');
   await go(page, '#/today');
-  check(tag + 'and is off the card on Today', (await page.locator('#td-goals [data-goal="g-chess"]').count()) === 0 && (await page.locator('#td-goals .td-goals__item').count()) === 3);
+  check(tag + 'and is off the card on Today', (await page.locator(`#td-goals [data-goal="${ride.id}"]`).count()) === 0 && (await page.locator('#td-goals .td-goals__item').count()) === 3);
   await L.checkInvariants(page, tag + 'a grown-up and his goals');
   await context.close();
   return problems;
 }
 
-/** The games and puzzles on his Lichess page, beside the chess goal. */
+/** The chess goal counts by itself: the puzzles he solved and the games he played, as his Lichess page shows them day by day. */
 async function lichess(browser) {
   const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at(TUE, '16:00') }));
   const asked = [];
   let up = true;
+  const day = (d, win, games) => ({ interval: { start: Date.parse(d + 'T00:00:00Z'), end: Date.parse(d + 'T00:00:00Z') + 864e5 }, puzzles: { score: { win, loss: 2, draw: 0 } }, games });
+  const one = { win: 1, loss: 0, draw: 0 };
+  // Seven days, as Lichess tells them: two of this year, and one of last year that must not be counted.
+  const activity = [day(TUE, 25, { rapid: one }), day(MON, 40, { rapid: { win: 1, loss: 1, draw: 0 }, blitz: { win: 5, loss: 0, draw: 0 } }), day('2026-12-30', 50, { classical: one })];
   await context.route('https://lichess.org/**', (route) => {
-    const path = new URL(route.request().url()).pathname;
-    asked.push(path);
+    asked.push(new URL(route.request().url()).pathname);
     if (!up) return route.abort();
-    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
-    if (/\/activity$/.test(path)) return json([]);
-    return json({ id: 'knight_rider', perfs: { rapid: { games: 41 }, classical: { games: 2 }, blitz: { games: 500 }, puzzle: { games: 1460 } } });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(activity) });
   });
   await L.seed(page, { start: L.at(MON, '06:45'), build: READY + " rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now }); rules.markDelivered(state);" });
-  await L.clearMoment(page);
   await page.waitForFunction(() => !!window.ltApp.state.goals.lichess, null, { timeout: 9000 });
+  await page.waitForTimeout(600);
+  await L.clearMoment(page);
   await go(page, '#/goals');
-  check('the chess goal shows the games and puzzles of his Lichess page', /On Lichess so far: 43 games and 1,460 puzzles\./.test(await words(page, '#gl-did-g-chess')), await words(page, '#gl-did-g-chess'));
-  check('only his name was sent, to two pages of Lichess', asked.every((p) => /^\/api\/user\/knight_rider(\/activity)?$/.test(p)) && asked.includes('/api/user/knight_rider'), asked.join(' '));
-  const n = asked.filter((p) => !/activity/.test(p)).length;
-  await L.forward(page, 3 * 60 * 60000, 400);
-  check('it is asked once a day, not every minute', asked.filter((p) => !/activity/.test(p)).length === n, String(asked.length));
+  check('the chess goal counts the puzzles he solved and the games he played this year', /65 of 1,000\. Next: 100\./.test(await words(page, '#gl-meter-g-chess-puzzles'))
+    && /3 of 200\. Next: 20\./.test(await words(page, '#gl-meter-g-chess-games')), await words(page, '#gl-g-chess'));
+  check('and says where the numbers come from', /The app counts these by itself, from Lichess\. A puzzle counts when you get it right\./.test(await words(page, '#gl-counts-g-chess')));
+  check('only his name was sent, to one page of Lichess', asked.length > 0 && asked.every((p) => p === '/api/user/knight_rider/activity'), asked.join(' '));
+  await L.checkLayout(page, 'the chess goal with numbers');
+  await L.shot(page, 'goals-chess', true);
+  await go(page, '#/today');
+  check('Today says what he has so far', /So far: 65 puzzles and 3 games/.test(await words(page, '#td-goals [data-goal="g-chess"]')) && (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '100 puzzles and 20 games');
+  // The test's clock jumps, and a jump is one tick of the app's minute: each jump is one chance to look.
+  const n = asked.length;
+  await L.forward(page, 5 * 60000, 300);
+  await L.forward(page, 5 * 60000, 300);
+  check('it does not ask Lichess every minute', asked.length === n, String(asked.length - n));
+  await L.forward(page, 6 * 60000, 400);
+  check('but again after a quarter of an hour', asked.length === n + 1, String(asked.length - n));
+  // He solves more: the next look brings it in, and a tenth that is passed is news.
+  activity[0] = day(TUE, 70, { rapid: one });
+  await L.forward(page, 16 * 60000, 600);
+  await page.waitForTimeout(600);
+  const news = (await page.locator('.fx-row__title').allInnerTexts()).map(flat);
+  check('a tenth of his number is news', news.includes('Chess: puzzles and games: 100 puzzles solved!'), news.join('|'));
+  await L.clearMoment(page);
+  check('and the card moves on', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '200 puzzles and 20 games');
+  await L.unlock(page, '#/parent/goals');
+  await page.waitForTimeout(300);
+  check('a grown-up sees where the numbers come from', /Puzzles solved: 110 of 1,000 this year/.test(await words(page, '#goal-g-chess')) && /110 from Lichess/.test(await words(page, '#goal-g-chess'))
+    && !/His Lichess name is not filled in yet/.test(await words(page, '#goal-g-chess')));
+  await page.click('#count-by-g-chess-puzzles');
+  await page.waitForTimeout(300);
+  await page.fill('#count-by', '15');
+  await page.click('#count-save');
+  await page.waitForTimeout(300);
+  check('and adds puzzles from a book on top', /Puzzles solved: 125 of 1,000 this year/.test(await words(page, '#goal-g-chess')) && /110 from Lichess, 15 added by hand/.test(await words(page, '#goal-g-chess')));
   up = false;
   await L.jumpTo(page, L.at('2027-01-06', '16:00'));
   await page.waitForTimeout(800);
+  await go(page, '#/today');
+  await L.clearMoment(page);
   await go(page, '#/goals');
-  check('when Lichess does not answer, the numbers of yesterday stay', /On Lichess so far: 43 games and 1,460 puzzles\./.test(await words(page, '#gl-did-g-chess')));
-  await L.checkInvariants(page, 'Lichess totals');
+  check('when Lichess does not answer, what was counted stays', /125 of 1,000\. Next: 200\./.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
+  await L.checkInvariants(page, 'the chess goal');
   await context.close();
   return ours(problems);
 }
@@ -362,12 +442,29 @@ async function update(browser) {
   await L.ready(page);
   await page.waitForTimeout(600);
   const v = await view(page);
-  check('the update: the three ready-made goals are there', v.goals.map((g) => `${g.name} ${g.done}/${g.total}`).join('|') === 'Piano Grade 4 0/10|Violin Grade 1 1/10|Chess rating 1300 0/10' && v.year === 2027, JSON.stringify(v.goals.map((g) => g.name)));
+  check('the update: the three ready-made goals are there', v.goals.map((g) => `${g.name} ${g.done}/${g.total}`).join('|') === 'Piano Grade 4 0/10|Violin Grade 1 1/10|Chess: puzzles and games 0/0' && v.year === 2027, JSON.stringify(v.goals.map((g) => g.name)));
   check('the update: nothing had to be repaired, and nothing old is announced', (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0 && (await page.locator('#td-delivery, .fx-moment').count()) === 0);
   check('the update: they are on Today', (await page.locator('#td-goals .td-goals__item').count()) === 3);
   await page.reload();
   await L.ready(page);
   check('the update: once', (await view(page)).goals.length === 3);
+  // For a few days the ready-made chess goal was a rating in steps of 50: it becomes the goal that counts.
+  await page.evaluate(() => {
+    const s = JSON.parse(JSON.stringify(window.ltApp.state));          // as the app has it now, with the goals
+    s.shop.set = 21;
+    const chess = s.goals.list.find((g) => g.id === 'g-chess');
+    delete chess.count;
+    Object.assign(chess, { name: 'Chess rating 1300', ladder: true, steps: [850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300].map((n, i) => ({ id: 's' + (i + 1), text: 'Reach ' + n, order: i + 1, doneOn: i < 2 ? '2027-01-04' : null })) });
+    s.goals.lichess = { for: 'knight_rider', games: 4, puzzles: 9, on: '2027-01-04' };
+    localStorage.setItem('louis-task:v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await L.ready(page);
+  await page.waitForTimeout(500);
+  const chess = await goal(page, 'g-chess');
+  check('the update: the chess goal that was a rating now counts by itself', chess.name === 'Chess: puzzles and games' && chess.total === 0 && chess.meters.map((m) => m.to).join() === '1000,200'
+    && (await view(page)).goals.length === 3 && (await page.evaluate(() => (window.ltApp.storage.notes || []).length)) === 0, JSON.stringify(chess).slice(0, 200));
+  check('the update: and Today shows it', (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '100 puzzles and 20 games');
   await L.checkInvariants(page, 'the update');
   await context.close();
   return problems;

@@ -340,7 +340,8 @@ function goalsCard(app, mem) {
     const last = mem.goalTick && mem.goalTick.goalId === g.id ? g.steps.find((s) => s.id === mem.goalTick.stepId && s.doneOn) : null;
     card.append(item({
       id: 'home-goal-' + g.id, icon: g.icon, title: g.name,
-      sub: g.finished ? 'Every step is done.' : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
+      sub: g.meters ? `${g.meters.map((m) => `${ui.fmt(m.have)} of ${ui.plural(m.to, m.one)}`).join(' and ')} this year. ${g.named ? 'It counts by itself.' : 'Add to it by hand in Goals, or fill in his Lichess name in Settings.'}`
+        : g.finished ? 'Every step is done.' : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
       end: g.total ? `${g.done} of ${g.total}` : null,
       under: [last ? h('span', { id: 'home-goal-ticked-' + g.id }, `Ticked: ${last.text}. `, ui.button('Undo', {
         kind: 'link', id: 'home-goal-undo-' + g.id,
@@ -352,7 +353,7 @@ function goalsCard(app, mem) {
         },
       })) : null],
       actions: [
-        g.next ? ui.button('Step done', {
+        g.next && !g.meters ? ui.button('Step done', {
           small: true, id: 'home-goal-done-' + g.id, label: `${g.name}: the step "${g.next.text}" is done`,
           onClick: () => {
             ui.tapShield();                                   // the next step's button comes up under the finger
@@ -361,7 +362,7 @@ function goalsCard(app, mem) {
             app.rerender();
           },
         }) : null,
-        !g.total ? ui.button('Add steps', { kind: 'ghost', small: true, href: '#/parent/goals', id: 'home-goal-steps-' + g.id }) : null,
+        !g.total && !g.meters ? ui.button('Add steps', { kind: 'ghost', small: true, href: '#/parent/goals', id: 'home-goal-steps-' + g.id }) : null,
       ],
     }));
   }

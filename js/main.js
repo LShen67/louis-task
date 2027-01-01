@@ -656,7 +656,18 @@ function lookForChess(force) {
   if (!on || !isSetUp() || (!force && document.visibilityState !== 'visible')) return Promise.resolve(null);
   if (!chess) {
     chess = import('./chess.js').then((mod) => mod.watchChess({
-      get: () => ({ ...(app.state.settings.chess || {}), need: (day) => engine.rules.wantsChess(app.state, day) }),
+      get: () => ({
+        ...(app.state.settings.chess || {}), need: (day) => engine.rules.wantsChess(app.state, day),
+        count: app.state.goals.list.some((g) => g.count),          // a goal that counts his puzzles and games (goals.js)
+      }),
+      counted: (byDay) => {
+        import('./goals.js').then((goals) => {
+          const names = (app.state.settings.chess || {}).names;
+          if (!goals.countsChange(app.state, names, byDay)) return;
+          app.commit((state) => goals.countLichess(state, { names, byDay, now: app.now() }), { silent: true, itself: true });
+          if (shown && ['goals', 'today', 'parent', 'parent/goals'].includes(shown.name)) timeRender(false);
+        });
+      },
       played: (days) => {
         app.commit((state) => days.map((day) => engine.rules.chessPlayed(state, { day, now: app.now() })).pop(), { silent: true, itself: true });
         if (!shown || shown.name !== 'pin') timeRender(false);          // half a PIN, or half a word, is not wiped
@@ -670,34 +681,9 @@ function lookForChess(force) {
   return force ? job : job.catch((err) => { console.info('[app] Lichess did not answer', err && err.message); return null; });
 }
 
-/**
- * How many games and puzzles his Lichess page shows, for the count beside a chess goal (goals.js): asked once a day,
- * after the look for today's game, and only while such a goal is there.
- */
-let totalsTried = 0;
-async function lookForTotals() {
-  const names = app.state && app.state.settings.chess && app.state.settings.chess.names;
-  const goals = app.state && app.state.goals;
-  if (!names || !names.length || !isSetUp() || document.visibilityState !== 'visible') return;
-  if (!goals.list.some((g) => g.taskId === 'chess')) return;
-  const who = names.map((x) => x.toLowerCase()).sort().join(',');
-  const today = engine.rules.today(app.state, app.now());
-  if (goals.lichess && goals.lichess.for === who && goals.lichess.on === today) return;
-  if (Date.now() - totalsTried < 60 * 60 * 1000) return;
-  totalsTried = Date.now();
-  try {
-    const [mod, goalsMod] = await Promise.all([import('./chess.js'), import('./goals.js')]);
-    const totals = await mod.fetchTotals(names, (url, options) => window.fetch(url, options));
-    app.commit((state) => goalsMod.setLichess(state, { names, ...totals, now: app.now() }), { silent: true, itself: true });
-    if (shown && shown.name === 'goals') timeRender(false);
-  } catch (err) {
-    console.info('[app] Lichess did not answer', err && err.message);
-  }
-}
-
 /** First what the other devices have to say (sync): a grown-up may have undone the card there. */
 function chessAfterSync() {
-  Promise.resolve(app.sync ? app.sync.visible() : null).then(() => lookForChess()).then(() => lookForTotals());
+  Promise.resolve(app.sync ? app.sync.visible() : null).then(() => lookForChess());
 }
 
 function onMinute() {
@@ -710,7 +696,7 @@ function onMinute() {
   // Grown-up pages only draw again when the tick changed something (they do not depend on the part of the day).
   if (changed || pendingRender || (sig !== lastSig && onChildPage)) timeRender(nightBegan);
   scheduleMinute();
-  lookForChess().then(() => lookForTotals());
+  lookForChess();
 }
 
 function scheduleMinute() {

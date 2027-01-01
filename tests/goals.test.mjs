@@ -8,8 +8,8 @@ import * as rules from '../js/rules.js';
 import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import {
-  MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
-  tickStep, untickStep, setPlan, planText, planFor, timesOf, setLichess,
+  MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, addCountGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
+  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount,
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
@@ -27,6 +27,14 @@ function started() {
   assert.equal(seedGoals(state), true);
   return state;
 }
+/** A rating in steps of 50, as the chess goal was for a few days: a step stands for the ones before it. -> its id */
+function rated(state) {
+  const g = ok(addGoal(state, { name: 'Chess rating 1300', icon: '♟️', by: 'parent', now: at(MON) })).goal;
+  g.ladder = true;
+  for (let n = 850; n <= 1300; n += 50) ok(addStep(state, { goalId: g.id, text: `Reach ${n}` }));
+  return g.id;
+}
+const TENTHS = { puzzles: { to: 1000, told: 0, by: 0 }, games: { to: 200, told: 0, by: 0 } };
 
 test('goals: an app in use gets the three ready-made goals once, and a new family starts with none', () => {
   assert.deepEqual(setup().goals, { year: null, list: [], plan: null, lichess: null });
@@ -35,17 +43,17 @@ test('goals: an app in use gets the three ready-made goals once, and a new famil
   delete old.goals;
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
-  assert.deepEqual([state.shop.set, state.goals.year], [21, 2027]);
+  assert.deepEqual([state.shop.set, state.goals.year], [22, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
-    ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess rating 1300', 'chess', true, 10],
+    ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
   ]);
   const v = goalsView(state, at(MON, '09:00'));
   assert.equal(v.title, 'My 2027 goals');
   assert.deepEqual(v.goals.map((g) => [g.done, g.next.text]), [
-    [0, 'Pick my three pieces with my teacher'], [1, 'Play five tunes from my book'], [0, 'Reach 850'],
+    [0, 'Pick my three pieces with my teacher'], [1, 'Play five tunes from my book'], [0, '100 puzzles and 20 games'],
   ]);
   assert.equal(goal(state, 'g-piano').steps[9].text, 'Pass my Grade 4 exam');
-  assert.equal(goal(state, 'g-chess').steps[9].text, 'Reach 1300');
+  assert.deepEqual(goal(state, 'g-chess').count, TENTHS);
   assert.deepEqual(news(state), [], 'what he could do already is not news');
   checkInvariants(state, at(MON, '09:00'));
   // Every device makes exactly the same, so two of them never disagree about it.
@@ -79,22 +87,23 @@ test('goals: a grown-up ticks a step, he is told once, and the next step is next
 
 test('goals: on a rating ladder one tick stands for the steps before it', () => {
   const state = started();
+  const id = rated(state);
   rules.markDelivered(state);
-  const steps = goal(state, 'g-chess').steps;
+  const steps = goal(state, id).steps;
   const at1000 = steps.find((s) => s.text === 'Reach 1000');
-  assert.equal(ok(tickStep(state, { goalId: 'g-chess', stepId: at1000.id, now: at(TUE) })).ticked, 4);
-  assert.deepEqual([seen(state, 'g-chess').done, seen(state, 'g-chess').next.text], [4, 'Reach 1050']);
+  assert.equal(ok(tickStep(state, { goalId: id, stepId: at1000.id, now: at(TUE) })).ticked, 4);
+  assert.deepEqual([seen(state, id).done, seen(state, id).next.text], [4, 'Reach 1050']);
   assert.deepEqual(news(state), ['Chess rating 1300: a step is done. Reach 1000'], 'one piece of news, not four');
   // Ticked too high by a slip of the finger: that step and the ones after it go back, and he is told the one that is true.
-  assert.equal(ok(untickStep(state, { goalId: 'g-chess', stepId: steps.find((s) => s.text === 'Reach 950').id, now: at(TUE, '12:01') })).unticked, 2);
-  assert.deepEqual([seen(state, 'g-chess').done, seen(state, 'g-chess').next.text], [2, 'Reach 950']);
+  assert.equal(ok(untickStep(state, { goalId: id, stepId: steps.find((s) => s.text === 'Reach 950').id, now: at(TUE, '12:01') })).unticked, 2);
+  assert.deepEqual([seen(state, id).done, seen(state, id).next.text], [2, 'Reach 950']);
   assert.deepEqual(news(state), ['Chess rating 1300: a step is done. Reach 900']);
   // Once he has seen it, taking ticks off tells him nothing new.
   ok(rules.markDelivered(state));
-  ok(untickStep(state, { goalId: 'g-chess', stepId: steps.find((s) => s.text === 'Reach 900').id, now: at(TUE, '12:05') }));
-  assert.deepEqual([seen(state, 'g-chess').done, news(state)], [1, []]);
-  ok(untickStep(state, { goalId: 'g-chess', stepId: steps[0].id, now: at(TUE, '12:06') }));
-  assert.deepEqual([seen(state, 'g-chess').done, news(state)], [0, []]);
+  ok(untickStep(state, { goalId: id, stepId: steps.find((s) => s.text === 'Reach 900').id, now: at(TUE, '12:05') }));
+  assert.deepEqual([seen(state, id).done, news(state)], [1, []]);
+  ok(untickStep(state, { goalId: id, stepId: steps[0].id, now: at(TUE, '12:06') }));
+  assert.deepEqual([seen(state, id).done, news(state)], [0, []]);
   // On an ordinary path each step stands for itself.
   ok(tickStep(state, { goalId: 'g-piano', stepId: 's5', now: at(TUE) }));
   assert.deepEqual([seen(state, 'g-piano').done, seen(state, 'g-piano').next.text], [1, 'Pick my three pieces with my teacher']);
@@ -116,16 +125,17 @@ test('goals: a tick taken back before he saw it is never told', () => {
 
 test('goals: the last step finishes the goal', () => {
   const state = started();
+  const id = rated(state);
   rules.markDelivered(state);
-  const steps = goal(state, 'g-chess').steps;
-  const res = ok(tickStep(state, { goalId: 'g-chess', stepId: steps[9].id, now: at(TUE) }));
+  const steps = goal(state, id).steps;
+  const res = ok(tickStep(state, { goalId: id, stepId: steps[9].id, now: at(TUE) }));
   assert.deepEqual([res.finished, res.ticked, res.next], [true, 10, null]);
-  const g = seen(state, 'g-chess');
+  const g = seen(state, id);
   assert.deepEqual([g.finished, g.done, g.total, g.next], [true, 10, 10, null]);
   assert.deepEqual(news(state), ['Chess rating 1300: every step is done! Reach 1300']);
   // One more step, and there is something to do again.
-  ok(addStep(state, { goalId: 'g-chess', text: 'Reach 1350' }));
-  assert.deepEqual([seen(state, 'g-chess').finished, seen(state, 'g-chess').next.text, news(state)], [false, 'Reach 1350', []]);
+  ok(addStep(state, { goalId: id, text: 'Reach 1350' }));
+  assert.deepEqual([seen(state, id).finished, seen(state, id).next.text, news(state)], [false, 'Reach 1350', []]);
 });
 
 test('goals: a grown-up adds, renames, moves and removes steps', () => {
@@ -252,21 +262,157 @@ test('goals: his plan for a hard day is one sentence, his to pick or to write', 
   assert.deepEqual(rules.sanitize(clone(state), at(TUE)).state.goals.plan, { id: 'help' });
 });
 
-test('goals: the Lichess totals only grow, and start again with another name', () => {
+test('goals: the chess goal counts by itself what he solved and played this year', () => {
   const state = started();
+  rules.markDelivered(state);
+  const chess = () => seen(state, 'g-chess', at(WED));
+  assert.deepEqual(chess().meters.map((m) => [m.id, m.have, m.to, m.next, m.done]), [['puzzles', 0, 1000, 100, false], ['games', 0, 200, 20, false]]);
+  assert.deepEqual([chess().named, chess().next.text, chess().finished, chess().total], [false, '100 puzzles and 20 games', false, 0]);
+  assert.deepEqual([seen(state, 'g-piano').meters, countedIn(state, 2027)], [null, null]);
   ok(rules.saveSettings(state, { patch: { chess: 'Knight_Rider' }, now: at(MON) }));
-  assert.equal(seen(state, 'g-chess').lichess, null);
-  ok(setLichess(state, { names: ['Knight_Rider'], games: 40, puzzles: 310, now: at(TUE) }));
-  assert.deepEqual(seen(state, 'g-chess').lichess, { games: 40, puzzles: 310 });
-  ok(setLichess(state, { names: ['knight_rider'], games: 38, puzzles: 320, now: at(WED) }));
-  assert.deepEqual([seen(state, 'g-chess').lichess, state.goals.lichess.on], [{ games: 40, puzzles: 320 }, WED]);
-  for (const args of [{ names: [], games: 1, puzzles: 1 }, { names: ['a_b'], games: -1, puzzles: 1 }, { names: ['a_b'], games: 1, puzzles: 'lots' }]) bad(setLichess(state, { ...args, now: at(WED) }), 'bad-totals');
-  assert.deepEqual([seen(state, 'g-piano').lichess, seen(state, 'g-violin').lichess], [null, null], 'only beside the chess goal');
+  // Lichess tells about the last seven days: those of last year are not in this year's count.
+  const days = { '2026-12-30': { games: 3, solved: 50 }, '2027-01-02': { games: 2, solved: 40 }, [MON]: { games: 1, solved: 25 } };
+  assert.equal(countsChange(state, ['knight_rider'], days), true);
+  assert.deepEqual([ok(countLichess(state, { names: ['knight_rider'], byDay: days, now: at(TUE) })).changed, chess().named], [true, true]);
+  assert.deepEqual(chess().meters.map((m) => [m.have, m.next]), [[65, 100], [3, 20]]);
+  assert.deepEqual(news(state), [], 'no tenth is passed yet');
+  // Asked again: nothing is counted twice, and nothing is saved.
+  assert.equal(countsChange(state, ['KNIGHT_RIDER'], days), false);
+  const again = ok(countLichess(state, { names: ['knight_rider'], byDay: days, now: at(TUE, '13:00') }));
+  assert.deepEqual([again.changed, again.told], [false, 0]);
+  // A day's numbers only grow; and of two tenths passed at once he is told the higher one.
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 1, solved: 20 }, [TUE]: { games: 4, solved: 180 } }, now: at(TUE, '18:00') }));
+  assert.deepEqual(chess().meters.map((m) => [m.have, m.next]), [[245, 300], [7, 20]]);
+  assert.deepEqual([news(state), chess().next.text], [['Chess: puzzles and games: 200 puzzles solved!'], '300 puzzles and 20 games']);
+  ok(rules.markDelivered(state));
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [WED]: { games: 13, solved: 0 } }, now: at(WED, '18:00') }));
+  assert.deepEqual(news(state), ['Chess: puzzles and games: 20 games played!']);
+  assert.deepEqual(rules.history(state).filter((x) => /puzzles|games played/.test(x.text)), [], 'his coin history is about coins');
+  assert.deepEqual(rules.wallet(state), rules.wallet(started()), 'counting pays no coins');
+  for (const args of [{ names: [], byDay: days }, { names: ['a_b'] }, { names: ['a_b'], byDay: 7 }]) bad(countLichess(state, { ...args, now: at(WED) }), 'bad-count');
+  // Another name in Settings: those numbers were somebody else's, so it starts again, and nothing old is told twice.
   ok(rules.saveSettings(state, { patch: { chess: 'other_name' }, now: at(WED) }));
-  assert.equal(seen(state, 'g-chess').lichess, null, 'these were somebody else');
-  ok(setLichess(state, { names: ['other_name'], games: 3, puzzles: 5, now: at(WED) }));
-  assert.deepEqual(seen(state, 'g-chess').lichess, { games: 3, puzzles: 5 });
+  assert.deepEqual(chess().meters.map((m) => m.have), [0, 0]);
+  ok(rules.markDelivered(state));
+  ok(countLichess(state, { names: ['other_name'], byDay: { [WED]: { games: 1, solved: 120 } }, now: at(WED, '19:00') }));
+  assert.deepEqual([chess().meters.map((m) => m.have), news(state)], [[120, 1], []]);
+  checkInvariants(state, at(WED, '19:01'));
   assert.deepEqual(rules.sanitize(clone(state), at(WED)).notes, []);
+});
+
+test('goals: both numbers reached finishes the chess goal, and a grown-up can change the numbers', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  rules.markDelivered(state);
+  for (const count of [{ puzzles: 40, games: 100 }, { puzzles: 105, games: 100 }, { puzzles: 100 }, { puzzles: 100, games: 5 }, { puzzles: 30000, games: 100 }, { puzzles: '100', games: 100 }, null]) {
+    bad(saveGoal(state, { goalId: 'g-chess', patch: { count }, now: at(TUE) }), 'bad-number');
+  }
+  bad(saveGoal(state, { goalId: 'g-piano', patch: { count: { puzzles: 100, games: 10 } }, now: at(TUE) }), 'no-count');
+  ok(saveGoal(state, { goalId: 'g-chess', patch: { count: { puzzles: 100, games: 10 } }, now: at(TUE) }));
+  assert.deepEqual([seen(state, 'g-chess').meters.map((m) => [m.to, m.next]), seen(state, 'g-chess').next.text], [[[100, 10], [10, 1]], '10 puzzles and 1 game']);
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 10, solved: 99 } }, now: at(TUE) }));
+  let g = seen(state, 'g-chess');
+  assert.deepEqual([g.meters.map((m) => [m.have, m.next, m.done]), g.next.text, g.finished], [[[99, 100, false], [10, null, true]], '100 puzzles', false]);
+  assert.deepEqual(news(state), ['Chess: puzzles and games: 90 puzzles solved!', 'Chess: puzzles and games: 10 games played. That is your whole number!']);
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [TUE]: { games: 0, solved: 5 } }, now: at(TUE, '19:00') }));
+  g = seen(state, 'g-chess');
+  assert.deepEqual([g.finished, g.next, g.meters.map((m) => m.done)], [true, null, [true, true]]);
+  assert.equal(news(state).pop(), 'Chess: puzzles and games: 100 puzzles solved. That is your whole number!');
+  // A higher number for the year: there is something to do again, and what he was told is not told twice.
+  ok(rules.markDelivered(state));
+  ok(saveGoal(state, { goalId: 'g-chess', patch: { count: { puzzles: 500, games: 10 } }, now: at(WED) }));
+  g = seen(state, 'g-chess');
+  assert.deepEqual([g.finished, g.next.text, news(state)], [false, '150 puzzles', []]);
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [WED]: { games: 0, solved: 50 } }, now: at(WED, '19:00') }));
+  assert.deepEqual(news(state), ['Chess: puzzles and games: 150 puzzles solved!']);
+  // It has no steps, so nothing about steps works on it.
+  for (const act of [addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep]) bad(act(state, { goalId: 'g-chess', stepId: 's1', text: 'A step', now: at(WED) }), 'counts');
+  // His plan for a hard day goes with it too.
+  assert.equal(planFor(state, 'chess'), null);
+  ok(setPlan(state, { id: 'mini' }));
+  assert.equal(planFor(state, 'chess'), PLANS[0].text);
+  checkInvariants(state, at(WED, '19:01'));
+});
+
+test('goals: a grown-up adds by hand what Lichess cannot know, or takes some away', () => {
+  const state = started();
+  rules.markDelivered(state);
+  const chess = () => seen(state, 'g-chess', at(TUE));
+  // With no Lichess name at all, the goal counts what is added by hand.
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'games', by: 3, now: at(TUE) })).have, 3);
+  assert.deepEqual(chess().meters.map((m) => [m.have, m.auto, m.by]), [[0, 0, 0], [3, 0, 3]]);
+  for (const by of [0, 1.5, '2', null, undefined, 10000, -10000]) bad(adjustCount(state, { goalId: 'g-chess', what: 'games', by, now: at(TUE) }), 'bad-number');
+  bad(adjustCount(state, { goalId: 'g-chess', what: 'coins', by: 1, now: at(TUE) }), 'no-count');
+  bad(adjustCount(state, { goalId: 'g-piano', what: 'games', by: 1, now: at(TUE) }), 'no-count');
+  bad(adjustCount(state, { goalId: 'g-chess', what: 'games', by: -4, now: at(TUE) }), 'too-few');
+  bad(adjustCount(state, { goalId: 'g-chess', what: 'puzzles', by: -1, now: at(TUE) }), 'too-few');
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'games', by: -3, now: at(TUE) })).have, 0);
+  // With Lichess: both together, and a tenth passed by hand is news like any other.
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 15, solved: 80 } }, now: at(TUE) }));
+  assert.deepEqual(news(state), []);
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'games', by: 6, now: at(TUE, '19:00') })).have, 21);
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'puzzles', by: 25, now: at(TUE, '19:01') })).have, 105);
+  assert.deepEqual(chess().meters.map((m) => [m.have, m.auto, m.by, m.next]), [[105, 80, 25, 200], [21, 15, 6, 40]]);
+  assert.deepEqual(news(state), ['Chess: puzzles and games: 20 games played!', 'Chess: puzzles and games: 100 puzzles solved!']);
+  // Too many were counted: taking some away tells him nothing, and what he was told is not told again later.
+  ok(rules.markDelivered(state));
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'games', by: -19, now: at(WED) })).have, 2);
+  assert.equal(ok(adjustCount(state, { goalId: 'g-chess', what: 'games', by: 19, now: at(WED) })).have, 21);
+  assert.deepEqual([news(state), chess().meters[1].by], [[], 6]);
+  assert.deepEqual(rules.wallet(state), rules.wallet(started()), 'no coins in it');
+  checkInvariants(state, at(WED));
+  assert.deepEqual([rules.sanitize(clone(state), at(WED)).notes, goal(rules.sanitize(clone(state), at(WED)).state, 'g-chess').count.games.by], [[], 6]);
+});
+
+test('goals: the chess goal that was a rating becomes the one that counts, once', () => {
+  // As the app made it on 1 January 2027: a rating in steps of 50. Two are ticked, and he has not been shown that yet.
+  const old = clone(started());
+  const chess = old.goals.list.find((g) => g.id === 'g-chess');
+  Object.assign(chess, { name: 'Chess rating 1300', ladder: true, steps: [850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300].map((n, i) => ({ id: `s${i + 1}`, text: `Reach ${n}`, order: i + 1, doneOn: null })) });
+  delete chess.count;
+  old.goals.lichess = { for: 'knight_rider', games: 40, puzzles: 310, on: MON };
+  old.shop.set = 21;
+  ok(tickStep(old, { goalId: 'g-chess', stepId: 's2', now: at(MON, '18:00') }));
+  assert.equal(news(old).length, 1);
+  const { state, notes } = rules.sanitize(clone(old), at(TUE));
+  assert.deepEqual(notes, []);
+  const g = goal(state, 'g-chess');
+  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [22, 'Chess: puzzles and games', false, [], TENTHS, null]);
+  assert.deepEqual([news(state), state.goals.list.map((x) => x.id)], [[], ['g-piano', 'g-violin', 'g-chess']], 'a rating he was going to be told about is not told');
+  assert.deepEqual(sharedOf(rules.sanitize(clone(old), at(WED)).state).goals, sharedOf(state).goals, 'the same on every device');
+  checkInvariants(state, at(TUE));
+  // One that a grown-up gave other steps stays as it is, and one that was taken off does not come back.
+  const edited = clone(old);
+  edited.goals.list.find((x) => x.id === 'g-chess').steps[0].text = 'Win a game at the club';
+  assert.deepEqual([goal(rules.sanitize(edited, at(TUE)).state, 'g-chess').ladder, goal(rules.sanitize(edited, at(TUE)).state, 'g-chess').count], [true, undefined]);
+  const gone = clone(old);
+  gone.goals.list = gone.goals.list.filter((x) => x.id !== 'g-chess');
+  assert.deepEqual(rules.sanitize(gone, at(TUE)).state.goals.list.map((x) => x.id), ['g-piano', 'g-violin']);
+  // An app that never had the goals gets the chess goal that counts straight away.
+  const older = clone(setup());
+  older.shop.set = 20;
+  delete older.goals;
+  assert.deepEqual(goal(rules.sanitize(older, at(TUE)).state, 'g-chess').count, TENTHS);
+});
+
+test('goals: the chess goal can be taken off and put back, and there is only ever one', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  bad(addCountGoal(state, { now: at(TUE) }), 'there');
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 2, solved: 250 } }, now: at(TUE) }));
+  ok(rules.markDelivered(state));
+  ok(removeGoal(state, { goalId: 'g-chess' }));
+  const back = ok(addCountGoal(state, { now: at(WED) })).goal;
+  assert.deepEqual([back.id, back.name, back.taskId, back.count, back.steps], ['g-chess', 'Chess: puzzles and games', 'chess', { puzzles: { to: 1000, told: 200, by: 0 }, games: { to: 200, told: 0, by: 0 } }, []]);
+  assert.deepEqual([news(state), seen(state, 'g-chess', at(WED)).meters.map((m) => m.have)], [[], [250, 2]], 'what he did before it came back counts, and is not news');
+  // Damaged numbers are put right, and a second goal that counts becomes an ordinary one.
+  const odd = clone(state);
+  odd.goals.list[2].count = { puzzles: { to: 7, told: 5000, by: 'some' }, games: 'many' };
+  odd.goals.list.push({ ...clone(odd.goals.list[2]), id: 'G0050', name: 'Twice' });
+  odd.goals.lichess.days = { [MON]: { g: 2, p: 250 }, soon: { g: 1, p: 1 }, [TUE]: { g: -1, p: 'lots' }, [WED]: 7 };
+  const put = rules.sanitize(odd, at(WED)).state;
+  assert.deepEqual([put.goals.list[2].count, put.goals.list[3].count, put.goals.lichess.days], [TENTHS, undefined, { [MON]: { g: 2, p: 250 } }]);
 });
 
 test('goals: a step ticked on the phone is news on the iPad, once', () => {
@@ -287,32 +433,46 @@ test('goals: a step ticked on the phone is news on the iPad, once', () => {
 });
 
 test('goals: what is changed on two devices at once all stays', () => {
-  const { cloud, devices: [ipad, phone] } = family(started());
+  const first = started();
+  ok(rules.saveSettings(first, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  rules.markDelivered(first);
+  const { cloud, devices: [ipad, phone] } = family(first);
   // The phone: a tick, a new step and a new name for a step. The iPad: his own goal, his plan, a new name for the goal.
+  // Both ask Lichess at different moments of the same days.
   ok(tickStep(phone.state, { goalId: 'g-piano', stepId: 's1', now: at(TUE, '19:00') }));
   const extra = ok(addStep(phone.state, { goalId: 'g-piano', text: 'Play for Grandma' })).step;
-  ok(saveStep(phone.state, { goalId: 'g-chess', stepId: 's1', text: 'Reach 875' }));
-  ok(setLichess(phone.state, { names: ['knight_rider'], games: 12, puzzles: 90, now: at(TUE, '19:00') }));
+  ok(saveStep(phone.state, { goalId: 'g-violin', stepId: 's4', text: 'Pick my pieces' }));
+  ok(countLichess(phone.state, { names: ['knight_rider'], byDay: { [MON]: { games: 2, solved: 30 }, [TUE]: { games: 1, solved: 80 } }, now: at(TUE, '19:00') }));
   const mine = ok(addGoal(ipad.state, { name: 'Learn to juggle', icon: '🤹', by: 'child', now: at(TUE, '17:00') })).goal;
   ok(setPlan(ipad.state, { id: 'best' }));
   ok(saveGoal(ipad.state, { goalId: 'g-piano', patch: { name: 'Piano: Grade 4' } }));
   ok(tickStep(ipad.state, { goalId: 'g-piano', stepId: 's2', now: at(TUE, '17:30') }));
-  ok(setLichess(ipad.state, { names: ['knight_rider'], games: 15, puzzles: 80, now: at(TUE, '17:00') }));
+  ok(countLichess(ipad.state, { names: ['knight_rider'], byDay: { [MON]: { games: 3, solved: 20 }, [TUE]: { games: 0, solved: 90 } }, now: at(TUE, '17:00') }));
   settle(cloud, [ipad, phone], at(TUE, '19:30'));
   assert.deepEqual(sharedOf(ipad.state).goals, sharedOf(phone.state).goals);
   for (const d of [ipad, phone]) {
     const piano = seen(d.state, 'g-piano');
     assert.deepEqual([piano.name, piano.done, piano.total, piano.steps[10].id], ['Piano: Grade 4', 2, 11, extra.id]);
-    assert.deepEqual([seen(d.state, 'g-chess').steps[0].text, planText(d.state), seen(d.state, mine.id).name], ['Reach 875', PLANS[1].text, 'Learn to juggle']);
-    assert.deepEqual([d.state.goals.lichess.games, d.state.goals.lichess.puzzles], [15, 90], 'the larger of each');
+    assert.deepEqual([seen(d.state, 'g-violin').steps[3].text, planText(d.state), seen(d.state, mine.id).name], ['Pick my pieces', PLANS[1].text, 'Learn to juggle']);
+    assert.deepEqual(d.state.goals.lichess.days, { [MON]: { g: 3, p: 30 }, [TUE]: { g: 1, p: 90 } }, 'for each day the larger number');
+    assert.deepEqual([seen(d.state, 'g-chess').meters.map((m) => m.have), goal(d.state, 'g-chess').count.puzzles.told], [[120, 4], 100]);
+    assert.deepEqual(news(d.state).filter((x) => /puzzles/.test(x)), ['Chess: puzzles and games: 100 puzzles solved!'], 'both noticed it, and it is told once');
     assert.deepEqual(goal(d.state, 'g-piano').steps.map((s) => s.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     checkInvariants(d.state, at(TUE, '19:31'), null, { shared: true });
   }
   // A goal taken off on one, while a step of another is ticked on the other.
   ok(removeGoal(phone.state, { goalId: mine.id }));
-  ok(tickStep(ipad.state, { goalId: 'g-chess', stepId: 's2', now: at(WED, '10:00') }));
+  ok(tickStep(ipad.state, { goalId: 'g-violin', stepId: 's2', now: at(WED, '10:00') }));
+  ok(saveGoal(phone.state, { goalId: 'g-chess', patch: { count: { puzzles: 500, games: 100 } }, now: at(WED, '10:00') }));
+  // Games at the club, added by hand on both: they add up, like coins.
+  ok(adjustCount(phone.state, { goalId: 'g-chess', what: 'games', by: 6, now: at(WED, '10:01') }));
+  ok(adjustCount(ipad.state, { goalId: 'g-chess', what: 'games', by: 4, now: at(WED, '10:02') }));
+  ok(adjustCount(ipad.state, { goalId: 'g-chess', what: 'games', by: -1, now: at(WED, '10:03') }));
   settle(cloud, [phone, ipad], at(WED, '10:05'));
-  for (const d of [ipad, phone]) assert.deepEqual([d.state.goals.list.map((g) => g.id), seen(d.state, 'g-chess').done], [['g-piano', 'g-violin', 'g-chess'], 2]);
+  for (const d of [ipad, phone]) {
+    assert.deepEqual([d.state.goals.list.map((g) => g.id), seen(d.state, 'g-violin').done], [['g-piano', 'g-violin', 'g-chess'], 2]);
+    assert.deepEqual(goal(d.state, 'g-chess').count, { puzzles: { to: 500, told: 100, by: 0 }, games: { to: 100, told: 10, by: 9 } });
+  }
   // Two devices that both had the update before they met agree from the start.
   const a = clone(setup());
   a.shop.set = 20;
@@ -330,7 +490,7 @@ test('goals: damaged goals are put right, and nothing else is lost', () => {
   odd.goals.list[0].steps.push({ id: 's1', text: 'Twice' }, { id: 's77', text: '' }, 7, { id: 'S0099', text: 'Kept', order: 'last', doneOn: 'yesterday' });
   Object.assign(odd.goals.list[1], { icon: 7, by: 'the cat', taskId: 'nowhere', ladder: 'yes', on: 'soon' });
   odd.goals.plan = { id: 'fly' };
-  odd.goals.lichess = { for: 'x', games: -2, puzzles: 1 };
+  odd.goals.lichess = { for: 'x', games: 40, puzzles: 310, on: MON };                    // as it was kept for one day in January 2027
   const { state: put, notes } = rules.sanitize(odd, at(TUE));
   assert.deepEqual(notes, ['A goal or a step that could not be read was left out.', 'The id counter was behind and was moved on.']);
   assert.deepEqual([put.goals.year, put.goals.list.map((g) => g.id), put.goals.plan, put.goals.lichess], [2027, ['g-piano', 'g-violin', 'g-chess'], null, null]);

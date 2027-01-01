@@ -105,7 +105,9 @@ const CHANGES = [
   ['an opening of the app', (s) => ok(rules.countOpen(s, { now: NOW })), (s) => s.opens[TUE]],
   ['a useful one', (s) => ok(rules.countOpen(s, { useful: true, now: NOW })), (s) => s.useful[TUE]],
   ['a step of a goal that is done', (s) => ok(goals.tickStep(s, { goalId: 'g-piano', stepId: 's1', now: NOW })), (s) => [goal(s, 'g-piano').steps[0].doneOn, rules.delivery(s).items.map((x) => x.text)]],
-  ['a rating he has reached', (s) => ok(goals.tickStep(s, { goalId: 'g-chess', stepId: 's3', now: NOW })), (s) => goal(s, 'g-chess').steps.map((x) => x.doneOn)],
+  ['puzzles and games counted from Lichess', (s) => ok(goals.countLichess(s, { names: ['knight_rider'], byDay: { [MON]: { games: 3, solved: 40 } }, now: NOW })), (s) => s.goals.lichess && s.goals.lichess.days],
+  ['the numbers of the chess goal', (s) => ok(goals.saveGoal(s, { goalId: 'g-chess', patch: { count: { puzzles: 500, games: 150 } }, now: NOW })), (s) => [goal(s, 'g-chess').count.puzzles.to, goal(s, 'g-chess').count.games.to]],
+  ['games added by hand', (s) => ok(goals.adjustCount(s, { goalId: 'g-chess', what: 'games', by: 22, now: NOW })), (s) => [goal(s, 'g-chess').count.games.by, goal(s, 'g-chess').count.games.told, rules.delivery(s).items.map((x) => x.text)]],
   ['a tick on a step taken back', (s) => ok(goals.untickStep(s, { goalId: 'g-violin', stepId: 's1' })), (s) => goal(s, 'g-violin').steps[0].doneOn],
   ['a new step', (s) => ok(goals.addStep(s, { goalId: 'g-piano', text: 'Play for Grandma' })), (s) => goal(s, 'g-piano').steps.map((x) => x.text)],
   ['other words for a step', (s) => ok(goals.saveStep(s, { goalId: 'g-piano', stepId: 's2', text: 'Minuet: all the notes' })), (s) => goal(s, 'g-piano').steps[1].text],
@@ -115,7 +117,6 @@ const CHANGES = [
   ['a goal with another name and task', (s) => ok(goals.saveGoal(s, { goalId: s.goals.list[3].id, patch: { name: 'Ride without stabilisers', taskId: 'play' } })), (s) => [s.goals.list[3].name, s.goals.list[3].taskId]],
   ['a goal taken off', (s) => ok(goals.removeGoal(s, { goalId: 'g-violin' })), (s) => s.goals.list.map((g) => g.id)],
   ['his plan for a hard day', (s) => ok(goals.setPlan(s, { id: 'own', text: 'If I am tired, then I play one piece.' })), (s) => goals.planText(s)],
-  ['his games and puzzles on Lichess', (s) => ok(goals.setLichess(s, { names: ['knight_rider'], games: 12, puzzles: 90, now: NOW })), (s) => s.goals.lichess],
 ];
 
 for (const [what, change, look] of CHANGES) {

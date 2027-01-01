@@ -21,19 +21,54 @@ test('names: up to four, each once, nothing that is not a name', () => {
   for (const text of ['a', '../admin', 'sam?x=1', 'https://lichess.org/@/sam', 'a1 b1 c1 d1 e1', 'x'.repeat(31)]) assert.equal(chess.namesOf(text), null, text);
 });
 
-test('the totals of his page: rapid and classical games, and puzzles, of all his names together', async () => {
-  assert.deepEqual(chess.totalsOf({ perfs: { rapid: { games: 40 }, classical: { games: 2 }, bullet: { games: 900 }, puzzle: { games: 310, rating: 1500 }, storm: { runs: 4 } } }), { games: 42, puzzles: 310 });
-  for (const odd of [null, {}, { perfs: 'none' }, { perfs: { rapid: { games: -3 }, puzzle: { games: 'many' } } }]) assert.deepEqual(chess.totalsOf(odd), { games: 0, puzzles: 0 });
-  const pages = { sam: { perfs: { rapid: { games: 5 }, puzzle: { games: 20 } } }, sam2: { perfs: { classical: { games: 1 }, puzzle: { games: 7 } } } };
+test('puzzles he solved, by day: one he got wrong does not count', () => {
+  const day = (d, puzzles, games) => ({ interval: { start: utc(d), end: utc(d) + 864e5 }, ...(puzzles ? { puzzles: { score: puzzles } } : {}), ...(games ? { games } : {}) });
+  const list = [day(MON, { win: 12, loss: 5, draw: 0 }, { rapid: one }), day(TUE, { win: 0, loss: 3, draw: 0 }), day(WED, null, { blitz: one }), { interval: { start: utc(WED) }, puzzles: {} }, null];
+  assert.deepEqual(chess.solvedByDay(list), { [MON]: 12 });
+  assert.deepEqual(chess.solvedByDay('nonsense'), {});
+});
+
+test('what all his names did on each day, together', async () => {
+  const day = (d, win, games) => ({ interval: { start: utc(d), end: utc(d) + 864e5 }, ...(win ? { puzzles: { score: { win, loss: 1, draw: 0 } } } : {}), ...(games ? { games } : {}) });
+  const pages = { sam: [day(MON, 10, { rapid: one }), day(TUE, 4)], sam2: [day(MON, 2, { classical: { win: 0, loss: 2, draw: 0 } }), day(WED, 0, { rapid: one, bullet: one })] };
   const asked = [];
   const fetch = async (url) => {
     asked.push(url);
-    const name = url.split('/').pop();
+    const name = /user\/([^/]+)\//.exec(url)[1];
     return pages[name] ? { ok: true, status: 200, json: async () => pages[name] } : { ok: false, status: 404 };
   };
-  assert.deepEqual(await chess.fetchTotals(['sam', 'sam2', 'nobody'], fetch), { games: 6, puzzles: 27 });
-  assert.deepEqual(asked, ['https://lichess.org/api/user/sam', 'https://lichess.org/api/user/sam2', 'https://lichess.org/api/user/nobody'], 'one at a time, and nothing but the name is sent');
-  await assert.rejects(chess.fetchTotals(['sam'], async () => ({ ok: false, status: 503 })));
+  assert.deepEqual(await chess.fetchDays(['sam', 'sam2', 'nobody'], fetch), { [MON]: { games: 3, solved: 12 }, [TUE]: { games: 0, solved: 4 }, [WED]: { games: 1, solved: 0 } });
+  assert.deepEqual(await chess.fetchGames(['sam', 'sam2'], fetch), { [MON]: 3, [WED]: 1 }, 'a day with puzzles only has no game');
+  assert.ok(asked.every((u) => /^https:\/\/lichess\.org\/api\/user\/[a-z0-9]+\/activity$/.test(u)), 'one page for each name, and nothing but the name is sent');
+  await assert.rejects(chess.fetchDays(['sam'], async () => ({ ok: false, status: 503 })));
+});
+
+test('the watch: while a goal counts, every look is passed on, and it keeps looking now and then', async () => {
+  const real = Date.now;
+  let clock = 1e12;
+  Date.now = () => clock;
+  try {
+    const counted = [];
+    const got = [];
+    let count = true;
+    let asked = 0;
+    const activity = [{ interval: { start: utc(TUE), end: utc(TUE) + 864e5 }, puzzles: { score: { win: 7, loss: 2, draw: 0 } } }];
+    const watch = chess.watchChess({
+      get: () => ({ names: ['sam'], from: MON, need: () => false, count }), played: (days) => got.push(days), counted: (days) => counted.push(days),
+      now: () => at(WED, '16:00'), fetch: async () => { asked += 1; return { ok: true, status: 200, json: async () => activity }; },
+    });
+    assert.deepEqual(await watch.look(), {}, 'no game, but a look');
+    assert.deepEqual([counted, got, asked], [[{ [TUE]: { games: 0, solved: 7 } }], [], 1], 'puzzles tick no card');
+    clock += 14 * 60 * 1000;
+    assert.equal(await watch.look(), null, 'not every minute');
+    clock += 2 * 60 * 1000;
+    await watch.look();
+    assert.equal(asked, 2, 'again after a quarter of an hour');
+    // With no goal that counts, and no card to tick, it asks nothing at all.
+    count = false;
+    clock += 5 * 60 * 60 * 1000;
+    assert.deepEqual([await watch.look(), asked, counted.length], [null, 2, 2]);
+  } finally { Date.now = real; }
 });
 
 test('only rapid and classical games count, by day', () => {

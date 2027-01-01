@@ -1268,6 +1268,15 @@
 .gl-step__tag {
   flex: none;
 }
+.gl-meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gl-meter__label {
+  margin-bottom: var(--s-1);
+  font-weight: 600;
+}
 .gl-plancard__title {
   font-size: var(--fs-l);
   font-weight: 600;

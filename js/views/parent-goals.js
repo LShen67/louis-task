@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import {
-  goalsView, addGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, MAX_STEPS,
+  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, MAX_STEPS, COUNTED,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
 import { formError, item } from './pinpad.js';
@@ -28,6 +28,12 @@ function taskOptions(app) {
 /** Name, picture and the task that is counted beside it: for a new goal, or one that is there. */
 function openGoal(app, goal) {
   const d = { name: goal ? goal.name : '', icon: goal ? goal.icon : PICTURES[0], taskId: goal ? goal.taskId || '' : '' };
+  // A goal that counts by itself has a number for the year in place of steps.
+  const numbers = goal && goal.meters ? goal.meters.map((m) => {
+    const limits = COUNTED.find((c) => c.id === m.id);
+    const input = ui.textInput({ value: m.to, type: 'number', inputMode: 'numeric', min: limits.min, max: limits.max, step: 10, id: 'goal-count-' + m.id });
+    return { id: m.id, input, field: ui.field(`${m.label} this year`, input, { hint: `He is told at every tenth of it. From ${ui.fmt(limits.min)} to ${ui.fmt(limits.max)}, in steps of 10.` }) };
+  }) : [];
   const err = formError('goal-error');
   const name = ui.textInput({ value: d.name, maxLength: LIMITS.goalName, id: 'goal-name', placeholder: 'Swim 25 metres', onInput: (v) => { d.name = v; } });
   const pictures = [d.icon].concat(PICTURES.filter((e) => e !== d.icon), EMOJI.filter((e) => e !== d.icon && !PICTURES.includes(e)));
@@ -35,6 +41,7 @@ function openGoal(app, goal) {
     title: goal ? 'Change this goal' : 'Add a goal', parent: true,
     body: [
       ui.field('Name', name),
+      numbers.map((n) => n.field),
       ui.field('Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app), onChange: (v) => { d.taskId = v; } }),
         { hint: 'He sees "34 times this year" under the goal. It counts by itself.' }),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Picture'), ui.pickGrid({ label: 'Picture', value: d.icon, options: pictures, onChange: (v) => { d.icon = v; } })),
@@ -46,7 +53,10 @@ function openGoal(app, goal) {
         onClick: () => {
           err.clear();
           const result = app.commit((state) => (goal
-            ? saveGoal(state, { goalId: goal.id, patch: { name: d.name, icon: d.icon, taskId: d.taskId || null } })
+            ? saveGoal(state, {
+              goalId: goal.id, now: app.now(),
+              patch: { name: d.name, icon: d.icon, taskId: d.taskId || null, ...(numbers.length ? { count: Object.fromEntries(numbers.map((n) => [n.id, Number(n.input.value)])) } : {}) },
+            })
             : addGoal(state, { name: d.name, icon: d.icon, taskId: d.taskId || null, by: 'parent', now: app.now() })));
           if (!result.ok) {
             err.show(result.message);
@@ -105,6 +115,41 @@ function openStep(app, goal, step) {
   });
 }
 
+/** What Lichess cannot know: games at a club, puzzles from a book. Or a number that is too high. */
+function openAdjust(app, goal, m) {
+  let taking = false;
+  const err = formError('count-error');
+  const input = ui.textInput({ value: 1, type: 'number', inputMode: 'numeric', min: 1, max: 9999, step: 1, id: 'count-by' });
+  ui.sheet({
+    title: `${m.label}: change by hand`, parent: true,
+    body: [
+      h('p', null, m.id === 'games'
+        ? 'For games he played away from Lichess: at a club, in a tournament, at home.'
+        : 'For puzzles he solved away from Lichess: in a book, in a lesson.'),
+      ui.segmented({ label: 'Add or take away', value: 'add', options: [{ value: 'add', label: 'Add' }, { value: 'take', label: 'Take away' }], onChange: (v) => { taking = v === 'take'; } }),
+      ui.field('How many', input, { hint: `Counted now: ${ui.fmt(m.have)} (${ui.fmt(m.auto)} from Lichess).` }),
+      err.el,
+    ],
+    actions: [
+      {
+        label: 'Save', id: 'count-save',
+        onClick: () => {
+          err.clear();
+          const n = Number(input.value);
+          const result = app.commit((state) => adjustCount(state, { goalId: goal.id, what: m.id, by: taking ? -n : n, now: app.now() }));
+          if (!result.ok) {
+            err.show(result.message);
+            return false;
+          }
+          app.toast(`${m.label}: ${ui.fmt(result.have)} now.`);
+          return true;
+        },
+      },
+      { label: 'Cancel', kind: 'ghost', id: 'count-cancel' },
+    ],
+  });
+}
+
 function stepRow(app, goal, step) {
   const done = !!step.doneOn;
   const box = h('button.pa-goalstep__box', {
@@ -132,13 +177,24 @@ function goalCard(app, goal) {
   const card = ui.card({ class: 'pa-goal', id: 'goal-' + goal.id });
   card.append(item({
     icon: goal.icon, title: goal.name,
-    sub: goal.total ? `${goal.done} of ${goal.total} steps done` : 'No steps yet',
+    sub: goal.meters ? 'Counts by itself' : goal.total ? `${goal.done} of ${goal.total} steps done` : 'No steps yet',
     tags: [
       goal.by === 'child' ? h('span.tag.tag--line', null, 'He chose this one') : null,
       goal.taskName ? h('span.tag.tag--line', null, `Counts: ${goal.taskName}`) : null,
     ],
     actions: [ui.button('Change', { kind: 'ghost', small: true, id: 'goal-edit-' + goal.id, label: `Change the goal: ${goal.name}`, onClick: () => openGoal(app, goal) })],
   }));
+  if (goal.meters) {
+    card.append(
+      h('ul.pa-goalsteps', null, goal.meters.map((m) => h('li.pa-goalstep', { dataset: { meter: m.id } },
+        h('span.pa-goalstep__main', null,
+          h('span.pa-goalstep__text', null, `${m.label}: ${ui.fmt(m.have)} of ${ui.fmt(m.to)} this year`),
+          h('span.pa-goalstep__sub', null, `${ui.fmt(m.auto)} from Lichess${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}`)),
+        ui.button('Change by hand', { kind: 'link', id: `count-by-${goal.id}-${m.id}`, label: `${m.label}: change by hand`, onClick: () => openAdjust(app, goal, m) })))),
+      h('p.muted.small', null, 'This goal has no steps to tick. The app adds up what his public Lichess page shows for each day: puzzles he solved (one he got wrong does not count), and rapid and classical games. What he does elsewhere you add by hand. He is told at every tenth of each number.'),
+      goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
+    return card;
+  }
   if (goal.total) card.append(h('ol.pa-goalsteps', null, goal.steps.map((s) => stepRow(app, goal, s))));
   if (goal.ladder) card.append(h('p.muted.small', null, 'Ticking a step here also ticks the ones before it.'));
   card.append(h('div', null, goal.total < MAX_STEPS
@@ -155,6 +211,7 @@ export function render(app, root) {
   body.append(ui.card({ id: 'goals-how' },
     h('p', null, 'Each goal is a path of small steps. Tick a step when it is done, for example after a lesson. ', name, ' sees only the next step on Today, and is told when you tick one.'),
     h('p.muted.small', null, 'Steps pay no coins: seeing the path fill up is the reward. The steps are suggestions, so change them to what the teacher says.')));
+  const counting = v.goals.some((g) => g.meters);
 
   const list = h('div.pa-goals', null, v.goals.map((g) => goalCard(app, g)));
   if (v.goals.length) body.append(list);
@@ -166,5 +223,12 @@ export function render(app, root) {
 
   body.append(h('div.btn-row', null,
     v.canAdd ? ui.button('Add a goal', { icon: ui.icon('plus'), id: 'goals-add', onClick: () => openGoal(app, null) }) : h('p.muted.small', null, 'Six goals are the most.'),
+    v.canAdd && !counting ? ui.button('Add the chess goal that counts by itself', {
+      kind: 'ghost', icon: '♟️', id: 'goals-add-count',
+      onClick: () => {
+        const result = app.commit((state) => addCountGoal(state, { now: app.now() }));
+        app.toast(result.ok ? 'Added. It counts his puzzles and games on Lichess.' : result.message);
+      },
+    }) : null,
     ui.button('Back to Home', { kind: 'ghost', href: '#/parent', id: 'goals-back' })));
 }

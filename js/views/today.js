@@ -171,7 +171,13 @@ function goalsNode(app, now) {
       ui.h('span.td-goals__icon.emoji', null, g.icon),
       ui.h('span.td-goals__main', null,
         ui.h('span.td-goals__next', null, g.next.text),
-        ui.h('span.td-goals__sub', null, `${g.name}: step ${g.done + 1} of ${g.total}`))))));
+        ui.h('span.td-goals__sub', null, g.meters ? soFar(g) : `${g.name}: step ${g.done + 1} of ${g.total}`))))));
+}
+
+/** A goal that counts by itself: what he has so far, and never a zero. */
+function soFar(goal) {
+  const parts = goal.meters.filter((m) => m.have > 0).map((m) => ui.plural(m.have, m.one));
+  return parts.length ? `So far: ${parts.join(' and ')}` : goal.name;
 }
 
 // ---------------------------------------------------------------------------

@@ -21,7 +21,7 @@ import {
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
-import { cleanGoals, seedGoals, goalOfKey } from './goals.js';
+import { cleanGoals, seedGoals, chessCounts, goalOfKey } from './goals.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 import { namesOf } from './chess.js';
 
@@ -85,6 +85,8 @@ const EMPTY_DAY = Object.freeze({ ticks: Object.freeze({}), skips: Object.freeze
 const KIND_IDS = ['must', 'fun', 'focus'];
 const BLOCK_IDS = ['morning', 'afternoon', 'evening', 'any'];
 const LEDGER_TYPES = ['earn', 'bonus', 'gift', 'spend', 'refund', 'undo', 'correction', 'note', 'pot'];
+/** Notes about his goals for the year (goals.js): a step that is done, a goal that is finished, a count that was reached. */
+const GOAL_NOTES = ['step', 'goal', 'count'];
 
 // ---------------------------------------------------------------------------------------------------------------
 // The app day
@@ -1730,9 +1732,10 @@ function entryLine(state, e) {
   if (e.type === 'correction') {
     return { icon: '✏️', kind: 'correction', text: `Grown-up correction: ${name}. ${e.reason || 'Changed by a grown-up'}` };
   }
-  if (e.type === 'note' && (e.sub === 'step' || e.sub === 'goal')) {
+  if (e.type === 'note' && GOAL_NOTES.includes(e.sub)) {
     const goal = goalOfKey(state, e.key);
     const what = e.reason ? ` ${e.reason}` : '';
+    if (e.sub === 'count') return { icon: goal ? goal.icon : '🎯', kind: 'goal', text: `${e.name || 'My goal'}:${what}!` };
     return { icon: goal ? goal.icon : '🎯', kind: 'goal', text: e.sub === 'goal' ? `${e.name || 'My goal'}: every step is done!${what}` : `${e.name || 'My goal'}: a step is done.${what}` };
   }
   if (e.type === 'note') {
@@ -1753,7 +1756,7 @@ export function history(state, { limit } = {}) {
   const out = [];
   for (let i = state.ledger.length - 1; i >= 0 && out.length < max; i -= 1) {
     const e = state.ledger[i];
-    if (e.hidden || e.type === 'undo' || (e.type === 'note' && (e.sub === 'step' || e.sub === 'goal'))) continue;      // a step of a goal is not about coins
+    if (e.hidden || e.type === 'undo' || (e.type === 'note' && GOAL_NOTES.includes(e.sub))) continue;      // a step of a goal is not about coins
     const line = entryLine(state, e);
     out.push({ id: e.id, at: e.at, day: e.day, icon: line.icon, text: line.text, amount: e.amount, type: e.type, sub: e.sub || null });
   }
@@ -1780,8 +1783,14 @@ export function delivery(state) {
   const items = [];
   const events = [];
   let coins = 0;
+  const told = new Set();
   for (const e of state.ledger) {
     if (!e.away || e.hidden || (seqOf(e.id) <= since && !late.has(e.id))) continue;
+    // Two devices that both noticed the same step or the same count tell it once.
+    if (e.type === 'note' && GOAL_NOTES.includes(e.sub) && e.key) {
+      if (told.has(e.key)) continue;
+      told.add(e.key);
+    }
     const line = entryLine(state, e);
     let text = line.text;
     if (e.type === 'note' && e.sub === 'notYet') {
@@ -2898,6 +2907,7 @@ export function sanitize(input, now) {
   const goals = cleanGoals(s.goals, { hasTask: (id) => taskById.has(id), note, today: m.lastSeenDay });
   s.goals = goals.goals;
   if (from < 21 && m.setupDone) seedGoals(s);          // an app in use when they came in starts with the three ready-made ones
+  if (from < 22) chessCounts(s);                       // the ready-made chess goal was a rating for a few days: now it counts by itself
 
   // ---- how often he opened the app ----
   for (const key of ['opens', 'useful']) {

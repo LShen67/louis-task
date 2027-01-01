@@ -21,10 +21,16 @@ export function countWords(goal) {
   const t = goal.times;
   if (t && t.year > 0) lines.push(`${goal.taskName}: ${timesWords(t.year)} this year${t.week > 0 ? `, ${timesWords(t.week)} this week` : ''}.`);
   else if (t) lines.push(`Every time you tick "${goal.taskName}", it is counted here.`);
-  const l = goal.lichess;
-  const parts = l ? [l.games > 0 && ui.plural(l.games, 'game'), l.puzzles > 0 && ui.plural(l.puzzles, 'puzzle')].filter(Boolean) : [];
-  if (parts.length) lines.push(`On Lichess so far: ${parts.join(' and ')}.`);
   return lines;
+}
+
+/** One number of a goal that counts by itself, as a bar. Never a zero: before the first one it says what comes first. */
+function meterNode(goal, m) {
+  const text = m.done ? `${ui.plural(m.to, m.one)} ${m.did}. You reached your number!`
+    : m.have > 0 ? `${ui.fmt(m.have)} of ${ui.fmt(m.to)}. Next: ${ui.fmt(m.next)}.` : `The first ${ui.plural(m.next, m.one)} come next.`;
+  return h('div.gl-meter', { id: `gl-meter-${goal.id}-${m.id}`, dataset: { meter: m.id, have: String(m.have) } },
+    h('p.gl-meter__label', null, m.label),
+    ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }));
 }
 
 function stepNode(step, n) {
@@ -48,8 +54,14 @@ function goalCard(app, goal) {
     goal.total ? h('span.gl-goal__count', { 'aria-label': goal.done ? `${goal.done} of ${goal.total} steps done` : ui.plural(goal.total, 'step') },
       goal.done ? `${goal.done} of ${goal.total}` : ui.plural(goal.total, 'step')) : null));
   if (goal.by === 'child') card.append(h('p.gl-goal__own', null, h('span.tag.tag--line', null, 'My own goal')));
-  if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), ' Every step is done. You did it!'));
-  if (goal.total) {
+  if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), goal.meters ? ' You reached both numbers. You did it!' : ' Every step is done. You did it!'));
+  if (goal.meters) {
+    // This goal counts by itself: what he solves and plays on Lichess.
+    card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m))));
+    card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
+      ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
+      : 'A grown-up adds these for you. With your Lichess name in Settings, the app counts by itself.'));
+  } else if (goal.total) {
     card.append(h('ol.gl-steps', { 'aria-label': 'Steps' }, goal.steps.map((s, i) => stepNode(s, i + 1))));
   } else {
     card.append(h('p.gl-goal__empty', null, 'A grown-up will help you pick the first steps.'));

@@ -247,12 +247,26 @@ function joinGoals(b, m, t) {
   const [mine, theirs] = [m || {}, t || {}];
   const steps = (x, y, z) => list(x ? x.steps : undefined, y.steps, z.steps, fields)
     .sort((p, q) => (p.order - q.order) || (p.id < q.id ? -1 : 1)).map((s, i) => ({ ...s, order: i + 1 }));
+  // A goal that counts by itself: what he has been told about is never told again.
+  const count = (x, y, z) => Object.fromEntries(Object.keys(z.count).map((k) => {
+    const [b2, m2, t2] = [x && x.count && x.count[k], y.count[k] || z.count[k], z.count[k]];
+    const to = pick(b2 ? b2.to : undefined, m2.to, t2.to);
+    // What was added by hand on each device since they last agreed is added up, like coins.
+    const [mine2, theirs2] = [m2.by || 0, t2.by || 0];
+    const by = b2 ? (b2.by || 0) + (mine2 - (b2.by || 0)) + (theirs2 - (b2.by || 0)) : (theirs2 || mine2);
+    return [k, { to, told: Math.min(to, Math.max(m2.told || 0, t2.told || 0)), by }];
+  }));
   const out = {
     ...fields(old, mine, theirs),
-    list: list(old.list, mine.list, theirs.list, (x, y, z) => ({ ...fields(x, y, z), steps: steps(x, y, z) })).slice(0, MAX_GOALS),
+    list: list(old.list, mine.list, theirs.list, (x, y, z) => ({ ...fields(x, y, z), steps: steps(x, y, z), ...(y.count && z.count ? { count: count(x, y, z) } : {}) })).slice(0, MAX_GOALS),
   };
+  // What Lichess said about a day only grows, so the larger number of each day is the right one.
   const [a, c] = [mine.lichess, theirs.lichess];
-  if (a && c && a.for === c.for) out.lichess = { for: a.for, games: Math.max(a.games, c.games), puzzles: Math.max(a.puzzles, c.puzzles), on: a.on > c.on ? a.on : c.on };
+  if (a && c && a.for === c.for) {
+    const days = { ...c.days };
+    for (const [day, n] of Object.entries(a.days)) days[day] = { g: Math.max(n.g, (days[day] || {}).g || 0), p: Math.max(n.p, (days[day] || {}).p || 0) };
+    out.lichess = { for: a.for, days, on: a.on > c.on ? a.on : c.on };
+  }
   return out;
 }
 
