@@ -19,7 +19,7 @@ to the home screen of a tablet, phone or Chromebook.
   card on Today shows him what half of his coins would grow to in 1 week and in 1 year.
 - **Goals for the year.** Each goal (a music grade, one he chooses himself) is a path of about ten small steps. A grown-up
   ticks a step when it is done; he sees only the next one on Today. The chess goal counts by itself: puzzles solved and games played on Lichess,
-  towards a round number for the year that comes from a pace a day (9,000 puzzles and 350 games to start with: about 25 puzzles and 1 game a day). He picks his own puzzles a day: 25, 30 or 35. A grown-up can add by hand what he did elsewhere.
+  towards a round number for the year that comes from a pace a day (9,000 puzzles and 350 games to start with: about 25 puzzles and 1 game a day). He picks his own puzzles a day: 25, 30 or 35, and can type how many he solved today. A grown-up can add by hand what he did elsewhere.
   The swimming goal counts how often he ticks the card "Go swimming": twice a week, about 100 in the year.
   Every number has a week of its own, he can say "I did my next step" for a grown-up to confirm, a grown-up can add a few
   words to a step that is done, and once a month he is told what he did in the month before. Practising for a goal with steps has his own number for

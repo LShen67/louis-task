@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { goalsView, addGoal, removeGoal, setPlan, pickPace, pickWeekly, claimStep, monthView, weekCheers, cheered } from '../goals.js';
+import { goalsView, addGoal, removeGoal, setPlan, pickPace, pickWeekly, claimStep, monthView, weekCheers, cheered, typePuzzles, MOST_TYPED } from '../goals.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -44,6 +44,9 @@ function meterNode(goal, m, app) {
     ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }),
     m.week && !m.done && weekLine(goal, m) ? h('p.gl-meter__week', { id: mine ? `gl-week-${goal.id}` : `gl-week-${goal.id}-${m.id}` }, weekLine(goal, m)) : null,
     // How many a day is his own choice, also when he has reached his number: then he can pick a bigger one.
+    m.id === 'puzzles' && app ? h('div.gl-meter__pick', null, ui.button(goal.typedToday ? `Today: ${ui.fmt(goal.typedToday)}. Change it` : 'I solved puzzles today', {
+      kind: goal.typedToday ? 'ghost' : 'primary', id: `gl-type-${goal.id}`, onClick: () => openTyped(app, goal),
+    })) : null,
     m.choice && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
       kind: 'ghost', id: `gl-pace-${goal.id}-${m.id}`, onClick: () => openPace(app, goal, m),
     })) : null);
@@ -74,6 +77,43 @@ function openWeekly(app, goal) {
       }, `${n} times a week`))),
     ],
     actions: [{ label: 'Not now', kind: 'ghost', id: 'gl-weekly-no' }],
+  });
+}
+
+/** He types how many puzzles he solved today: the whole number for the day. */
+function openTyped(app, goal) {
+  let saved = false;
+  const input = ui.textInput({ value: goal.typedToday || '', type: 'number', inputMode: 'numeric', min: 0, max: MOST_TYPED, step: 1, id: 'gl-typed', label: 'Puzzles today', placeholder: '20' });
+  const error = h('p.form-error', { id: 'gl-typed-error', role: 'alert', hidden: true });
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
+  ui.sheet({
+    title: 'How many puzzles today?',
+    class: 'gl-sheet',
+    body: [
+      h('p', null, 'Type all the puzzles you solved today. If you solve more later, come back and type the new number.'),
+      ui.field('Puzzles today', input),
+      error,
+    ],
+    actions: [
+      {
+        label: 'Save', id: 'gl-typed-save',
+        onClick: () => {
+          if (saved) return true;                                // a second fast tap saves nothing twice
+          const n = input.value.trim() === '' ? NaN : Number(input.value);
+          const result = app.commit((state) => typePuzzles(state, { n, now: app.now() }));
+          if (!result.ok) {
+            error.textContent = result.message;
+            error.hidden = false;
+            return false;
+          }
+          saved = true;
+          audio.done();
+          app.toast(n ? `${ui.plural(result.today, 'puzzle')} today. Well done!` : 'Today is taken off again.');
+          return true;
+        },
+      },
+      { label: 'Not now', kind: 'ghost', id: 'gl-typed-no' },
+    ],
   });
 }
 
@@ -152,7 +192,7 @@ function goalCard(app, goal) {
     if (goal.lichess) {
       card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
         ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
-        : 'A grown-up adds these for you. With your Lichess name in Settings, the app counts by itself.'));
+        : 'Type the puzzles you solved each day. With your Lichess name in Settings, the app counts by itself.'));
     }
   } else if (goal.total) {
     card.append(h('ol.gl-steps', { 'aria-label': 'Steps' }, goal.steps.map((s, i) => stepNode(s, i + 1))));

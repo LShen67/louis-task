@@ -88,15 +88,15 @@ async function child(browser, size, tag) {
   const did = await words(page, '#gl-did-g-piano');
   check(tag + 'with nothing done yet it shows no zero: practising has a plan for the week', did === 'Play piano: 5 times this week is the plan.' && !/\b0\b/.test(await L.words(page)), did);
   check(tag + 'the chess goal has two bars in place of steps, and says what comes first', (await page.locator('#gl-g-chess .gl-step').count()) === 0
-    && /^Puzzles solved ?about 25 a day ?The first 500 puzzles come next\. ?This week: 175 puzzles is the plan\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles'))
+    && /^Puzzles solved ?about 25 a day ?The first 500 puzzles come next\. ?This week: 175 puzzles is the plan\. ?I solved puzzles today ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles'))
     && /^Games played ?about 1 a day ?The first 25 games come next\. ?This week: 7 games is the plan\.$/.test(await words(page, '#gl-meter-g-chess-games'))
-    && /A grown-up adds these for you/.test(await words(page, '#gl-counts-g-chess')), await words(page, '#gl-g-chess'));
+    && /Type the puzzles you solved each day/.test(await words(page, '#gl-counts-g-chess')), await words(page, '#gl-g-chess'));
   const swim = await words(page, '#gl-g-swim');
   check(tag + 'swimming has one bar, named after its card, and the plan for this week', (await page.locator('#gl-g-swim .gl-step').count()) === 0
     && /^Go swimming ?about 2 a week ?Every time you tick "Go swimming", it is counted here\. ?This week: twice is the plan\.$/.test(await words(page, '#gl-meter-g-swim-times'))
     && (await page.locator('#gl-did-g-swim, #gl-counts-g-swim').count()) === 0 && /^🏊 ?Swimming: twice a week/.test(swim), swim);
   check(tag + 'no step can be ticked from his page: he can say that his next step is done, and pick his puzzles a day', (await page.locator('.gl-goal input').count()) === 0
-    && (await page.locator('.gl-goal button').count()) === 5 && (await page.locator('#gl-claim-g-piano, #gl-claim-g-violin').count()) === 2
+    && (await page.locator('.gl-goal button').count()) === 6 && (await page.locator('#gl-claim-g-piano, #gl-claim-g-violin').count()) === 2 && (await page.locator('#gl-type-g-chess').count()) === 1
     && (await page.locator('#gl-weekly-g-piano, #gl-weekly-g-violin').count()) === 2 && (await page.locator('#gl-weekly-g-chess, #gl-weekly-g-swim').count()) === 0
     && (await page.locator('#gl-pace-g-chess-puzzles').innerText()) === 'Pick how many a day'
     && (await page.locator('#gl-pace-g-chess-games, #gl-pace-g-swim-times').count()) === 0);
@@ -111,7 +111,7 @@ async function child(browser, size, tag) {
   await L.shot(page, tag + 'goals-pace');
   await twice(page, '#gl-pace-pick-35');
   check(tag + 'two fast taps pick 35 a day and open nothing else', (await goal(page, 'g-chess')).meters[0].to === 13000 && (await page.locator('.sheet').count()) === 0 && (await L.route(page)) === 'goals'
-    && /^Puzzles solved ?about 35 a day ?The first 1,000 puzzles come next\. ?This week: 245 puzzles is the plan\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
+    && /^Puzzles solved ?about 35 a day ?The first 1,000 puzzles come next\. ?This week: 245 puzzles is the plan\. ?I solved puzzles today ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
   await page.click('#gl-pace-g-chess-puzzles');
   await page.waitForTimeout(350);
   check(tag + 'the sheet shows which one is his now', (await page.locator('#gl-pace-pick-35').getAttribute('aria-pressed')) === 'true');
@@ -120,6 +120,27 @@ async function child(browser, size, tag) {
   check(tag + '"Not now" changes nothing', (await goal(page, 'g-chess')).meters[0].to === 13000 && (await page.locator('.sheet').count()) === 0);
   await L.checkLayout(page, tag + 'his goals');
   await L.shot(page, tag + 'goals', true);
+
+  // ---- He types how many puzzles he solved today ----
+  await page.click('#gl-type-g-chess');
+  await page.waitForTimeout(350);
+  await L.checkLayout(page, tag + 'typing the puzzles of today');
+  await L.shot(page, tag + 'goals-typed');
+  await page.click('#gl-typed-save');
+  await page.waitForTimeout(250);
+  check(tag + 'nothing typed: the sheet stays and says why', (await page.locator('.sheet').count()) === 1 && /Type a whole number from 0 to 500/.test(await words(page, '#gl-typed-error')));
+  await page.fill('#gl-typed', '20');
+  await twice(page, '#gl-typed-save');
+  check(tag + 'he types 20 for today: it counts for the day, the week and the year, once', (await goal(page, 'g-chess')).meters[0].have === 20 && (await page.locator('.sheet').count()) === 0
+    && /^Puzzles solved ?about 35 a day ?20 of 13,000\. Next: 1,000\. ?This week: 20 of 245\. ?Today: 20\. Change it ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles'))
+    && /^♟️ ?Puzzles solved ?20 of 245$/.test(await words(page, '#gl-thisweek [data-what="puzzles"]')), await words(page, '#gl-meter-g-chess-puzzles'));
+  await page.click('#gl-type-g-chess');
+  await page.waitForTimeout(350);
+  check(tag + 'the sheet shows his number again, to change it', (await page.inputValue('#gl-typed')) === '20');
+  await page.fill('#gl-typed', '26');
+  await page.click('#gl-typed-save');
+  await page.waitForTimeout(350);
+  check(tag + 'a new number replaces the old one: it is not added on top', (await goal(page, 'g-chess')).meters[0].have === 26 && (await goal(page, 'g-chess')).typedToday === 26);
 
   // ---- "I did my next step!": he says so, and a grown-up has the last word ----
   await twice(page, '#gl-claim-g-piano');
@@ -684,7 +705,7 @@ async function lichess(browser) {
   await page.waitForTimeout(700);
   await L.clearMoment(page);
   await go(page, '#/goals');
-  check('a number he has reached says so, and he can still pick a bigger one', /500 puzzles solved\. You reached your number! ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
+  check('a number he has reached says so, and he can still pick a bigger one', /500 puzzles solved\. You reached your number! ?I solved puzzles today ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
   await page.click('#gl-pace-g-chess-puzzles');
   await page.waitForTimeout(350);
   check('no choice is marked as his while the number is another one', (await page.locator('.gl-pace[aria-pressed="true"]').count()) === 0);

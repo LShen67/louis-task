@@ -84,6 +84,7 @@ export function something(s, r, now) {
     () => goals.pickWeekly(s, { goalId: goal.id, times: r.pick([4, 5, 6]) }),
     () => goals.saveGoal(s, { goalId: goal.id, patch: { weekly: r.pick([null, 4, 6]) }, now }),
     () => goals.talked(s, { later: r.chance(0.5), now }),
+    () => goals.typePuzzles(s, { n: r.pick([0, 20, 35, 600]), now }),
     () => goals.setMonth(s, { month: (goals.monthNumbers(s, now) || {}).key, puzzles: r.pick([null, 0, 920]), games: r.pick([null, 31]), now }),
     () => goals.claimStep(s, { goalId: goal.id, stepId: any((goal.steps || []).filter((x) => !x.doneOn)).id, now }),
     () => goals.unclaimStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id }),

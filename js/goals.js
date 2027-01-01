@@ -188,9 +188,36 @@ const whole = (n) => (Number.isInteger(n) && n > 0 ? Math.min(n, MOST_A_DAY) : 0
 function daysNow(state) {
   const l = state.goals.lichess;
   const who = whoOf(state.settings.chess && state.settings.chess.names);
-  if (!l || !who) return null;
-  if (l.by) return daysOf(l.by, who.split(','));
-  return l.for === who ? l.days : null;
+  const told = !l || !who ? null : l.by ? daysOf(l.by, who.split(',')) : l.for === who ? l.days : null;
+  // What he typed himself for a day is the whole of that day: of his number and the one from Lichess, the bigger counts,
+  // so that nothing is counted twice.
+  const typed = state.goals.typed;
+  if (!typed || !Object.keys(typed).length) return told;
+  const out = Object.fromEntries(Object.entries(told || {}).map(([day, n]) => [day, { ...n }]));
+  for (const [day, p] of Object.entries(typed)) out[day] = { g: (out[day] || {}).g || 0, p: Math.max((out[day] || {}).p || 0, p) };
+  return out;
+}
+
+export const MOST_TYPED = 500;      // puzzles he can type for one day
+
+/**
+ * He types how many puzzles he solved today: the whole number for the day. Typing again changes it, 0 takes it away.
+ * Where Lichess counts the same day, the bigger of the two numbers counts. -> { today: the number that counts now }
+ */
+export function typePuzzles(state, { n, now } = {}) {
+  if (!state.goals.list.some((x) => x.count && x.count.puzzles)) return fail('no-count', 'There is no goal that counts puzzles.');
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > MOST_TYPED) return fail('bad-number', `Type a whole number from 0 to ${MOST_TYPED}.`);
+  const at = toDate(now);
+  const today = appDay(state, at);
+  const typed = { ...(state.goals.typed || {}) };
+  if (n) typed[today] = n;
+  else delete typed[today];
+  const oldest = addDays(today, -KEPT_DAYS);
+  for (const day of Object.keys(typed)) if (day < oldest) delete typed[day];
+  if (Object.keys(typed).length) state.goals.typed = typed;
+  else delete state.goals.typed;
+  tellCounts(state, at);
+  return done([], { today: countedBetween(state, today, today).puzzles });
 }
 /** 1 -> '1 game', 1200 -> '1,200 games'. */
 const many = (n, one) => `${fmtCoins(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -815,6 +842,8 @@ export function goalsView(state, now) {
       // Practice for a goal with steps: this week towards his own number, while its card is there and switched on.
       practice: !meters && task && task.active && goal.weekly ? { have: times.week, to: goal.weekly } : null,
       weeklyPicks: !meters && task && task.active ? WEEKLY : null, weekly: !meters && goal.weekly ? goal.weekly : null,
+      // What he typed himself for today (puzzles), for the sheet in which he types it again.
+      typedToday: meters && goal.count.puzzles ? (g.typed || {})[today] || 0 : null, typed: !!(meters && goal.count.puzzles && g.typed),
       meters, named: meters ? named : null, lichess: meters ? meters.some((m) => CHESS.includes(m.id)) : false,
     };
   });
@@ -1083,6 +1112,12 @@ export function cleanGoals(input, { hasTask, note, today }) {
   if (dropped) note('A goal or a step that could not be read was left out.');
   if (out.list.length && !out.year) out.year = Number(today.slice(0, 4));
   if (isDayKey(input.talk)) out.talk = input.talk;
+  // The puzzles he typed himself, day by day.
+  if (obj(input.typed)) {
+    const typed = {};
+    for (const [day, n] of Object.entries(input.typed)) if (isDayKey(day) && Number.isInteger(n) && n > 0 && n <= MOST_TYPED) typed[day] = n;
+    if (Object.keys(typed).length) out.typed = typed;
+  }
   // What a grown-up typed for a month: the last few months only.
   if (obj(input.hand)) {
     const hand = {};

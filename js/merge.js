@@ -263,6 +263,8 @@ function joinGoals(b, m, t) {
   }));
   const out = {
     ...fields(old, mine, theirs),
+    // The puzzles he typed himself: day by day, so that what was typed on two devices for different days all stays.
+    ...((mine.typed || theirs.typed) ? { typed: fields(old.typed, mine.typed, theirs.typed) } : {}),
     list: list(old.list, mine.list, theirs.list, (x, y, z) => ({ ...fields(x, y, z), steps: steps(x, y, z), ...(y.count && z.count ? { count: count(x, y, z) } : {}) })).slice(0, MAX_GOALS),
   };
   // What Lichess said about a day only grows, so the larger number of each day is the right one.
