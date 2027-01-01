@@ -36,10 +36,9 @@
   padding: 0;
   background: none;
   border: 0;
-  transform-origin: 50% 92%;
   -webkit-tap-highlight-color: transparent;
 }
-.pt-pet > .monster {
+.pt-pet__act > .monster {
   width: 100%;
   height: auto;
 }
@@ -83,37 +82,177 @@
   100% { transform: translate(0, 0) scale(.1); opacity: 0; }
 }
 
-/* Tricks. main animation names match the ids in defaults.js. */
-.pt-do { animation-timing-function: ease-in-out; animation-fill-mode: both; }
-.pt-do--wobble { animation: pt-wobble 700ms ease-in-out; }
-.pt-do--wave { animation: pt-wave 1200ms ease-in-out; }
-.pt-do--jump { animation: pt-jump 800ms ease-in-out; }
-.pt-do--spin { animation: pt-spin 1000ms ease-in-out; }
-.pt-do--dance { animation: pt-dance 2000ms ease-in-out; }
-.pt-do--flip { animation: pt-flip 1100ms ease-in-out; }
-.pt-do--moonwalk { animation: pt-moonwalk 2600ms ease-in-out; }
-.pt-do--bow { animation: pt-bow 1400ms ease-in-out; }
-.pt-do--hop { animation: pt-hop 2000ms ease-in-out; }
-.pt-do--roll { animation: pt-roll 2200ms ease-in-out; }
-.pt-do--peek { animation: pt-peek 1900ms ease-in-out; }
-.pt-do--robot { animation: pt-robot 2200ms steps(1, end); }
-.pt-do--puff { animation: pt-puff 1700ms ease-in-out; }
-@keyframes pt-bow { 30%, 60% { transform: perspective(500px) rotateX(-48deg) scale(1.02, .86); } 85% { transform: scale(.98, 1.03); } }
-@keyframes pt-hop { 12% { transform: translate(-20%, -20%); } 24% { transform: translateX(-42%) scale(1.08, .88); } 37% { transform: translate(-20%, -20%); } 50% { transform: scale(1.08, .88); } 62% { transform: translate(20%, -20%); } 74% { transform: translateX(42%) scale(1.08, .88); } 87% { transform: translate(20%, -20%); } }
-@keyframes pt-roll { 0% { transform: none; } 45% { transform: translate(55%, -18%) rotate(360deg); } 55% { transform: translate(55%, -18%) rotate(360deg); } 100% { transform: rotate(0); } }
-@keyframes pt-peek { 25%, 55% { transform: translateY(115%); } 70% { transform: translateY(-14%) scale(1.06); } }
-@keyframes pt-robot { 0% { transform: rotate(-9deg); } 12% { transform: translateX(-14%) rotate(-9deg); } 25% { transform: translateX(-14%) rotate(9deg); } 37% { transform: rotate(9deg) scale(1, .92); } 50% { transform: translateX(14%) rotate(9deg); } 62% { transform: translateX(14%) rotate(-9deg); } 75% { transform: scale(1, .9); } 88% { transform: scale(1, 1.05); } }
-@keyframes pt-puff { 20% { transform: scale(1.12, 1.08); } 35% { transform: scale(1.2); } 50% { transform: scale(1.36); } 65% { transform: scale(1.4); } 80% { transform: scale(.88); } }
-@keyframes pt-wobble { 20% { transform: rotate(-4deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(3deg); } }
-@keyframes pt-wave { 15%, 55% { transform: rotate(-12deg); } 35%, 75% { transform: rotate(12deg); } }
-@keyframes pt-jump { 15% { transform: scale(1.08, .88); } 45% { transform: translateY(-34%) scale(.95, 1.06); } 78% { transform: scale(1.07, .9); } }
-@keyframes pt-spin { 0% { transform: rotateY(0); } 50% { transform: translateY(-8%) rotateY(360deg); } 100% { transform: rotateY(720deg); } }
-@keyframes pt-dance {
-  10% { transform: translateX(-22%) rotate(-10deg); } 20% { transform: translateY(-8%); } 30% { transform: translateX(22%) rotate(10deg); } 40% { transform: scale(1.08, .88); }
-  50% { transform: translateX(-22%) rotate(-10deg); } 60% { transform: translateY(-8%); } 70% { transform: translateX(22%) rotate(10deg); } 85% { transform: translateY(-14%) scale(1.05); }
+/* ---------- The pet moves like something alive ----------
+   Three layers (views/pet.js): .pt-pet stays put and holds the shadow on the floor, .pt-pet__act does the tricks, and
+   the picture inside breathes, blinks, wags and fidgets by itself. With "less motion" all of it stands still (base.css). */
+
+.pt-pet__act {
+  display: block;
+  transform-origin: 50% 92%;
 }
-@keyframes pt-flip { 15% { transform: scale(1.08, .86); } 55% { transform: translateY(-40%) rotate(-200deg); } 85% { transform: rotate(-360deg) scale(1.06, .92); } 100% { transform: rotate(-360deg); } }
-@keyframes pt-moonwalk { 0% { transform: none; } 25% { transform: translateX(70%) rotate(-5deg); } 30% { transform: translateX(70%) scaleX(-1) rotate(-5deg); } 70% { transform: translateX(-70%) scaleX(-1) rotate(-5deg); } 75% { transform: translateX(-70%) rotate(-5deg); } 100% { transform: none; } }
+.pt-pet .lt-shadow { display: none; }                 /* its own drawn shadow: here the shadow lies on the floor of the room */
+.pt-shadow {
+  position: absolute;
+  left: 0;
+  top: 90.6%;
+  width: 100%;
+  height: 8%;
+  background: radial-gradient(closest-side, rgba(6, 47, 53, .3), rgba(6, 47, 53, .14) 62%, rgba(6, 47, 53, 0)) center / 62% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Breathing: every layer of the drawing about the same point, between its feet (viewBox 120 x 140). */
+.pt-pet .lt-breathe,
+.monster-says .lt-breathe {
+  transform-origin: 60px 133px;
+  animation: lt-breathe 3.8s ease-in-out infinite;
+}
+@keyframes lt-breathe { 0%, 100% { transform: scale(1, 1); } 42% { transform: scale(.988, 1.022); } 58% { transform: scale(.99, 1.02); } }
+
+/* Blinking: now and then, and sometimes twice. */
+.pt-pet .lt-eye,
+.monster-says .lt-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+  animation: lt-blink 7.4s linear infinite;
+}
+@keyframes lt-blink { 0%, 36%, 40%, 43.5%, 88%, 92%, 100% { transform: scaleY(1); } 38%, 41.7%, 90% { transform: scaleY(.08); } }
+
+/* The tail wags from where it is joined on. */
+.pt-pet .lt-tail {
+  transform-box: fill-box;
+  transform-origin: 4% 70%;
+  animation: lt-wag 1.15s ease-in-out infinite alternate;
+}
+@keyframes lt-wag { from { transform: rotate(5deg); } to { transform: rotate(-9deg); } }
+
+/* Now and then it tilts its head, looks about and gives a little hop. */
+.pt-pet__act > .monster {
+  transform-origin: 50% 94%;
+  animation: pt-fidget 13s ease-in-out infinite;
+}
+@keyframes pt-fidget {
+  0%, 26%, 41%, 66%, 80%, 100% { transform: none; }
+  30% { transform: rotate(-3.5deg) translateX(-1%); }
+  35% { transform: rotate(2.5deg) translateX(1%); }
+  69% { transform: scale(1.05, .94); }
+  73% { transform: translateY(-5%) scale(.97, 1.04); }
+  77% { transform: scale(1.04, .96); }
+}
+/* Hungry: slower, a little slumped, and the tail hangs. */
+.pt-pet[data-mood="hungry"] .lt-breathe { animation-duration: 5.2s; }
+.pt-pet[data-mood="hungry"] .lt-tail { animation: none; }
+.pt-pet[data-mood="hungry"] .pt-pet__act > .monster { animation: pt-droop 6s ease-in-out infinite; }
+@keyframes pt-droop { 0%, 100% { transform: rotate(0) scale(1, .985); } 50% { transform: rotate(-2deg) scale(1.01, .97); } }
+/* While it does a trick it does not fidget as well. */
+.pt-do .pt-pet__act > .monster { animation: none; }
+
+/* Tricks. The names match the ids in defaults.js. Each one gets ready, goes, lands and settles; on the way up it slows
+   down, on the way down it speeds up; and the shadow on the floor shrinks while it is in the air and goes along sideways. */
+.pt-do > .pt-pet__act { animation-fill-mode: both; }
+.pt-do > .pt-shadow { transform-origin: 50% 50%; animation-fill-mode: both; }
+.pt-do--wobble > .pt-pet__act { animation: pt-wobble 800ms ease-in-out; }
+.pt-do--wave > .pt-pet__act { animation: pt-wave 1400ms ease-in-out; }
+.pt-do--jump > .pt-pet__act { animation: pt-jump 950ms linear; }
+.pt-do--jump > .pt-shadow { animation: pt-sh-jump 950ms linear; }
+.pt-do--spin > .pt-pet__act { animation: pt-spin 1200ms linear; }
+.pt-do--spin > .pt-shadow { animation: pt-sh-hop 1200ms ease-in-out; }
+.pt-do--dance > .pt-pet__act { animation: pt-dance 2600ms ease-in-out; }
+.pt-do--dance > .pt-shadow { animation: pt-sh-dance 2600ms ease-in-out; }
+.pt-do--flip > .pt-pet__act { animation: pt-flip 1250ms linear; }
+.pt-do--flip > .pt-shadow { animation: pt-sh-jump 1250ms linear; }
+.pt-do--moonwalk > .pt-pet__act { animation: pt-moonwalk 3000ms linear; }
+.pt-do--moonwalk > .pt-shadow { animation: pt-sh-moonwalk 3000ms linear; }
+.pt-do--bow > .pt-pet__act { animation: pt-bow 1500ms ease-in-out; }
+.pt-do--hop > .pt-pet__act { animation: pt-hop 2100ms ease-in-out; }
+.pt-do--hop > .pt-shadow { animation: pt-sh-sides 2100ms ease-in-out; }
+.pt-do--roll > .pt-pet__act { animation: pt-roll 2300ms ease-in-out; }
+.pt-do--roll > .pt-shadow { animation: pt-sh-roll 2300ms ease-in-out; }
+.pt-do--peek > .pt-pet__act { animation: pt-peek 1900ms ease-in-out; }
+.pt-do--peek > .pt-shadow { animation: pt-sh-peek 1900ms ease-in-out; }
+.pt-do--robot > .pt-pet__act { animation: pt-robot 2200ms steps(1, end); }
+.pt-do--puff > .pt-pet__act { animation: pt-puff 1800ms ease-in-out; }
+.pt-do--puff > .pt-shadow { animation: pt-sh-puff 1800ms ease-in-out; }
+
+@keyframes pt-wobble { 15% { transform: rotate(-5deg) scale(1.02, .97); } 35% { transform: rotate(4deg); } 55% { transform: rotate(-3deg) scale(1.01, .98); } 75% { transform: rotate(2deg); } 90% { transform: rotate(-1deg); } }
+@keyframes pt-wave {
+  8% { transform: rotate(-3deg) scale(1.03, .96); }
+  22% { transform: translateY(-3%) rotate(12deg); } 36% { transform: translateY(-1%) rotate(-9deg); }
+  50% { transform: translateY(-3%) rotate(11deg); } 64% { transform: translateY(-1%) rotate(-7deg); }
+  78% { transform: rotate(5deg); } 90% { transform: rotate(-2deg) scale(1.02, .98); }
+}
+@keyframes pt-jump {
+  0% { transform: none; animation-timing-function: ease-out; }
+  16% { transform: scale(1.13, .83); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  48% { transform: translateY(-29%) scale(.93, 1.09); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  72% { transform: translateY(0) scale(.92, 1.1); animation-timing-function: ease-out; }
+  78% { transform: scale(1.16, .8); animation-timing-function: ease-in-out; }
+  88% { transform: translateY(-5%) scale(.97, 1.04); animation-timing-function: ease-in; }
+  95% { transform: scale(1.04, .96); }
+  100% { transform: none; }
+}
+@keyframes pt-sh-jump {
+  0%, 100% { transform: none; opacity: 1; }
+  16% { transform: scaleX(1.1); }
+  48% { transform: scale(.62, .74); opacity: .5; }
+  72% { transform: scale(.95, 1); opacity: .9; }
+  78% { transform: scaleX(1.16); opacity: 1; }
+  88% { transform: scaleX(.94); }
+}
+@keyframes pt-sh-hop { 50% { transform: scale(.8, .85); opacity: .7; } }
+@keyframes pt-spin {
+  0% { transform: rotateY(0); animation-timing-function: ease-out; }
+  12% { transform: scale(1.1, .87) rotateY(-35deg); animation-timing-function: cubic-bezier(.3, .6, .4, 1); }
+  52% { transform: translateY(-14%) scale(.96, 1.05) rotateY(420deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  84% { transform: scale(1.1, .88) rotateY(720deg); animation-timing-function: ease-out; }
+  93% { transform: scale(.98, 1.03) rotateY(720deg); }
+  100% { transform: rotateY(720deg); }
+}
+@keyframes pt-dance {
+  6% { transform: scale(1.08, .9); }
+  14% { transform: translate(-20%, -7%) rotate(-10deg); } 22% { transform: translateX(-22%) rotate(-6deg) scale(1.07, .91); }
+  30% { transform: translate(20%, -7%) rotate(10deg); } 38% { transform: translateX(22%) rotate(6deg) scale(1.07, .91); }
+  46% { transform: translate(0, -16%) rotate(-4deg) scale(.96, 1.06); } 54% { transform: scale(1.1, .87); }
+  62% { transform: translate(-16%, -5%) rotate(-12deg); } 70% { transform: translate(16%, -5%) rotate(12deg); }
+  78% { transform: scale(1.08, .9); } 87% { transform: translateY(-18%) scale(.95, 1.07) rotate(3deg); } 94% { transform: scale(1.08, .9); }
+}
+@keyframes pt-sh-dance {
+  14%, 22% { transform: translateX(-21%); } 30%, 38% { transform: translateX(21%); } 46% { transform: scale(.78, .85); opacity: .65; }
+  62% { transform: translateX(-16%); } 70% { transform: translateX(16%); } 87% { transform: scale(.74, .8); opacity: .6; }
+}
+@keyframes pt-flip {
+  0% { transform: none; animation-timing-function: ease-out; }
+  14% { transform: scale(1.14, .82); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  34% { transform: translateY(-25%) rotate(-95deg) scale(.95, 1.06); animation-timing-function: linear; }
+  50% { transform: translateY(-33%) rotate(-200deg); animation-timing-function: cubic-bezier(.6, 0, .9, .45); }
+  74% { transform: translateY(0) rotate(-360deg) scale(.93, 1.09); animation-timing-function: ease-out; }
+  80% { transform: rotate(-360deg) scale(1.16, .8); animation-timing-function: ease-in-out; }
+  90% { transform: translateY(-4%) rotate(-360deg) scale(.97, 1.04); }
+  100% { transform: rotate(-360deg); }
+}
+@keyframes pt-moonwalk {
+  0% { transform: none; animation-timing-function: ease-in-out; }
+  6% { transform: rotate(-6deg) scale(1.03, .97); }
+  12% { transform: translate(22%, -1.5%) rotate(-6deg); } 18% { transform: translateX(44%) rotate(-5deg) scale(1.03, .97); }
+  24% { transform: translate(66%, -1.5%) rotate(-6deg); } 28% { transform: translateX(72%) rotate(-3deg); }
+  32% { transform: translateX(72%) scaleX(-1) rotate(-6deg); }
+  42% { transform: translate(36%, -1.5%) scaleX(-1) rotate(-6deg); } 52% { transform: translateX(0) scaleX(-1) rotate(-5deg) scale(1.03, .97); }
+  62% { transform: translate(-36%, -1.5%) scaleX(-1) rotate(-6deg); } 72% { transform: translateX(-72%) scaleX(-1) rotate(-3deg); }
+  76% { transform: translateX(-72%) rotate(-5deg); }
+  90% { transform: translateX(-12%) rotate(-3deg); } 96% { transform: scale(1.04, .96); }
+  100% { transform: none; }
+}
+@keyframes pt-sh-moonwalk { 28%, 32% { transform: translateX(72%); } 52% { transform: none; } 72%, 76% { transform: translateX(-72%); } 100% { transform: none; } }
+@keyframes pt-bow { 12% { transform: scale(1.02, .98); } 32%, 60% { transform: perspective(500px) rotateX(-48deg) scale(1.02, .86); } 80% { transform: scale(.97, 1.04); } 92% { transform: scale(1.02, .98); } }
+@keyframes pt-hop { 12% { transform: translate(-20%, -20%) scale(.96, 1.05); } 24% { transform: translateX(-42%) scale(1.1, .86); } 37% { transform: translate(-20%, -20%) scale(.96, 1.05); } 50% { transform: scale(1.1, .86); } 62% { transform: translate(20%, -20%) scale(.96, 1.05); } 74% { transform: translateX(42%) scale(1.1, .86); } 87% { transform: translate(20%, -20%) scale(.96, 1.05); } 95% { transform: scale(1.06, .93); } }
+@keyframes pt-sh-sides { 12% { transform: translateX(-20%) scale(.75, .85); opacity: .6; } 24% { transform: translateX(-42%); opacity: 1; } 37% { transform: translateX(-20%) scale(.75, .85); opacity: .6; } 50% { transform: none; opacity: 1; } 62% { transform: translateX(20%) scale(.75, .85); opacity: .6; } 74% { transform: translateX(42%); opacity: 1; } 87% { transform: translateX(20%) scale(.75, .85); opacity: .6; } }
+@keyframes pt-roll { 0% { transform: none; } 8% { transform: scale(1.08, .9); } 45% { transform: translate(55%, -18%) rotate(360deg); } 55% { transform: translate(55%, -18%) rotate(360deg); } 92% { transform: rotate(0) scale(1.06, .93); } 100% { transform: rotate(0); } }
+@keyframes pt-sh-roll { 45%, 55% { transform: translateX(55%) scale(.8, .85); opacity: .65; } }
+@keyframes pt-peek { 10% { transform: scale(1.06, .92); } 25%, 55% { transform: translateY(115%); } 70% { transform: translateY(-14%) scale(.96, 1.08); } 82% { transform: scale(1.08, .9); } 92% { transform: scale(.98, 1.03); } }
+@keyframes pt-sh-peek { 25%, 55% { transform: scale(.5, .6); opacity: .3; } 70% { transform: scale(.8, .85); opacity: .7; } }
+@keyframes pt-robot { 0% { transform: rotate(-9deg); } 12% { transform: translateX(-14%) rotate(-9deg); } 25% { transform: translateX(-14%) rotate(9deg); } 37% { transform: rotate(9deg) scale(1, .92); } 50% { transform: translateX(14%) rotate(9deg); } 62% { transform: translateX(14%) rotate(-9deg); } 75% { transform: scale(1, .9); } 88% { transform: scale(1, 1.05); } }
+@keyframes pt-puff { 10% { transform: scale(1.04, .95); } 20% { transform: scale(1.12, 1.08); } 35% { transform: scale(1.2); } 50% { transform: scale(1.36); } 65% { transform: scale(1.4); } 78% { transform: scale(.86, .9); } 88% { transform: scale(1.05, .97); } 95% { transform: scale(.99, 1.01); } }
+@keyframes pt-sh-puff { 50%, 65% { transform: scale(1.35, 1.2); } 78% { transform: scale(.9); } }
 
 /* ---------- Tummy ---------- */
 
@@ -375,10 +514,25 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pt-do,
-  .pt-fly {
+  .pt-do > *,
+  .pt-fly,
+  .pt-pet .lt-breathe,
+  .pt-pet .lt-eye,
+  .pt-pet .lt-tail,
+  .pt-pet__act > .monster,
+  .monster-says .lt-breathe,
+  .monster-says .lt-eye {
     animation: none;
   }
+}
+html[data-motion="reduce"] .pt-do > *,
+html[data-motion="reduce"] .pt-pet .lt-breathe,
+html[data-motion="reduce"] .pt-pet .lt-eye,
+html[data-motion="reduce"] .pt-pet .lt-tail,
+html[data-motion="reduce"] .pt-pet__act > .monster,
+html[data-motion="reduce"] .monster-says .lt-breathe,
+html[data-motion="reduce"] .monster-says .lt-eye {
+  animation: none;
 }
 .we-how__food {
   font-size: 34px;

@@ -617,7 +617,7 @@ function monsterBody(id, o = {}) {
   // Three layers: the body with its clothes, the face, and what is worn on top. The body and the top are lit (see lit()),
   // the face is drawn flat on the lit body so that the eyes stay crisp.
   let s = (o.extra === 'cape' ? cape(def) : '') + list(def.back);
-  if (stage >= 3) s += list(def.tail);
+  if (stage >= 3) s += `<g class="lt-tail">${list(def.tail)}</g>`;      // a group of its own: it can wag (pet.css)
   s += (def.feet || []).map((q) => El(q[0], q[1], q[2], q[3], C.k[3])).join('');
   s += arms + sleeves(def, C, on.top, on.hands) + (key === 'snoozle' && on.hands ? glove(14, 114, -1, on.hands) + glove(106, 114, 1, on.hands) : '') + list(def.body);
   if (stage >= 1) s += list(def.pat);
@@ -627,7 +627,8 @@ function monsterBody(id, o = {}) {
   if (key === 'zoomra' && on.hands) s += glove(74, 128, -1, on.hands) + glove(90, 127.5, -1, on.hands);
   const base = s;
   const face = (def.cheeks || []).map((q) => Ci(q[0], q[1], q[2] * 0.9, '#FFA58C', 0)).join('')
-    + def.eyes.map((e) => eye(e, C, cx)).join('') + mouth(def.mouth, C) + list(def.front);
+    + def.eyes.map((e) => (mood === 'asleep' || mood === 'rest' ? eye(e, C, cx) : `<g class="lt-eye">${eye(e, C, cx)}</g>`)).join('')      // open eyes can blink
+    + mouth(def.mouth, C) + list(def.front);
   let top = '';
   if (o.extra && !(mood === 'asleep' && o.extra !== 'bow')) top += wearExtra(def, o.extra);
   if (on.neck) top += scarf(...def.neck, ...on.neck.k);
@@ -637,18 +638,20 @@ function monsterBody(id, o = {}) {
   const tf = `translate(${f(60 * (1 - k))} ${f(FOOT_Y * (1 - k) + lift)}) scale(${k})`;
   // things that float beside the monster keep their own size
   const at = (p) => [60 + (p[0] - 60) * k, FOOT_Y + (p[1] - FOOT_Y) * k + lift];
-  let out = o.rim ? G(tf, rim(s, o.rim, 2 / k)) : '';
+  // Every layer stands in a group that can breathe (pet.css): all of them about the same point, between its feet.
+  const B = (inner) => `<g class="lt-breathe">${G(tf, inner)}</g>`;
+  let out = o.rim ? B(rim(s, o.rim, 2 / k)) : '';
   if (!o.noShadow) {
     // It stands on the ground: a wide soft shadow, and a darker one right under it.
     const w = def.sh * k * (lift ? 0.86 : 1);
-    out += El(60, FOOT_Y + 2, w * 1.12, 4.4, O, 0).replace('/>', ' opacity=".08"/>') + El(60, FOOT_Y + 1.5, w * 0.82, 2.6, O, 0).replace('/>', ' opacity=".16"/>');
+    out += `<g class="lt-shadow">${El(60, FOOT_Y + 2, w * 1.12, 4.4, O, 0).replace('/>', ' opacity=".08"/>')}${El(60, FOOT_Y + 1.5, w * 0.82, 2.6, O, 0).replace('/>', ' opacity=".16"/>')}</g>`;
   }
-  if (o.flat) out += G(tf, s);
+  if (o.flat) out += B(s);
   else {
     // The light comes from the upper left, a little above the eyes.
     const eyeY = def.eyes.reduce((sum, e) => sum + e[1], 0) / def.eyes.length;
     const [lx, ly] = at([cx - 13, eyeY - 16]);
-    out += lit(G(tf, base), lx, ly, 62 * k) + G(tf, face) + (top ? lit(G(tf, top), lx, ly, 62 * k) : '');
+    out += lit(B(base), lx, ly, 62 * k) + B(face) + (top ? lit(B(top), lx, ly, 62 * k) : '');
   }
   if (o.plain) return out;
   if (stage >= 5 && mood !== 'asleep') {

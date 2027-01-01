@@ -67,8 +67,11 @@ function sceneNode(app, v, mem) {
   const act = mem.act;
   mem.act = null;
   const mood = v.tummy.level === 'hungry' ? 'hungry' : act ? 'cheer' : 'happy';
-  const pet = h('button.pt-pet', { type: 'button', id: 'pt-pet', 'aria-label': v.name + '. Say hello' },
-    ui.monster(app, { mood, size: 'lg', stage: v.stage, hat: v.companion.hat }));
+  // Three layers, so that it can do several things at once: the button stays put and holds its shadow on the floor, the
+  // span does the tricks, and the picture inside breathes, blinks and fidgets by itself (pet.css).
+  const pet = h('button.pt-pet', { type: 'button', id: 'pt-pet', 'aria-label': v.name + '. Say hello', dataset: { mood } },
+    h('span.pt-shadow', { 'aria-hidden': 'true' }),
+    h('span.pt-pet__act', null, ui.monster(app, { mood, size: 'lg', stage: v.stage, hat: v.companion.hat })));
   const bubble = h('p.pt-says', { id: 'pt-says', 'aria-live': 'polite' }, words(app, v, mem));
   const scene = h('div.pt-scene', { id: 'pt-scene', dataset: { room: v.trip ? v.trip.id : v.room } },
     h('div.pt-scene__room', { html: v.trip ? placeSvg(v.trip.id) : roomSvg(v.room, { toys: v.out }) }), bubble, pet);

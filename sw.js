@@ -7,13 +7,13 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = '4605548969fb';
+const VERSION = '27acdc394eae';
 const FILES = {
   'css/base.css': '03995769e4a62f75f5eacfd49dcafc157962b9e838d16ea4cae3468e94995cd9',
   'css/child.css': '14c627a6e93ae2561b52b36e8497dc7e76a84dd9552d846568bf319218190b9d',
   'css/more.css': '64b3b46267114f3ad907df335b045dc96d49151804638264d3fa2712891e8ba6',
   'css/parent.css': '3c5ffae66c60731004f3d096111ae35f53b6cd18541a35f6ef6df570b19076df',
-  'css/pet.css': '7146f8c07d851225ec47f9e6eebc5fa8701e79a3422fa7d9e646f881979ab332',
+  'css/pet.css': 'efe49de7f1fffc434646bd71f1a74dba85bbaa5a9f6c4e21d489fd312a0229cf',
   'fonts/fredoka-latin-500-normal.woff2': 'd9ca0de0aaddc3bf82221903d1d41c3eb173dff9a786dfd1d534721fae9c242e',
   'fonts/fredoka-latin-600-normal.woff2': 'd2e6ffd4b134f7ead259ab52c0bb36bb2490e3d70e52b76581ecae3f3377a78c',
   'fonts/fredoka-latin-700-normal.woff2': 'e449a8d6ae39f437b22d77a59823beb46ea6b83b10fa51bac58d036eb86dbcce',
@@ -24,7 +24,7 @@ const FILES = {
   'icons/chest-maskable-512.png': 'cc6a7899069306145fc308a7001b3db88181bf1d6ef9b56e766fb87dcba4e06d',
   'icons/favicon.svg': 'e3ff0248b305be2c8c8770d56813850a43500cc11155444014736cf519203570',
   'index.html': '16e597a105fb4de350c46bacf2d3229e4d2393289a219ba1a9014c984b4b86e4',
-  'js/art.js': 'f86757e48d2a22b012aaf138aa1aeb9695300a377e2b9c3cabe61cb1705d283b',
+  'js/art.js': 'f59ffa3ae6f73f0d203c32d8b479dcd3d9430649dc9e26938afab3395a42e158',
   'js/audio.js': 'bbe09ddbfedf1fa5654ce722aa7b48788a7510c694e880967ff59b1433f04bd4',
   'js/backup.js': 'c8c0a871b0cacf3cac5b73abbb1edb4a6d4f728d9a9704257361edf335910a98',
   'js/chess.js': 'e5fb451199f9aa183212885a207ff0b5edf8b1fc5eb9f4d600fdbe85f36b8c23',
@@ -62,7 +62,7 @@ const FILES = {
   'js/views/parent-sync.js': '0ab87f37637e667af238e5c2b822ca813abf4b5c15d509a3ecae9050aa5a0a91',
   'js/views/parent-tasks.js': '3fdf4925d1a88db026b54b442b18d1bf106336848a56a67904507566be236568',
   'js/views/parent-week.js': '86dbb6c42cdbfab5278c6d5b385d4571e417ce882f88f2a8838b99034f210986',
-  'js/views/pet.js': '41eab01dc10831537b4c4767da9e847bcd5cb593af058508a55ac7b914e4c9c6',
+  'js/views/pet.js': '375aca56fac7ef69c2fdc77e5bbbd7229e5c33eb25eb21b9af4d2b146e492c42',
   'js/views/pinpad.js': '077bacc0dbc162325f9df6979c52d894a2efa211166de726d8f283b859cd0e86',
   'js/views/setup.js': '801f6c3d8556c4510a572a69b067ca702295a4055332554957357adcfc44795e',
   'js/views/shop.js': '2524bf716083e774c6b49272d0864807387e7ef108431e1824591d48c24e3b21',
