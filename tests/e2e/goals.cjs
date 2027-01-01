@@ -619,6 +619,22 @@ async function lichess(browser) {
   await page.waitForTimeout(300);
   check('and about how many a day he really does', /Lately about 80 a day\./.test(await words(page, '#goal-g-chess')), await words(page, '#goal-g-chess'));
   check('and adds puzzles from a book on top', /Puzzles solved: 525 of 9,000 this year/.test(await words(page, '#goal-g-chess')) && /510 from Lichess, 15 added by hand/.test(await words(page, '#goal-g-chess')));
+  // The month before the app began: Lichess told only its last days, so a grown-up types what he really did.
+  check('the look-back at December shows what was counted', /His look-back at December: 50 puzzles and 1 game\./.test(await words(page, '#month-row')), await words(page, '#month-row'));
+  await page.click('#month-by-hand');
+  await page.waitForTimeout(300);
+  check('its numbers can be typed', (await page.inputValue('#month-puzzles')) === '50' && (await page.inputValue('#month-games')) === '1' && (await page.locator('#month-clear').count()) === 0);
+  await L.checkLayout(page, 'typing a month by hand');
+  await L.shot(page, 'goals-month-by-hand');
+  await page.fill('#month-puzzles', '-3');
+  await page.click('#month-save');
+  await page.waitForTimeout(200);
+  check('a number that makes no sense is not taken', /Type whole numbers from 0 to/.test(await words(page, '#month-error')) && (await page.locator('.sheet').count()) === 1);
+  await page.fill('#month-puzzles', '920');
+  await page.click('#month-save');
+  await page.waitForTimeout(300);
+  check('920 puzzles in December are kept, and this year is not touched', /His look-back at December: 920 puzzles and 1 game, typed by hand\./.test(await words(page, '#month-row'))
+    && /Puzzles solved: 525 of 9,000 this year/.test(await words(page, '#goal-g-chess')) && (await page.locator('.sheet').count()) === 0, await words(page, '#month-row'));
   // Day by day on the Week page: what he really earned and did.
   await go(page, '#/parent/week');
   await L.openFold(page, 'wk-days');
@@ -634,6 +650,7 @@ async function lichess(browser) {
   await go(page, '#/today');
   await L.clearMoment(page);
   await go(page, '#/goals');
+  check('his page says what he did in December, with the typed number', /^📅 ?December ?In December: 920 puzzles solved and 1 game played\.$/.test(await words(page, '#gl-month')), await words(page, '#gl-month'));
   check('when Lichess does not answer, what was counted stays', /525 of 9,000\. Next: 1,000\./.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
   // He has reached a number (a small one that a grown-up typed): he can still pick a bigger one himself.
   await page.evaluate(async () => {

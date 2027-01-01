@@ -9,7 +9,7 @@ import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import {
   MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, addCountGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
-  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote, pickWeekly, talkView, talked,
+  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote, pickWeekly, talkView, talked, monthNumbers, setMonth,
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
@@ -51,7 +51,7 @@ test('goals: an app in use gets the ready-made goals once, and a new family star
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
   assert.equal(state.tasks.find((t) => t.id === 'swim').active, true, 'the card that swimming counts is on');
-  assert.deepEqual([state.shop.set, state.goals.year], [26, 2027]);
+  assert.deepEqual([state.shop.set, state.goals.year], [27, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
     ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
     ['g-swim', 'Swimming: twice a week', 'swim', false, 0],
@@ -342,7 +342,7 @@ test('goals: the numbers the app first set are brought along once, and a grown-u
     old.shop.set = 22;
     old.goals.list.find((g) => g.id === 'g-chess').count = count;
     const { state, notes } = rules.sanitize(old, at(TUE));
-    assert.deepEqual([notes, state.shop.set], [[], 26]);
+    assert.deepEqual([notes, state.shop.set], [[], 27]);
     return goal(state, 'g-chess').count;
   };
   assert.deepEqual(at22({ puzzles: { to: 1000, told: 100, by: 0 }, games: { to: 200, told: 20, by: 3 } }), { puzzles: { to: 9000, told: 100, by: 0 }, games: { to: 350, told: 20, by: 3 } }, 'what he has done and been told stays');
@@ -575,6 +575,41 @@ test('goals: once a month he is told what he did in the month before, and only w
   const none = setup();
   ok(rules.tick(none, at('2027-02-01', '07:00')));
   assert.deepEqual([none.goals.month, monthView(none, at('2027-02-01'))], [null, null]);
+});
+
+test('goals: a grown-up types what he did in the month that has just ended, and only its sentence changes', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  ok(rules.tick(state, at(MON, '07:00')));
+  rules.markDelivered(state);
+  // The app began on the last days of December: Lichess told only a few of that month's puzzles.
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { '2026-12-30': { games: 2, solved: 40 }, [MON]: { games: 1, solved: 30 } }, now: at(TUE) }));
+  const now = at(TUE, '18:00');
+  assert.deepEqual([monthNumbers(state, now), monthView(state, now).text], [{ key: '2026-12', name: 'December', puzzles: 40, games: 2, typed: false }, 'In December: 40 puzzles solved and 2 games played.']);
+  assert.deepEqual(ok(setMonth(state, { month: '2026-12', puzzles: 920, games: null, now })).month, { key: '2026-12', name: 'December', puzzles: 920, games: 2, typed: true });
+  assert.equal(monthView(state, now).text, 'In December: 920 puzzles solved and 2 games played.');
+  assert.deepEqual([seen(state, 'g-chess', now).meters.map((m) => m.have), news(state)], [[30, 1], []], 'the count of this year is not touched, and it is no news');
+  // Only the month that has just ended, and only whole numbers that make sense.
+  bad(setMonth(state, { month: '2027-01', puzzles: 5, now }), 'bad-month');
+  bad(setMonth(state, { month: '2026-11', puzzles: 5, now }), 'bad-month');
+  for (const puzzles of [-1, 1.5, '920', 100000]) bad(setMonth(state, { month: '2026-12', puzzles, now }), 'bad-number');
+  ok(setMonth(state, { month: '2026-12', puzzles: 920, games: 31, now }));
+  const again = rules.sanitize(clone(state), now);
+  assert.deepEqual([again.notes, again.state.goals.hand, monthView(again.state, now).text], [[], { '2026-12': { puzzles: 920, games: 31 } }, 'In December: 920 puzzles solved and 31 games played.']);
+  // Typed on the phone, read on his iPad.
+  const { cloud, devices: [ipad, phone] } = family(state);
+  ok(setMonth(phone.state, { month: '2026-12', puzzles: 925, games: 31, now }));
+  settle(cloud, [ipad, phone], at(TUE, '19:00'));
+  assert.equal(monthView(ipad.state, at(TUE, '19:05')).text, 'In December: 925 puzzles solved and 31 games played.');
+  // Taken off again: what was counted is back. And numbers that cannot be read are left out.
+  ok(setMonth(state, { month: '2026-12', puzzles: null, games: null, now }));
+  assert.deepEqual(['hand' in state.goals, monthNumbers(state, now).puzzles], [false, 40]);
+  const odd = clone(state);
+  odd.goals.hand = { '2026-12': { puzzles: 'many', games: 3 }, soon: { puzzles: 5 }, '2026-11': 7 };
+  assert.deepEqual(rules.sanitize(odd, now).state.goals.hand, { '2026-12': { games: 3 } });
+  const none = setup();
+  assert.equal(monthNumbers(none, now), null);
+  bad(setMonth(none, { month: '2026-12', puzzles: 5, now }), 'no-count');
 });
 
 test('goals: day by day, a grown-up sees what he really earned and did', () => {
@@ -878,7 +913,7 @@ test('goals: the chess goal that was a rating becomes the one that counts, once'
   const { state, notes } = rules.sanitize(clone(old), at(TUE));
   assert.deepEqual(notes, []);
   const g = goal(state, 'g-chess');
-  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [26, 'Chess: puzzles and games', false, [], TENTHS, null]);
+  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [27, 'Chess: puzzles and games', false, [], TENTHS, null]);
   assert.deepEqual([news(state), state.goals.list.map((x) => x.id)], [[], ['g-piano', 'g-violin', 'g-chess', 'g-swim']], 'a rating he was going to be told about is not told');
   assert.deepEqual(sharedOf(rules.sanitize(clone(old), at(WED)).state).goals, sharedOf(state).goals, 'the same on every device');
   checkInvariants(state, at(TUE));

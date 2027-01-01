@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import {
-  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, MAX_STEPS, COUNTED, WEEKLY,
+  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, monthNumbers, setMonth, MAX_STEPS, COUNTED, WEEKLY,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
 import { setTaskActive } from '../rules.js';
@@ -169,6 +169,44 @@ function openAdjust(app, goal, m) {
   });
 }
 
+/** The month of his look-back, with a way to type its numbers: for a month the app could not count whole. */
+function monthRow(app) {
+  const m = monthNumbers(app.state, app.now());
+  if (!m) return null;
+  return h('p.small', { id: 'month-row' }, `His look-back at ${m.name}: ${ui.plural(m.puzzles, 'puzzle')} and ${ui.plural(m.games, 'game')}${m.typed ? ', typed by hand' : ''}. `,
+    ui.button('Change by hand', { kind: 'link', id: 'month-by-hand', label: `${m.name}: change by hand`, onClick: () => openMonth(app, m) }));
+}
+
+function openMonth(app, m) {
+  const err = formError('month-error');
+  const field = (id, value) => ui.textInput({ value, type: 'number', inputMode: 'numeric', min: 0, max: 99990, step: 1, id });
+  const [puzzles, games] = [field('month-puzzles', m.puzzles), field('month-games', m.games)];
+  const save = (args, words) => {
+    err.clear();
+    const result = app.commit((state) => setMonth(state, { month: m.key, ...args, now: app.now() }));
+    if (!result.ok) {
+      err.show(result.message);
+      return false;
+    }
+    app.toast(words);
+    return true;
+  };
+  ui.sheet({
+    title: `${m.name}: what he did`, parent: true,
+    body: [
+      h('p', null, `For a month that the app could not count whole, like the one before it began. It changes only the sentence "In ${m.name}: ..." on his goals page, not this year's count.`),
+      ui.field('Puzzles solved', puzzles),
+      ui.field('Games played', games),
+      err.el,
+    ],
+    actions: [
+      { label: 'Save', id: 'month-save', onClick: () => save({ puzzles: puzzles.value === '' ? null : Number(puzzles.value), games: games.value === '' ? null : Number(games.value) }, `Saved. He reads it under "${m.name}" on his goals page.`) },
+      m.typed ? { label: 'Use what was counted', kind: 'ghost', id: 'month-clear', onClick: () => save({ puzzles: null, games: null }, 'Your numbers are taken off.') } : null,
+      { label: 'Cancel', kind: 'ghost', id: 'month-cancel' },
+    ].filter(Boolean),
+  });
+}
+
 const PRAISE = ['You worked hard on this.', 'You kept going when it was hard.', 'You practised a lot for this.'];
 
 /** A few words about the work he put in. He reads them with the news of the step and under the step. */
@@ -263,6 +301,7 @@ function goalCard(app, goal) {
             app.toast(result.ok ? 'It is on. He finds it on Today.' : 'That card cannot be switched on here. Look in Tasks.');
           },
         })), { warn: true }) : null,
+      goal.lichess ? monthRow(app) : null,
       !goal.lichess || goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
     return card;
   }

@@ -847,11 +847,50 @@ export function monthOfKey(state, key) {
   return view ? view.text : '';
 }
 
+/**
+ * The puzzles and games of a month for its look-back: what Lichess told, or what a grown-up typed for that month
+ * (for a month that the app could not count whole, like the one before it began).
+ */
+function monthCounted(state, key) {
+  const told = countedBetween(state, `${key}-01`, `${key}-31`);
+  const typed = (state.goals.hand || {})[key] || {};
+  return { puzzles: Number.isInteger(typed.puzzles) ? typed.puzzles : told.puzzles, games: Number.isInteger(typed.games) ? typed.games : told.games };
+}
+
+/**
+ * For a grown-up: the month that his look-back is about, with its numbers and whether they were typed.
+ * -> { key, name, puzzles, games, typed } or null without a goal that counts puzzles.
+ */
+export function monthNumbers(state, now) {
+  if (!state.goals.list.some((x) => x.count && x.count.puzzles)) return null;
+  const key = monthBefore(appDay(state, toDate(now)));
+  return { key, name: MONTHS[Number(key.slice(5, 7)) - 1], ...monthCounted(state, key), typed: !!(state.goals.hand || {})[key] };
+}
+
+/**
+ * A grown-up types what he did in the month of his look-back: "920 puzzles in December". It changes that sentence
+ * only, never the count of the year. Both numbers empty (null) takes the typing away again.
+ */
+export function setMonth(state, { month, puzzles, games, now } = {}) {
+  const view = monthNumbers(state, now);
+  if (!view) return fail('no-count', 'There is no goal that counts puzzles.');
+  if (month !== view.key) return fail('bad-month', 'Only the month that has just ended can be changed.');
+  const ok = (n) => n === null || n === undefined || (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MOST_BY_HAND * 10);
+  if (!ok(puzzles) || !ok(games)) return fail('bad-number', `Type whole numbers from 0 to ${fmtCoins(MOST_BY_HAND * 10)}.`);
+  const typed = { ...(Number.isInteger(puzzles) ? { puzzles } : {}), ...(Number.isInteger(games) ? { games } : {}) };
+  const hand = { ...(state.goals.hand || {}) };
+  if (Object.keys(typed).length) hand[month] = typed;
+  else delete hand[month];
+  if (Object.keys(hand).length) state.goals.hand = hand;
+  else delete state.goals.hand;
+  return done([], { month: monthNumbers(state, now) });
+}
+
 function monthOf(state, key) {
   const g = state.goals;
   if (!g.list.length) return null;
   const inMonth = (day) => typeof day === 'string' && day.slice(0, 7) === key;
-  const counted = countedBetween(state, `${key}-01`, `${key}-31`);
+  const counted = monthCounted(state, key);
   const parts = [];
   if (g.list.some((x) => x.count && x.count.puzzles)) {
     if (counted.puzzles > 0) parts.push(`${many(counted.puzzles, 'puzzle')} solved`);
@@ -964,6 +1003,17 @@ export function cleanGoals(input, { hasTask, note, today }) {
   if (dropped) note('A goal or a step that could not be read was left out.');
   if (out.list.length && !out.year) out.year = Number(today.slice(0, 4));
   if (isDayKey(input.talk)) out.talk = input.talk;
+  // What a grown-up typed for a month: the last few months only.
+  if (obj(input.hand)) {
+    const hand = {};
+    for (const key of Object.keys(input.hand).filter((k) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k)).sort().slice(-6)) {
+      const m = obj(input.hand[key]) ? input.hand[key] : {};
+      const fine = (n) => Number.isInteger(n) && n >= 0 && n <= MOST_BY_HAND * 10;
+      const typed = { ...(fine(m.puzzles) ? { puzzles: m.puzzles } : {}), ...(fine(m.games) ? { games: m.games } : {}) };
+      if (Object.keys(typed).length) hand[key] = typed;
+    }
+    if (Object.keys(hand).length) out.hand = hand;
+  }
   if (typeof input.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) out.month = input.month;
 
   const p = input.plan;
