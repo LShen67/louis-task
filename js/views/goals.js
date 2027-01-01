@@ -26,11 +26,21 @@ export function countWords(goal) {
 
 /** One number of a goal that counts by itself, as a bar. Never a zero: before the first one it says what comes first. */
 function meterNode(goal, m) {
-  const text = m.done ? `${ui.plural(m.to, m.one)} ${m.did}. You reached your number!`
-    : m.have > 0 ? `${ui.fmt(m.have)} of ${ui.fmt(m.to)}. Next: ${ui.fmt(m.next)}.` : `The first ${ui.plural(m.next, m.one)} come next.`;
+  const mine = m.id === 'times';                            // what his own card counts: no puzzles "solved", and no "first 10"
+  const text = m.done ? `${ui.plural(m.to, m.one)}${mine ? '' : ` ${m.did}`}. You reached your number!`
+    : m.have > 0 ? `${ui.fmt(m.have)} of ${ui.fmt(m.to)}. Next: ${ui.fmt(m.next)}.`
+      : !mine ? `The first ${ui.plural(m.next, m.one)} come next.`
+        : goal.taskName ? `Every time you tick "${goal.taskName}", it is counted here.` : 'A grown-up counts these for you.';
   return h('div.gl-meter', { id: `gl-meter-${goal.id}-${m.id}`, dataset: { meter: m.id, have: String(m.have) } },
-    h('p.gl-meter__label', null, m.label),
-    ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }));
+    h('p.gl-meter__label', null, m.label, m.pace ? h('span.tag.tag--line.gl-meter__pace', null, `about ${ui.fmt(m.pace.n)} a ${m.pace.per}`) : null),
+    ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }),
+    m.week && !m.done ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekWords(m.week)) : null);
+}
+
+/** A pace a week: where this week stands. Never a zero, and a week without any is nothing to speak of. */
+function weekWords(w) {
+  if (w.have >= w.to) return `This week: ${timesWords(w.have)}. That is this week done!`;
+  return w.have > 0 ? `This week: ${w.have} of ${w.to}.` : `This week: ${timesWords(w.to)} is the plan.`;
 }
 
 function stepNode(step, n) {
@@ -54,13 +64,15 @@ function goalCard(app, goal) {
     goal.total ? h('span.gl-goal__count', { 'aria-label': goal.done ? `${goal.done} of ${goal.total} steps done` : ui.plural(goal.total, 'step') },
       goal.done ? `${goal.done} of ${goal.total}` : ui.plural(goal.total, 'step')) : null));
   if (goal.by === 'child') card.append(h('p.gl-goal__own', null, h('span.tag.tag--line', null, 'My own goal')));
-  if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), goal.meters ? ' You reached both numbers. You did it!' : ' Every step is done. You did it!'));
+  if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), goal.meters ? (goal.meters.length > 1 ? ' You reached both numbers. You did it!' : ' You reached your number. You did it!') : ' Every step is done. You did it!'));
   if (goal.meters) {
-    // This goal counts by itself: what he solves and plays on Lichess.
+    // This goal counts by itself: what he solves and plays on Lichess, or how often he ticks its card.
     card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m))));
-    card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
-      ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
-      : 'A grown-up adds these for you. With your Lichess name in Settings, the app counts by itself.'));
+    if (goal.lichess) {
+      card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
+        ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
+        : 'A grown-up adds these for you. With your Lichess name in Settings, the app counts by itself.'));
+    }
   } else if (goal.total) {
     card.append(h('ol.gl-steps', { 'aria-label': 'Steps' }, goal.steps.map((s, i) => stepNode(s, i + 1))));
   } else {
@@ -75,7 +87,8 @@ function goalCard(app, goal) {
       })));
     }
   }
-  const words = countWords(goal);
+  // A goal that counts his ticks says so in its bar: once is enough.
+  const words = goal.meters && goal.meters.some((m) => m.id === 'times') ? [] : countWords(goal);
   if (words.length) card.append(h('div.gl-goal__did', { id: 'gl-did-' + goal.id }, words.map((w) => h('p', null, w))));
   return card;
 }

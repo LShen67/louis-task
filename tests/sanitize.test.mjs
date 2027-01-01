@@ -121,7 +121,7 @@ test('sanitize: unknown tasks are kept, and missing library tasks come back swit
   assert.equal(mystery.name, 'Task');
   assert.equal(mystery.active, false, 'a task with no switch stays off');
   assert.deepEqual(mystery.futureField, { keep: 'me' }, 'fields the app does not know are kept');
-  assert.equal(r.state.tasks.length, 19);
+  assert.equal(r.state.tasks.length, 20);
   for (const id of ['read', 'bed']) {
     const t = r.state.tasks.find((x) => x.id === id);
     assert.equal(t.active, false);
@@ -204,7 +204,7 @@ test('sanitize: wrong types everywhere are repaired, and the result always works
   assert.equal(s.tasks.find((t) => t.id === 'puzzles').steps, 0);
   assert.equal(s.tasks.find((t) => t.id === 'chess').active, false);
   assert.equal(s.tasks.find((t) => t.id === 'play').stage, 'earning');
-  assert.equal(s.tasks.length, 17, 'the four broken extras are dropped, including the second copy');
+  assert.equal(s.tasks.length, 18, 'the four broken extras are dropped, including the second copy');
   assert.equal(s.days['not-a-day'], undefined);
   assert.equal(s.days[MON].ticks.chess, undefined);
   assert.equal(s.days[MON].skips.violin, undefined);
@@ -257,12 +257,12 @@ test('sanitize: things that are not a document at all give a fresh start', () =>
     assert.equal(r.notes.length, 1);
     assert.match(r.notes[0], /starts fresh/);
     assert.equal(r.state.meta.setupDone, false);
-    assert.equal(r.state.tasks.length, 17);
+    assert.equal(r.state.tasks.length, 18);
     assert.equal(r.state.meta.lastSeenDay, TUE);
     checkInvariants(r.state, now, []);
   }
   const empty = rules.sanitize({}, now);
-  assert.equal(empty.state.tasks.length, 17);
+  assert.equal(empty.state.tasks.length, 18);
   assert.equal(empty.state.schema, 1);
   assert.ok(empty.notes.length >= 5);
   assert.deepEqual(rules.sanitize(clone(empty.state), now).notes, []);

@@ -264,7 +264,7 @@ async function week(page, tag) {
 
 async function tasks(page, tag) {
   await tab(page, 'tasks', 'parent/tasks');
-  check(tag + 'Tasks lists the library: 10 on, 7 off', /10 on, 7 off/.test(await L.words(page)) && (await page.locator('[id^="task-on-"]').count()) === 17);
+  check(tag + 'Tasks lists the library: 10 on, 8 off', /10 on, 8 off/.test(await L.words(page)) && (await page.locator('[id^="task-on-"]').count()) === 18);
   await L.checkLayout(page, tag + 'grown-ups Tasks');
   await L.shot(page, tag + 'tasks', true);
 

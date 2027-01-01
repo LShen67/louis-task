@@ -85,7 +85,8 @@ export function setup(opts = {}) {
     for (const t of state.tasks) if (t.timer.type === 'music') Object.assign(t.timer, { fullMinutes: 10, miniMinutes: 5 });
   }
   if (!opts.fresh || opts.before) for (const t of state.tasks) if (['chess', 'play'].includes(t.id)) t.coins = 10;
-  if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => id !== 'cutlery');
+  // "All": the sixteen cards these tests were written with. Eating with cutlery and swimming came later, and have tests of their own.
+  if (opts.all) args.tasksOn = state.tasks.map((t) => t.id).filter((id) => !['cutlery', 'swim'].includes(id));
   else if (opts.tasksOn) args.tasksOn = opts.tasksOn;
   else if (opts.before) args.tasksOn = ['maths', 'english', ...NAMED_TASKS.filter((id) => !['outside', 'read'].includes(id))];
   else if (opts.gentle && !opts.fresh) args.tasksOn = SIX;

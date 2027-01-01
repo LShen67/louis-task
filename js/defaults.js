@@ -444,6 +444,12 @@ export function taskLibrary() {
       ask: 'Packed your bag last night?',
       past: 'packed your bag',
     }),
+    // Off for a new family. His goal "Swimming: twice a week" counts how often this one is ticked (goals.js).
+    task('swim', 'Go swimming', '🏊', 'fun', 'any', 15, {
+      doneMeans: 'A swim in the pool: a lesson, or a swim for fun.',
+      why: 'Swimming makes you strong, and it is good to be safe in the water.',
+      past: 'went swimming',
+    }),
     task('read', 'Read something I chose', '📖', 'fun', 'evening', 10, {
       doneMeans: 'Any reading you picked: chess books, comics, magazines.',
       why: 'Things you pick yourself are the best things to read.',
@@ -515,7 +521,7 @@ const REWARD_BASE = [
   ['r-friend', 'Friend over to play', '🏠', 'big', 800, null, true],
 ];
 /** Which list of rewards a saved shop was made with (shop.set). An older one is brought up to date: see newerShop(). */
-export const REWARD_SET = 22;
+export const REWARD_SET = 23;
 // The first list, with its prices for a typical day of 100: what each became.
 const FIRST_LIST = {
   'r-film': 150, 'r-chess-night': 150, 'r-friend': 250, 'r-outing': 1200,        // kept, for later

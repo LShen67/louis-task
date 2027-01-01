@@ -21,7 +21,7 @@ import {
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
-import { cleanGoals, seedGoals, chessCounts, goalOfKey } from './goals.js';
+import { cleanGoals, seedGoals, chessCounts, paceNumbers, swimGoal, swimJoins, goalOfKey } from './goals.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 import { namesOf } from './chess.js';
 
@@ -2488,7 +2488,9 @@ export function sanitize(input, now) {
   }
   for (const x of lib) {
     if (seenTasks.has(x.id)) continue;
-    const joins = older && ['cutlery', 'bed'].includes(x.id);
+    // The swimming card comes on with the goal that counts it (goals.js, swimGoal): for an app in use that gets that goal now.
+    const swims = x.id === 'swim' && from < 23 && m.setupDone && swimJoins(s.goals, from);
+    const joins = older && (['cutlery', 'bed'].includes(x.id) || swims);
     const bedtime = joins && x.id === 'cutlery' ? tasks.find((y) => y.id === 'brush-pm') : null;
     x.active = joins;
     x.activeFrom = joins ? m.lastSeenDay : null;
@@ -2908,6 +2910,8 @@ export function sanitize(input, now) {
   s.goals = goals.goals;
   if (from < 21 && m.setupDone) seedGoals(s);          // an app in use when they came in starts with the three ready-made ones
   if (from < 22) chessCounts(s);                       // the ready-made chess goal was a rating for a few days: now it counts by itself
+  if (from < 23) paceNumbers(s);                       // and its numbers for the year come from a pace a day
+  if (from < 23 && m.setupDone) swimGoal(s, (id) => taskById.has(id));      // and swimming twice a week joins the ready-made goals
 
   // ---- how often he opened the app ----
   for (const key of ['opens', 'useful']) {

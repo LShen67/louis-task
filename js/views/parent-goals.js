@@ -7,6 +7,7 @@ import {
   goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, MAX_STEPS, COUNTED,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
+import { setTaskActive } from '../rules.js';
 import { formError, item } from './pinpad.js';
 
 const { h } = ui;
@@ -31,9 +32,22 @@ function openGoal(app, goal) {
   // A goal that counts by itself has a number for the year in place of steps.
   const numbers = goal && goal.meters ? goal.meters.map((m) => {
     const limits = COUNTED.find((c) => c.id === m.id);
-    const input = ui.textInput({ value: m.to, type: 'number', inputMode: 'numeric', min: limits.min, max: limits.max, step: 10, id: 'goal-count-' + m.id });
-    return { id: m.id, input, field: ui.field(`${m.label} this year`, input, { hint: `He is told at every tenth of it. From ${ui.fmt(limits.min)} to ${ui.fmt(limits.max)}, in steps of 10.` }) };
+    const input = ui.textInput({ value: m.to, type: 'number', inputMode: 'numeric', min: limits.min, max: limits.max, step: 1, id: 'goal-count-' + m.id });
+    // A pace a day, turned into the number for the whole year with one tap.
+    const chips = m.picks.map((p) => ui.chip(`About ${ui.fmt(p.n)} a ${p.per}: ${ui.fmt(p.to)}`, {
+      id: `goal-pick-${m.id}-${p.n}`, on: m.to === p.to,
+      onClick: () => {
+        input.value = String(p.to);
+        for (const c of chips) c.setAttribute('aria-pressed', c.id === `goal-pick-${m.id}-${p.n}` ? 'true' : 'false');
+      },
+    }));
+    input.addEventListener('input', () => { for (const c of chips) c.setAttribute('aria-pressed', 'false'); });
+    const field = h('div.stack.stack--tight', null,
+      ui.field(m.id === 'times' ? 'How many times this year' : `${m.label} this year`, input, { hint: `For the whole year, from ${ui.fmt(limits.min)} to ${ui.fmt(limits.max)}.${m.id === 'times' ? ' He also sees how this week is going.' : ' He is told at round numbers on the way.'}` }),
+      h('div.chips', null, chips));
+    return { id: m.id, input, field };
   }) : [];
+  const ticked = numbers.some((n) => n.id === 'times');       // this goal counts the ticks of a card
   const err = formError('goal-error');
   const name = ui.textInput({ value: d.name, maxLength: LIMITS.goalName, id: 'goal-name', placeholder: 'Swim 25 metres', onInput: (v) => { d.name = v; } });
   const pictures = [d.icon].concat(PICTURES.filter((e) => e !== d.icon), EMOJI.filter((e) => e !== d.icon && !PICTURES.includes(e)));
@@ -42,8 +56,8 @@ function openGoal(app, goal) {
     body: [
       ui.field('Name', name),
       numbers.map((n) => n.field),
-      ui.field('Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app), onChange: (v) => { d.taskId = v; } }),
-        { hint: 'He sees "34 times this year" under the goal. It counts by itself.' }),
+      ui.field(ticked ? 'The card it counts' : 'Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app), onChange: (v) => { d.taskId = v; } }),
+        { hint: ticked ? 'Each tick of this card is one time.' : 'He sees "34 times this year" under the goal. It counts by itself.' }),
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Picture'), ui.pickGrid({ label: 'Picture', value: d.icon, options: pictures, onChange: (v) => { d.icon = v; } })),
       err.el,
     ],
@@ -123,11 +137,11 @@ function openAdjust(app, goal, m) {
   ui.sheet({
     title: `${m.label}: change by hand`, parent: true,
     body: [
-      h('p', null, m.id === 'games'
-        ? 'For games he played away from Lichess: at a club, in a tournament, at home.'
-        : 'For puzzles he solved away from Lichess: in a book, in a lesson.'),
+      h('p', null, m.id === 'times' ? 'For a time that was not ticked on the day. It counts for this week too. A tick made by mistake you take off on Home, with "Undo".'
+        : m.id === 'games' ? 'For games he played away from Lichess: at a club, in a tournament, at home.'
+          : 'For puzzles he solved away from Lichess: in a book, in a lesson.'),
       ui.segmented({ label: 'Add or take away', value: 'add', options: [{ value: 'add', label: 'Add' }, { value: 'take', label: 'Take away' }], onChange: (v) => { taking = v === 'take'; } }),
-      ui.field('How many', input, { hint: `Counted now: ${ui.fmt(m.have)} (${ui.fmt(m.auto)} from Lichess).` }),
+      ui.field('How many', input, { hint: `Counted now: ${ui.fmt(m.have)} (${ui.fmt(m.auto)} from ${m.id === 'times' ? 'his ticks' : 'Lichess'}).` }),
       err.el,
     ],
     actions: [
@@ -189,10 +203,12 @@ function goalCard(app, goal) {
       h('ul.pa-goalsteps', null, goal.meters.map((m) => h('li.pa-goalstep', { dataset: { meter: m.id } },
         h('span.pa-goalstep__main', null,
           h('span.pa-goalstep__text', null, `${m.label}: ${ui.fmt(m.have)} of ${ui.fmt(m.to)} this year`),
-          h('span.pa-goalstep__sub', null, `${ui.fmt(m.auto)} from Lichess${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}`)),
+          h('span.pa-goalstep__sub', null, `${m.pace ? `That is about ${ui.fmt(m.pace.n)} a ${m.pace.per}. ` : ''}${m.week ? `This week: ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)}. ` : ''}${ui.fmt(m.auto)} ${m.id === 'times' ? (goal.taskName ? 'from his ticks' : 'from ticks') : 'from Lichess'}${m.by > 0 ? `, ${ui.fmt(m.by)} added by hand` : m.by < 0 ? `, ${ui.fmt(-m.by)} taken away by hand` : ''}.${m.id === 'times' ? '' : ` He is told every ${ui.fmt(m.step)}.`}`)),
         ui.button('Change by hand', { kind: 'link', id: `count-by-${goal.id}-${m.id}`, label: `${m.label}: change by hand`, onClick: () => openAdjust(app, goal, m) })))),
-      h('p.muted.small', null, 'This goal has no steps to tick. The app adds up what his public Lichess page shows for each day: puzzles he solved (one he got wrong does not count), and rapid and classical games. What he does elsewhere you add by hand. He is told at every tenth of each number.'),
-      goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
+      h('p.muted.small', null, goal.lichess
+        ? 'This goal has no steps to tick. The app adds up what his public Lichess page shows for each day: puzzles he solved (one he got wrong does not count), and rapid and classical games. What he does elsewhere you add by hand.'
+        : `This goal has no steps to tick. It counts how often he ticks ${goal.taskName ? `the card "${goal.taskName}"` : 'the card you choose under "Change"'}. A time that was not ticked you add by hand.`),
+      !goal.lichess || goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
     return card;
   }
   if (goal.total) card.append(h('ol.pa-goalsteps', null, goal.steps.map((s) => stepRow(app, goal, s))));
@@ -211,7 +227,7 @@ export function render(app, root) {
   body.append(ui.card({ id: 'goals-how' },
     h('p', null, 'Each goal is a path of small steps. Tick a step when it is done, for example after a lesson. ', name, ' sees only the next step on Today, and is told when you tick one.'),
     h('p.muted.small', null, 'Steps pay no coins: seeing the path fill up is the reward. The steps are suggestions, so change them to what the teacher says.')));
-  const counting = v.goals.some((g) => g.meters);
+  const counting = v.goals.some((g) => g.lichess);
 
   const list = h('div.pa-goals', null, v.goals.map((g) => goalCard(app, g)));
   if (v.goals.length) body.append(list);
@@ -228,6 +244,18 @@ export function render(app, root) {
       onClick: () => {
         const result = app.commit((state) => addCountGoal(state, { now: app.now() }));
         app.toast(result.ok ? 'Added. It counts his puzzles and games on Lichess.' : result.message);
+      },
+    }) : null,
+    v.canAdd && !v.goals.some((g) => g.meters && !g.lichess) ? ui.button('Add the swimming goal: twice a week', {
+      kind: 'ghost', icon: '🏊', id: 'goals-add-swim',
+      onClick: () => {
+        // The card that it counts comes back on with it.
+        const result = app.commit((state) => {
+          const added = addCountGoal(state, { what: 'swim', now: app.now() });
+          if (added.ok) setTaskActive(state, { taskId: 'swim', active: true, now: app.now() });
+          return added;
+        });
+        app.toast(result.ok ? 'Added. It counts how often he ticks "Go swimming".' : result.message);
       },
     }) : null,
     ui.button('Back to Home', { kind: 'ghost', href: '#/parent', id: 'goals-back' })));

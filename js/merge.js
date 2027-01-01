@@ -254,7 +254,12 @@ function joinGoals(b, m, t) {
     // What was added by hand on each device since they last agreed is added up, like coins.
     const [mine2, theirs2] = [m2.by || 0, t2.by || 0];
     const by = b2 ? (b2.by || 0) + (mine2 - (b2.by || 0)) + (theirs2 - (b2.by || 0)) : (theirs2 || mine2);
-    return [k, { to, told: Math.min(to, Math.max(m2.told || 0, t2.told || 0)), by }];
+    // And what was added by hand in this week: of two weeks the later one, and in one week it is added up too.
+    const of = [m2.week, t2.week].filter(Boolean).map((w) => w.of).sort().pop();
+    const inWeek = (w) => (w && w.of === of ? w.n : 0);
+    const [wb, wm, wt] = [inWeek(b2 && b2.week), inWeek(m2.week), inWeek(t2.week)];
+    const n = b2 ? wb + (wm - wb) + (wt - wb) : Math.max(wm, wt);
+    return [k, { to, told: Math.min(to, Math.max(m2.told || 0, t2.told || 0)), by, ...(of && n > 0 ? { week: { of, n } } : {}) }];
   }));
   const out = {
     ...fields(old, mine, theirs),

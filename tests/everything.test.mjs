@@ -10,13 +10,15 @@ import * as pet from '../js/pet.js';
 import { putIn, takeOut, potView } from '../js/pot.js';
 import * as levels from '../js/levels.js';
 import * as insight from '../js/insight.js';
+import * as goals from '../js/goals.js';
+import { sharedOf, stable } from '../js/merge.js';
 import { FOODS, PET_ITEMS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
 import { MON, at, plus, rng, setup, checkInvariants } from './kit.test.mjs';
 import { balance, family, sync } from './devices.mjs';
 
 /** What could happen now. A refusal is as good an answer as any. */
-function something(s, r, now) {
+export function something(s, r, now) {
   const day = rules.today(s, now);
   const any = (list) => (list.length ? r.pick(list) : {});
   const ticks = Object.values(s.days).flatMap((d) => Object.values(d.ticks).flat());
@@ -24,6 +26,7 @@ function something(s, r, now) {
   const taskId = any(s.tasks).id;
   const how = r.pick(['solo', 'reminded']);
   const reason = 'mistake';
+  const goal = any(s.goals.list);
   const deeds = [
     () => rules.completeTask(s, { taskId, how, already: r.chance(0.7), now }),
     () => rules.completeTask(s, { taskId, how: 'solo', already: true, now }),
@@ -64,14 +67,27 @@ function something(s, r, now) {
     () => levels.pickEgg(s, { monsterId: any(levels.levelView(s, now).offer).id, now }),
     () => levels.setCompanion(s, { monsterId: any(s.monsters.owned).id }),
     () => levels.wearHat(s, { hatId: s.monsters.hats.length ? r.pick(s.monsters.hats) : null }),
+    // His goals for the year: steps, the numbers that count by themselves, swimming, and what a grown-up changes by hand.
+    () => rules.completeTask(s, { taskId: 'swim', how: 'solo', already: true, now }),
+    () => goals.tickStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id, now }),
+    () => goals.untickStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id, now }),
+    () => goals.addStep(s, { goalId: goal.id, text: r.pick(['Play it for someone', 'Ten lengths without stopping', 'Learn the first line']), now }),
+    () => goals.addGoal(s, { name: r.pick(['Ride my bike', 'Read 20 books', 'Learn to dive']), icon: '🎯', by: r.pick(['child', 'parent']), now }),
+    () => goals.removeGoal(s, { goalId: goal.id, by: r.pick(['child', 'parent']) }),
+    () => goals.addCountGoal(s, { what: r.pick(['swim', 'chess']), now }),
+    () => goals.adjustCount(s, { goalId: goal.id, what: r.pick(['times', 'puzzles', 'games']), by: r.pick([1, 1, 2, -1, -3, 40]), now }),
+    () => goals.saveGoal(s, { goalId: goal.id, patch: { count: r.chance(0.5) ? { times: r.pick([50, 100, 160]) } : { puzzles: r.pick([1000, 9000, 11000]), games: r.pick([200, 350]) } }, now }),
+    () => goals.saveGoal(s, { goalId: goal.id, patch: { taskId: r.pick([null, 'swim', 'play', taskId]) }, now }),
+    () => goals.countLichess(s, { names: ['knight_rider'], byDay: { [before]: { games: r.int(6), solved: r.int(700) } }, now }),
+    () => goals.setPlan(s, { id: r.pick(['mini', 'best', 'help', 'first']) }),
   ];
   r.pick(deeds)();
 }
 
-function look(s, now) {
+export function look(s, now) {
   const seen = [
     rules.dayView(s, null, now), rules.history(s), rules.delivery(s), pet.petView(s, now), shop.shopView(s, now),
-    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now), potView(s, now),
+    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now), potView(s, now), goals.goalsView(s, now),
   ];
   assert.doesNotMatch(JSON.stringify(seen), /NaN|undefined/);
 }
@@ -81,6 +97,12 @@ function play(seed, count) {
   const base = setup({ all: r.chance(0.5), fresh: r.chance(0.5) });
   let now = at(MON, '07:00');
   rules.addCoins(base, { amount: r.pick([10, 100, 1000]), now });
+  // Most families have the ready-made goals, with the swimming card on and a Lichess name.
+  if (seed % 4) {
+    goals.seedGoals(base);
+    rules.setTaskActive(base, { taskId: 'swim', active: true, now });
+    rules.saveSettings(base, { patch: { chess: 'knight_rider' }, now });
+  }
   const { cloud, devices } = count > 1 ? family(base, count) : { cloud: null, devices: [{ state: base }] };
   const shared = count > 1 ? { shared: true } : undefined;
   for (let i = 0; i < 70; i += 1) {
@@ -100,6 +122,8 @@ function play(seed, count) {
   const [a, b] = devices;
   assert.deepEqual([balance(a.state), a.state.pet, a.state.opens, a.state.useful, levels.potOf(a.state)],
     [balance(b.state), b.state.pet, b.state.opens, b.state.useful, levels.potOf(b.state)]);
+  assert.equal(stable(sharedOf(a.state).goals), stable(sharedOf(b.state).goals), 'seed ' + seed + ': the goals');
+  assert.deepEqual(goals.goalsView(a.state, now), goals.goalsView(b.state, now), 'seed ' + seed + ': what the goals show');
 }
 
 test('everything: random days on one device keep the document sound', () => {

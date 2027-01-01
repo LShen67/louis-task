@@ -20,6 +20,7 @@ const NOW = at(TUE, '10:00');
 const task = (s, id) => s.tasks.find((t) => t.id === id);
 const reward = (s, id) => s.shop.rewards.find((r) => r.id === id);
 const goal = (s, id) => s.goals.list.find((g) => g.id === id);
+const own = (s) => s.goals.list.find((g) => g.by === 'child');
 const goalsOf = (s, id) => [...goal(s, id).steps].sort((x, y) => x.order - y.order).map((x) => x.id);
 const set = (patch) => (s) => ok(rules.saveSettings(s, { patch, now: NOW }));
 const edit = (id, more) => (s) => ok(rules.saveTask(s, { task: { id, ...more }, now: NOW }));
@@ -114,7 +115,9 @@ const CHANGES = [
   ['a step that is not needed', (s) => ok(goals.removeStep(s, { goalId: 'g-violin', stepId: 's3' })), (s) => goal(s, 'g-violin').steps.map((x) => x.id)],
   ['a step moved up', (s) => ok(goals.moveStepUp(s, { goalId: 'g-piano', stepId: 's8' })), (s) => goalsOf(s, 'g-piano')],
   ['a goal of his own', (s) => ok(goals.addGoal(s, { name: 'Swim 25 metres', icon: '🏊', by: 'child', now: NOW })), (s) => s.goals.list.map((g) => g.name)],
-  ['a goal with another name and task', (s) => ok(goals.saveGoal(s, { goalId: s.goals.list[3].id, patch: { name: 'Ride without stabilisers', taskId: 'play' } })), (s) => [s.goals.list[3].name, s.goals.list[3].taskId]],
+  ['a goal with another name and task', (s) => ok(goals.saveGoal(s, { goalId: own(s).id, patch: { name: 'Ride without stabilisers', taskId: 'play' } })), (s) => [own(s).name, own(s).taskId]],
+  ['how often he swims in a year', (s) => ok(goals.saveGoal(s, { goalId: 'g-swim', patch: { count: { times: 160 } }, now: NOW })), (s) => goal(s, 'g-swim').count.times.to],
+  ['a swim added by hand', (s) => ok(goals.adjustCount(s, { goalId: 'g-swim', what: 'times', by: 1, now: NOW })), (s) => goal(s, 'g-swim').count.times.by],
   ['a goal taken off', (s) => ok(goals.removeGoal(s, { goalId: 'g-violin' })), (s) => s.goals.list.map((g) => g.id)],
   ['his plan for a hard day', (s) => ok(goals.setPlan(s, { id: 'own', text: 'If I am tired, then I play one piece.' })), (s) => goals.planText(s)],
 ];

@@ -165,7 +165,7 @@ function goalsNode(app, now) {
   const v = goalsView(app.state, now);
   const going = v.goals.filter((g) => g.next);
   if (!going.length) return null;
-  return ui.h('a.card.card--tap.td-goals', { href: '#/goals', id: 'td-goals', 'aria-label': `${v.title}. ${going.map((g) => `${g.name}, next step: ${g.next.text}`).join('. ')}. Open my goals` },
+  return ui.h('a.card.card--tap.td-goals', { href: '#/goals', id: 'td-goals', 'aria-label': `${v.title}. ${going.map((g) => `${g.name}, ${g.next.done ? '' : 'next step: '}${g.next.text}`).join('. ')}. Open my goals` },
     ui.h('span.td-goals__title', { 'aria-hidden': 'true' }, v.title),
     ui.h('span.td-goals__list', { 'aria-hidden': 'true' }, going.map((g) => ui.h('span.td-goals__item', { dataset: { goal: g.id } },
       ui.h('span.td-goals__icon.emoji', null, g.icon),
@@ -176,7 +176,7 @@ function goalsNode(app, now) {
 
 /** A goal that counts by itself: what he has so far, and never a zero. */
 function soFar(goal) {
-  const parts = goal.meters.filter((m) => m.have > 0).map((m) => ui.plural(m.have, m.one));
+  const parts = goal.meters.filter((m) => m.have > 0).map((m) => `${ui.plural(m.have, m.one)}${m.id === 'times' ? ' this year' : ''}`);
   return parts.length ? `So far: ${parts.join(' and ')}` : goal.name;
 }
 

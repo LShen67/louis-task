@@ -8,8 +8,12 @@
 //           steps: [{ id, text, order, doneOn: a day or null }], count (only for a goal that counts by itself) }
 //   ladder: a step stands for all the steps before it, as with a rating: "Reach 1000" is also "Reach 950".
 //   count: { puzzles: { to, told, by }, games: { to, told, by } }: the chess goal has no steps. It counts the puzzles he
-//     solved and the games he played this year, as his public Lichess page shows them, and he is told at every tenth of
-//     `to`. `by` is what a grown-up added by hand, or took away: games at a club, puzzles from a book.
+//     solved and the games he played this year, as his public Lichess page shows them. `to` is the number for the year
+//     (about 25 puzzles and 1 game a day to start with: 9,000 and 350), and he is told at the round numbers on the way. `by` is what a
+//     grown-up added by hand, or took away: games at a club, puzzles from a book.
+//     The swimming goal is the same with one number, count: { times: { to, told, by, week? } }: it counts how often its
+//     task is ticked, towards a pace a week (twice, so about 100 in the year). week: { of: a Monday, n } is what a grown-up
+//     added by hand in that week, so that it counts for "this week" too.
 //   lichess: what that page said about each day, { day: { g: games, p: puzzles solved } }, for the names in `for`.
 // A step that is ticked leaves a note in the ledger ({ type: 'note', sub: 'step' or 'goal', key }): that is how he is
 // told, once on each device, like anything else that arrives while he is away.
@@ -31,15 +35,32 @@ export const PLANS = [
   { id: 'first', text: 'If I would rather play, then I do it first and play after.' },
 ];
 
-/** What a goal can count by itself: the usual number for a year, and the least and the most a grown-up can ask for. */
+/**
+ * What a goal can count by itself. The number for the year comes from a pace a day, made round: 25 puzzles a day are
+ * 9,000 in a year, 30 are 11,000, and a game a day is 350. The first of `aDay` is what the app starts with, the others
+ * are one tap away for a grown-up. `round`: to the nearest so many. `min` and `max`: the least and the most for a year.
+ */
 export const COUNTED = [
-  { id: 'puzzles', to: 1000, min: 50, max: 20000, one: 'puzzle', did: 'solved', label: 'Puzzles solved' },
-  { id: 'games', to: 200, min: 10, max: 5000, one: 'game', did: 'played', label: 'Games played' },
+  { id: 'puzzles', aDay: [25, 30], round: 1000, min: 50, max: 20000, one: 'puzzle', did: 'solved', label: 'Puzzles solved' },
+  { id: 'games', aDay: [1], round: 50, min: 10, max: 5000, one: 'game', did: 'played', label: 'Games played' },
+  // How often the goal's own task was ticked: a pace a week (2, so 100 in a year of 52 weeks).
+  { id: 'times', aWeek: [2, 1, 3], round: 10, min: 10, max: 1000, one: 'time', did: 'done', label: 'Times' },
 ];
+const CHESS = ['puzzles', 'games'];
+const WEEKS = 52;
+/** What a goal that counts by itself counts: puzzles and games (chess), or the times its task was ticked. */
+const kindsOf = (goal) => COUNTED.filter((c) => goal.count && goal.count[c.id]);
+/** What the numbers were for a few hours on 1 January 2027, before they came from a pace a day. */
+const FIRST_NUMBERS = { puzzles: 1000, games: 200 };
+export const daysIn = (year) => ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365);
+/** A pace a day, or a week, as a round number for the whole year. */
+const yearOf = (c, pace, year) => Math.round((pace * (c.aWeek ? WEEKS : daysIn(year))) / c.round) * c.round;
+const paces = (c) => c.aWeek || c.aDay;
 const KEPT_DAYS = 400;        // how long a day's numbers from Lichess are kept: longer than a year
 
 export const newGoals = () => ({ year: null, list: [], plan: null, lichess: null });
-const newCount = () => Object.fromEntries(COUNTED.map((c) => [c.id, { to: c.to, told: 0, by: 0 }]));
+const newCount = (year, ids = CHESS) => Object.fromEntries(COUNTED.filter((c) => ids.includes(c.id)).map((c) => [c.id, { to: yearOf(c, paces(c)[0], year), told: 0, by: 0 }]));
+const SWIM_NAME = 'Swimming: twice a week';
 const MOST_BY_HAND = 9999;      // at once; ten times that in all
 const CHESS_NAME = 'Chess: puzzles and games';
 
@@ -64,8 +85,32 @@ export function readyGoals() {
   return [
     goal('g-piano', 'Piano Grade 4', '🎹', 'piano', grade(4, [])),
     goal('g-violin', 'Violin Grade 1', '🎻', 'violin', violin),
-    { ...goal('g-chess', CHESS_NAME, '♟️', 'chess', []), count: newCount() },
+    { ...goal('g-chess', CHESS_NAME, '♟️', 'chess', []), count: newCount(SEED_YEAR) },
+    { ...goal('g-swim', SWIM_NAME, '🏊', 'swim', []), count: newCount(SEED_YEAR, ['times']) },
   ];
+}
+
+const canJoin = (g) => g.list.length > 0 && g.list.length < MAX_GOALS && !g.list.some((x) => x.id === 'g-swim' || x.name === SWIM_NAME);
+
+/**
+ * Will swimming join these saved goals when they are put right (seedGoals for an app from before the goals, swimGoal
+ * after)? Its card "Go swimming" is switched on only then. `from`: the saved shop.set.
+ */
+export function swimJoins(input, from) {
+  const { goals } = cleanGoals(input, { hasTask: () => true, note: () => {}, today: `${SEED_YEAR}-01-01` });
+  return from < 21 && !goals.list.length ? true : canJoin(goals);
+}
+
+/**
+ * Swimming twice a week joined the ready-made goals a few hours after them: an app that has goals gets it too, once.
+ * `hasTask`: is the card "Go swimming" there to be counted?
+ */
+export function swimGoal(state, hasTask) {
+  const g = state.goals;
+  if (!canJoin(g)) return false;
+  const ready = readyGoals().find((x) => x.id === 'g-swim');
+  g.list.push({ ...ready, taskId: hasTask('swim') ? 'swim' : null, count: newCount(g.year || SEED_YEAR, ['times']) });
+  return true;
 }
 
 /** An app in use when the goals came in gets the three ready-made ones, once. Each device makes exactly the same. */
@@ -85,8 +130,26 @@ export function chessCounts(state) {
   const goal = state.goals.list.find((g) => g.id === 'g-chess');
   if (!goal || goal.count || !goal.ladder || !goal.steps.length || !goal.steps.every((s) => /^Reach \d+$/.test(s.text))) return false;
   hush(state, goal, goal.steps);
-  Object.assign(goal, { name: state.goals.list.some((g) => g !== goal && g.name === CHESS_NAME) ? goal.name : CHESS_NAME, ladder: false, steps: [], count: newCount() });
+  Object.assign(goal, { name: state.goals.list.some((g) => g !== goal && g.name === CHESS_NAME) ? goal.name : CHESS_NAME, ladder: false, steps: [], count: newCount(state.goals.year || SEED_YEAR) });
   return true;
+}
+
+/**
+ * The numbers for the year come from a pace a day, made round: 9,000 puzzles and 350 games. Where a goal still has the
+ * numbers the app first set (1,000 and 200), they are brought along, once. A number that a grown-up chose is left alone.
+ */
+export function paceNumbers(state) {
+  let changed = false;
+  for (const goal of state.goals.list) {
+    if (!goal.count) continue;
+    const now = newCount(state.goals.year || SEED_YEAR);
+    for (const c of kindsOf(goal)) {
+      if (goal.count[c.id].to !== FIRST_NUMBERS[c.id]) continue;
+      goal.count[c.id].to = now[c.id].to;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -184,28 +247,32 @@ export function saveGoal(state, { goalId, patch, now } = {}) {
   if (p.count !== undefined) {
     if (!goal.count) return fail('no-count', 'This goal has steps. It does not count by itself.');
     const to = {};
-    for (const c of COUNTED) {
+    for (const c of kindsOf(goal)) {
       const n = Number(p.count && p.count[c.id]);
-      if (typeof (p.count && p.count[c.id]) !== 'number' || !Number.isInteger(n) || n < c.min || n > c.max || n % 10) return fail('bad-number', `Pick a number of ${c.one}s from ${fmtCoins(c.min)} to ${fmtCoins(c.max)}, in steps of 10.`);
+      if (typeof (p.count && p.count[c.id]) !== 'number' || !Number.isInteger(n) || n < c.min || n > c.max) return fail('bad-number', `Pick a whole number of ${c.one}s for the year, from ${fmtCoins(c.min)} to ${fmtCoins(c.max)}.`);
       to[c.id] = n;
     }
-    for (const c of COUNTED) goal.count[c.id].to = to[c.id];
+    for (const c of kindsOf(goal)) goal.count[c.id].to = to[c.id];
     tellCounts(state, toDate(now));
   }
   return done([], { goal });
 }
 
-/** The goal that counts by itself, when it has been taken off and is wanted again. There is only ever one. */
-export function addCountGoal(state, { now } = {}) {
+/**
+ * A goal that counts by itself, when it has been taken off and is wanted again. what: 'chess' (puzzles and games), or
+ * 'swim' (how often the card "Go swimming" is ticked). There is only ever one of each.
+ */
+export function addCountGoal(state, { what = 'chess', now } = {}) {
   const g = state.goals;
-  if (g.list.some((x) => x.count)) return fail('there', 'That goal is there already.');
+  const swim = what === 'swim';
+  if (g.list.some((x) => x.count && (swim ? x.count.times : x.count.puzzles))) return fail('there', 'That goal is there already.');
   if (g.list.length >= MAX_GOALS) return fail('too-many', `${MAX_GOALS} goals are plenty for one year.`);
   const day = appDay(state, toDate(now));
   if (!g.year) g.year = Number(day.slice(0, 4));
-  const name = g.list.some((x) => x.name === CHESS_NAME) ? 'Chess: what I do' : CHESS_NAME;
+  const [fixed, first, second, icon, task] = swim ? ['g-swim', SWIM_NAME, 'Swimming: how often I go', '🏊', 'swim'] : ['g-chess', CHESS_NAME, 'Chess: what I do', '♟️', 'chess'];
   const goal = {
-    id: g.list.some((x) => x.id === 'g-chess') ? nextId(state, 'G', 4) : 'g-chess', name, icon: '♟️', by: 'parent',
-    taskId: findTask(state, 'chess') ? 'chess' : null, ladder: false, on: day, steps: [], count: newCount(),
+    id: g.list.some((x) => x.id === fixed) ? nextId(state, 'G', 4) : fixed, name: g.list.some((x) => x.name === first) ? second : first, icon, by: 'parent',
+    taskId: findTask(state, task) ? task : null, ladder: false, on: day, steps: [], count: newCount(g.year, swim ? ['times'] : CHESS),
   };
   g.list.push(goal);
   tellCounts(state, toDate(now), true);
@@ -370,6 +437,7 @@ export function timesOf(state, taskId, year, today) {
   }
   return { year: inYear, week };
 }
+const ticksIn = (state, taskId, year) => (taskId ? timesOf(state, taskId, year, `${year}-01-01`).year : 0);
 
 /** What the days Lichess has told about add up to in a year: { puzzles, games }, or null when nothing is known for his names. */
 export function countedIn(state, year) {
@@ -384,14 +452,24 @@ export function countedIn(state, year) {
   return out;
 }
 
-/** The tenths of a number for the year: 1,000 -> 100, 200, ... 1,000. */
-const marks = (to) => Array.from({ length: 10 }, (_, i) => Math.round((to * (i + 1)) / 10));
+/** How far apart the round numbers on the way are: about a tenth of the number for the year, and never an odd number. */
+const ROUND = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
+export const stepOf = (to) => ROUND.filter((n) => n <= to / 10).pop() || 1;
+
+/** The round numbers on the way, and the number itself: 1,000 -> 100, 200, ... 1,000; 9,125 -> 500, 1,000, ... 9,000, 9,125. */
+function marks(to) {
+  const step = stepOf(to);
+  const out = [];
+  for (let n = step; n < to; n += step) out.push(n);
+  out.push(to);
+  return out;
+}
 
 /** For each thing a goal counts: what Lichess showed (auto), what a grown-up added by hand (by), and both together (have). */
 function haveOf(state, goal, year) {
   const auto = countedIn(state, year);
-  return Object.fromEntries(COUNTED.map((c) => {
-    const a = auto ? auto[c.id] : 0;
+  return Object.fromEntries(kindsOf(goal).map((c) => {
+    const a = c.id === 'times' ? ticksIn(state, goal.taskId, year) : auto ? auto[c.id] : 0;
     const by = goal.count[c.id].by || 0;
     return [c.id, { auto: a, by, have: Math.max(0, a + by) }];
   }));
@@ -404,19 +482,28 @@ function haveOf(state, goal, year) {
 export function adjustCount(state, { goalId, what, by, now } = {}) {
   const goal = goalOf(state, goalId);
   if (!goal) return noGoal();
-  const c = COUNTED.find((x) => x.id === what);
-  if (!goal.count || !c) return fail('no-count', 'This goal has steps. It does not count by itself.');
+  const c = kindsOf(goal).find((x) => x.id === what);
+  if (!goal.count || !c) return fail('no-count', 'This goal does not count that.');
   if (typeof by !== 'number' || !Number.isInteger(by) || !by || Math.abs(by) > MOST_BY_HAND) return fail('bad-number', `Type how many: a whole number from 1 to ${fmtCoins(MOST_BY_HAND)}.`);
   const had = haveOf(state, goal, state.goals.year)[what];
   if (had.auto + had.by + by < 0) return fail('too-few', `${many(had.have, c.one)} ${had.have === 1 ? 'is' : 'are'} counted. You cannot take away more than that.`);
   if (Math.abs(had.by + by) > MOST_BY_HAND * 10) return fail('bad-number', 'That is more than can be added by hand.');
   goal.count[what].by = had.by + by;
+  if (c.aWeek) {
+    // A time that was not ticked counts for this week too. Taking away only takes back what was added in this week:
+    // a tick made by mistake is undone where it was made.
+    const monday = mondayOf(appDay(state, toDate(now)));
+    const w = goal.count[what].week;
+    const n = Math.max(0, (w && w.of === monday ? w.n : 0) + by);
+    if (n) goal.count[what].week = { of: monday, n };
+    else delete goal.count[what].week;
+  }
   tellCounts(state, toDate(now));
   return done([], { have: haveOf(state, goal, state.goals.year)[what].have });
 }
 
 /**
- * Tells him, once, when a count has passed a tenth of its number: "300 puzzles solved". Of several passed at once only
+ * Tells him, once, when a count has passed a round number on its way: "500 puzzles solved". Of several passed at once only
  * the highest is told. `quiet`: what was reached before the goal was there is not news.
  */
 function tellCounts(state, at, quiet) {
@@ -425,7 +512,8 @@ function tellCounts(state, at, quiet) {
   for (const goal of g.list) {
     if (!goal.count) continue;
     const have = haveOf(state, goal, g.year);
-    for (const c of COUNTED) {
+    // What his own tick counts he sees at once, on the card he ticked: only what arrives from elsewhere is news.
+    for (const c of kindsOf(goal).filter((x) => x.id !== 'times')) {
       const m = goal.count[c.id];
       const reached = marks(m.to).filter((n) => n <= have[c.id].have).pop() || 0;
       if (reached > m.told && !quiet) {
@@ -485,9 +573,12 @@ export function countLichess(state, { names, byDay, now } = {}) {
  *   goals: [{ id, name, icon, by, ladder, taskId, taskName, steps: [{ id, text, doneOn, isNext }], total, done, next, finished,
  *             times: null | { year, week }, meters, named }]
  *   next: the first step that is not done, or null. finished: it has steps and all are done.
- *   meters: null, or for a goal that counts by itself [{ id, label, one, did, have, auto, by, to, next: the next tenth, done }]
- *     (have = auto, from Lichess, + by, added by hand);
- *     then `next` is both next tenths in words, and `named` says whether a Lichess name is filled in.
+ *   meters: null, or for a goal that counts by itself [{ id, label, one, did, have, auto, by, to, next, done, step, pace, picks, week }]
+ *     (have = auto, from Lichess or from his ticks, + by, added by hand; next: the next round number on the way, `step` apart;
+ *     pace: about how many a day or a week `to` comes to, { n, per }, or null; picks: the paces a grown-up can take with one tap;
+ *     week: for a pace a week, { have: this week, to });
+ *     then the goal's `next` is what comes next in words (`done`: this week is full), `lichess` says whether the numbers
+ *     come from there, and `named` whether a Lichess name is filled in.
  */
 export function goalsView(state, now) {
   const g = state.goals;
@@ -500,23 +591,40 @@ export function goalsView(state, now) {
     const task = goal.taskId ? findTask(state, goal.taskId) : null;
     // A goal that counts by itself has two meters in place of steps.
     const have = goal.count ? haveOf(state, goal, year) : null;
-    const meters = goal.count ? COUNTED.map((c) => {
+    const days = daysIn(year);
+    const times = task ? timesOf(state, goal.taskId, year, today) : null;
+    const monday = mondayOf(today);
+    const meters = goal.count ? kindsOf(goal).map((c) => {
       const n = have[c.id].have;
-      const to = goal.count[c.id].to;
-      return { id: c.id, label: c.label, one: c.one, did: c.did, have: n, auto: have[c.id].auto, by: have[c.id].by, to, next: marks(to).find((x) => x > n) || null, done: n >= to };
+      const m = goal.count[c.id];
+      const to = m.to;
+      const per = c.aWeek ? 'week' : 'day';
+      const pace = Math.round(to / (c.aWeek ? WEEKS : days)) || null;
+      return {
+        // What his own card counts is named after the card: "Go swimming".
+        id: c.id, label: c.id === 'times' && task ? taskName(task, state.settings) : c.label, one: c.one, did: c.did,
+        have: n, auto: have[c.id].auto, by: have[c.id].by, to, next: marks(to).find((x) => x > n) || null, done: n >= to,
+        step: stepOf(to), pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
+        // A pace a week has its own nearer number: this week (his ticks, and what was added by hand), towards that pace.
+        week: c.aWeek && pace ? { have: (times ? times.week : 0) + (m.week && m.week.of === monday ? m.week.n : 0), to: pace } : null,
+      };
     }) : null;
     const open = meters ? meters.filter((m) => !m.done) : [];
-    const next = meters
-      ? (open.length ? { id: null, text: open.map((m) => many(m.next, m.one)).join(' and ') } : null)
-      : (step ? { id: step.id, text: step.text } : null);
+    const weekly = open.find((m) => m.week);
+    const left = weekly ? weekly.week.to - weekly.week.have : 0;
+    const next = !meters ? (step ? { id: step.id, text: step.text } : null)
+      // A week that is full says so, all week: there is nothing more to do for it.
+      : weekly ? (left > 0 ? { id: null, text: weekly.week.have ? `${many(left, 'more time')} this week` : `${many(left, 'time')} this week` }
+        : { id: null, text: `${many(weekly.week.to, 'time')} this week: done!`, done: true })
+        : open.length ? { id: null, text: open.map((m) => many(m.next, m.one)).join(' and ') } : null;
     return {
       id: goal.id, name: goal.name, icon: goal.icon, by: goal.by, ladder: !!goal.ladder, taskId: task ? goal.taskId : null,
       taskName: task ? taskName(task, state.settings) : null,
       steps: steps.map((s) => ({ id: s.id, text: s.text, doneOn: s.doneOn, isNext: s === step })),
       total: steps.length, done: steps.filter((s) => s.doneOn).length, next,
       finished: meters ? !open.length : steps.length > 0 && !step,
-      times: task ? timesOf(state, goal.taskId, year, today) : null,
-      meters, named: meters ? named : null,
+      times,
+      meters, named: meters ? named : null, lichess: meters ? meters.some((m) => CHESS.includes(m.id)) : false,
     };
   });
   return { year, title: `My ${year} goals`, goals, plan: planText(state), planId: g.plan ? g.plan.id : null, plans: PLANS, canAdd: g.list.length < MAX_GOALS };
@@ -571,14 +679,18 @@ export function cleanGoals(input, { hasTask, note, today }) {
       taskId: typeof g.taskId === 'string' && hasTask(g.taskId) ? g.taskId : null, ladder: g.ladder === true,
       on: isDayKey(g.on) ? g.on : today, steps,
     };
-    if (obj(g.count) && !out.list.some((x) => x.count)) {              // it counts by itself: two numbers, and no steps
+    // It counts by itself, and has no steps: the times its task was ticked, or (one goal only) puzzles and games.
+    const kinds = !obj(g.count) ? [] : obj(g.count.times) ? ['times'] : out.list.some((x) => x.count && x.count.puzzles) ? [] : CHESS;
+    if (kinds.length) {
       goal.steps = [];
       goal.ladder = false;
       goal.count = {};
-      for (const c of COUNTED) {
+      for (const c of COUNTED.filter((x) => kinds.includes(x.id))) {
         const m = obj(g.count[c.id]) ? g.count[c.id] : {};
-        const to = Number.isInteger(m.to) && m.to >= c.min && m.to <= c.max && m.to % 10 === 0 ? m.to : c.to;
+        const to = Number.isInteger(m.to) && m.to >= c.min && m.to <= c.max ? m.to : yearOf(c, paces(c)[0], SEED_YEAR);
         goal.count[c.id] = { to, told: Number.isInteger(m.told) && m.told >= 0 && m.told <= to ? m.told : 0, by: Number.isInteger(m.by) && Math.abs(m.by) <= MOST_BY_HAND * 10 ? m.by : 0 };
+        const w = c.aWeek && obj(m.week) ? m.week : null;
+        if (w && isDayKey(w.of) && mondayOf(w.of) === w.of && Number.isInteger(w.n) && w.n > 0 && w.n <= MOST_BY_HAND * 10) goal.count[c.id].week = { of: w.of, n: w.n };
       }
     }
     renumber(goal);

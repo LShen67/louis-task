@@ -38,15 +38,15 @@ test('defaults: the fixed ids that the drawings rely on', () => {
   assert.equal(new Set(EMOJI).size, EMOJI.length, 'no picture twice');
 });
 
-test('defaults: the library has the 17 tasks, in order, with their ids', () => {
+test('defaults: the library has the 18 tasks, in order, with their ids', () => {
   const lib = taskLibrary();
   assert.deepEqual(lib.map((t) => t.id), [
     'brush-am', 'maths', 'english', 'piano', 'violin', 'puzzles', 'focus', 'chess', 'play', 'cutlery', 'brush-pm',
-    'ready', 'outside', 'help', 'bag', 'read', 'bed',
+    'ready', 'outside', 'help', 'bag', 'swim', 'read', 'bed',
   ]);
-  assert.deepEqual(lib.map((t) => t.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(lib.map((t) => t.order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
   assert.deepEqual(lib.filter((t) => t.active).map((t) => t.id), NAMED_TASKS);
-  assert.deepEqual(lib.filter((t) => !t.active).map((t) => t.id).sort(), [...EXTRAS_ORDER, 'maths', 'english'].sort());
+  assert.deepEqual(lib.filter((t) => !t.active).map((t) => t.id).sort(), [...EXTRAS_ORDER, 'maths', 'english', 'swim'].sort());
   assert.deepEqual(GENTLE_TASKS, ['brush-am', 'piano', 'chess', 'play', 'cutlery', 'brush-pm']);
   // Homework is there for a family that wants it, but it is never on by itself and never suggested.
   for (const id of ['maths', 'english']) assert.ok(![...NAMED_TASKS, ...GENTLE_TASKS, ...GENTLE_NEXT, ...EXTRAS_ORDER].includes(id));
@@ -112,6 +112,7 @@ test('defaults: every task has its "Done means" and "why" lines, pays at least 1
     outside: ['30 minutes outdoors.', 'Daylight and far-away views are good for growing eyes.'],
     help: ['One job you picked, finished.', 'A home works because everyone does a bit.'],
     bag: ['Books, homework, kit and water bottle in the bag.', 'Packing tonight makes tomorrow morning easy.'],
+    swim: ['A swim in the pool: a lesson, or a swim for fun.', 'Swimming makes you strong, and it is good to be safe in the water.'],
     read: ['Any reading you picked: chess books, comics, magazines.', 'Things you pick yourself are the best things to read.'],
     bed: ['In bed on time. Collect the coins the next day.', "Sleep is when you grow and today's learning sticks."],
   };
@@ -192,7 +193,7 @@ test('defaults: a new state has every part, and nothing else', () => {
     focus: { minutes: 20, lookSeconds: 20, paidPerDay: 3 }, sound: true, theme: 'lagoon', petHunger: true,
   });
   assert.equal(s.pin, null);
-  assert.equal(s.tasks.length, 17);
+  assert.equal(s.tasks.length, 18);
   for (const t of s.tasks) {
     for (const k of ['id', 'name', 'icon', 'kind', 'block', 'coins', 'coinsNext', 'coinsNextFrom', 'repeat', 'schoolOnly', 'mode',
       'allowNoneSet', 'nextDayOnly', 'timer', 'steps', 'stepLabels', 'jobs', 'doneMeans', 'why', 'note', 'active', 'stage',

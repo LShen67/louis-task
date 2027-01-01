@@ -340,7 +340,7 @@ function goalsCard(app, mem) {
     const last = mem.goalTick && mem.goalTick.goalId === g.id ? g.steps.find((s) => s.id === mem.goalTick.stepId && s.doneOn) : null;
     card.append(item({
       id: 'home-goal-' + g.id, icon: g.icon, title: g.name,
-      sub: g.meters ? `${g.meters.map((m) => `${ui.fmt(m.have)} of ${ui.plural(m.to, m.one)}`).join(' and ')} this year. ${g.named ? 'It counts by itself.' : 'Add to it by hand in Goals, or fill in his Lichess name in Settings.'}`
+      sub: g.meters ? `${g.meters.map((m) => `${ui.fmt(m.have)} of ${ui.plural(m.to, m.one)}`).join(' and ')} this year${g.meters.filter((m) => m.week).map((m) => `, ${ui.fmt(m.week.have)} of ${ui.fmt(m.week.to)} this week`).join('')}. ${!g.lichess ? (g.taskName ? `It counts the card "${g.taskName}".` : 'Add to it by hand in Goals.') : g.named ? 'It counts by itself.' : 'Add to it by hand in Goals, or fill in his Lichess name in Settings.'}`
         : g.finished ? 'Every step is done.' : g.next ? `Next step: ${g.next.text}` : 'He chose this one himself. It has no steps yet.',
       end: g.total ? `${g.done} of ${g.total}` : null,
       under: [last ? h('span', { id: 'home-goal-ticked-' + g.id }, `Ticked: ${last.text}. `, ui.button('Undo', {

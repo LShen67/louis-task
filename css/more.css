@@ -1274,7 +1274,18 @@
   gap: var(--s-4);
 }
 .gl-meter__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
   margin-bottom: var(--s-1);
+  font-weight: 600;
+}
+.gl-meter__pace {
+  font-weight: 600;
+}
+.gl-meter__week {
+  margin-top: var(--s-2);
   font-weight: 600;
 }
 .gl-plancard__title {
