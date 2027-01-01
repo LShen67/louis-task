@@ -7,7 +7,7 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'a91dde08287a';
+const VERSION = '8ed429bea1fa';
 const FILES = {
   'css/base.css': '1d5968b3789240c0b4fe5039ebbc599de7f6f2965278ebad6c4454bee96f7341',
   'css/child.css': '14c627a6e93ae2561b52b36e8497dc7e76a84dd9552d846568bf319218190b9d',
@@ -51,7 +51,7 @@ const FILES = {
   'js/ui.js': '7b17946b617409c6f3b4d2302dcb265da62361a4c8e75fe6ce9ce2a4c698f658',
   'js/update.js': 'be143679ea2ea408b301bf543ee44f0693a27240ff2815e0f96a3e51c475110b',
   'js/views/coins.js': 'b305a0f3271ce9453011b49f4490ec7619cb6ee6be966f61bbbafec509696f67',
-  'js/views/goals.js': '622891d2e98d62b2afab2b070f2ebdabc792627a05fd31014853acc41e47d7fb',
+  'js/views/goals.js': '08c9c6f9b52bdc0cf4d81e7fac409d0af446085b7301b527af86b210602197a3',
   'js/views/goodnight.js': '19ca997c248a4ba85c5a1d245c9918233ad40e2b408a39179a2fa735a38b1ccd',
   'js/views/monsters.js': '728d913eaa93563466809f0f7f94f7dd18fb5035f43e0b6a8743dd22cfbf2915',
   'js/views/parent-goals.js': 'db56f68b1ea215bef336c0117daaa3757c0638bfa50a45ef383dd5a36d53d8a6',
@@ -68,7 +68,7 @@ const FILES = {
   'js/views/shop.js': '2524bf716083e774c6b49272d0864807387e7ef108431e1824591d48c24e3b21',
   'js/views/tasksheet.js': 'd897a438247fcb9c103213e12e3b5ea7459411d3ab0fea47ef34344256a70d23',
   'js/views/timer.js': '964ff5372393811f88d755884257dc9fa3baeff4b2b6876a1e63928e7693043f',
-  'js/views/today.js': '245208b5afee5fee93f04772f9d9dd7a29994589d5b68ec5eb3be0df8bf820c7',
+  'js/views/today.js': '4ed4ad34e1ce9f5b3ed2d39dce0d545dda342104d1f321b706c24d9358006a43',
   'js/views/welcome.js': '72a6e39cd3f37b0919c23dcab89d4d4cfcaf64d4ba2c0f5162e1705c1b1ede26',
   'js/views/who.js': '61c6e4cc7a89184c3bb73526f215fbbcce7eb238381d1b3ed267ce0f089ff610',
   'manifest.webmanifest': 'db1a570c62374c15c938c3a79d9892b020947f2a70d8f458f2ca9d2907afa5f3',

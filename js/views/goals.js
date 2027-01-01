@@ -80,11 +80,9 @@ function openWeekly(app, goal) {
   });
 }
 
-const PUZZLES_URL = 'https://lichess.org/training';
-
 /**
- * For the chess goal: a way to the puzzles on Lichess, and (with his Lichess name in Settings) a button that asks
- * Lichess now, with a word about when it was last asked. Used on his goals page and on Today.
+ * For the chess goal, with his Lichess name in Settings: a button that asks Lichess now, with a word about when it was
+ * last asked. There is no link out of the app: he types his puzzles himself. -> a node, or null without a name.
  */
 export function lichessTools(app, goal, where) {
   const status = app.chessStatus ? app.chessStatus() : { at: 0, ok: null };
@@ -104,12 +102,9 @@ export function lichessTools(app, goal, where) {
       app.rerender();
     });
   }
-  // It opens outside the app, in the browser or the Lichess app.
-  const open = ui.button('Open puzzles on Lichess', { kind: 'ghost', small: true, href: PUZZLES_URL, id: `${where}-open` });
-  open.target = '_blank';
-  open.rel = 'noopener';
+  if (!check) return null;
   return h('div.gl-tools', { id: `${where}-tools` },
-    h('div.gl-tools__row', null, check, open),
+    h('div.gl-tools__row', null, check),
     words ? h('p.gl-tools__words', { id: `${where}-status` }, words) : null);
 }
 
@@ -223,7 +218,8 @@ function goalCard(app, goal) {
     // This goal counts by itself: what he solves and plays on Lichess, or how often he ticks its card.
     card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m, app))));
     if (goal.lichess) {
-      card.append(lichessTools(app, goal, 'gl-lichess'));
+      const tools = lichessTools(app, goal, 'gl-lichess');
+      if (tools) card.append(tools);
       card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
         ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
         : 'Type the puzzles you solved each day. With your Lichess name in Settings, the app counts by itself.'));

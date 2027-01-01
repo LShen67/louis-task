@@ -11,7 +11,7 @@ import * as fx from '../fx.js';
 import { tummy, happiness, tripNow } from '../pet.js';
 import { potTip, putIn, tipSeen } from '../pot.js';
 import { goalsView } from '../goals.js';
-import { cheerWeek, openTyped, lichessTools } from './goals.js';
+import { cheerWeek, openTyped } from './goals.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -179,8 +179,8 @@ function goalsNode(app, now) {
 }
 
 /**
- * Today's puzzles towards his pace a day, where he looks every day: a bar, a way to type his number, and the Lichess
- * buttons. Never a zero: before the first puzzle it says what the plan is.
+ * Today's puzzles towards his pace a day, where he looks every day: a bar and a way to type his number, and nothing
+ * else. Never a zero: before the first puzzle it says what the plan is.
  */
 function puzzlesNode(app, now) {
   const goal = goalsView(app.state, now).goals.find((g) => g.lichess && !g.finished);
@@ -196,8 +196,7 @@ function puzzlesNode(app, now) {
     }),
     ui.h('div.td-puzzles__row', null, ui.button(goal.typedToday ? `Today: ${ui.fmt(goal.typedToday)}. Change it` : 'I solved puzzles today', {
       kind: 'ghost', small: true, id: 'td-puzzles-type', onClick: () => openTyped(app, goal),
-    })),
-    lichessTools(app, goal, 'td-lichess'));
+    })));
 }
 
 /** Practising for a goal with steps, this week: said once there is something to say, and never a zero. */
