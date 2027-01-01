@@ -21,12 +21,15 @@ export function namesOf(text) {
   return names.length <= MOST_NAMES && names.every((x) => /^[a-z0-9][a-z0-9_-]{1,29}$/i.test(x)) ? names : null;
 }
 
+/** A moment that can be a day: not every number is one. */
+const sane = (ms) => Number.isFinite(ms) && ms > 0 && ms < 8e15;
+
 /** What Lichess answers -> { '2026-12-28': 2 }: the games that count, by day. Lichess counts days in UTC. */
 export function gamesByDay(activity) {
   const out = {};
   for (const x of Array.isArray(activity) ? activity : []) {
     const start = x && x.interval && Number(x.interval.start);
-    if (!Number.isFinite(start) || !x.games) continue;
+    if (!sane(start) || !x.games) continue;
     const day = new Date(start).toISOString().slice(0, 10);
     const n = COUNTED.reduce((sum, kind) => {
       const g = x.games[kind] || {};
@@ -51,7 +54,7 @@ export function solvedByDay(activity) {
   for (const x of Array.isArray(activity) ? activity : []) {
     const start = x && x.interval && Number(x.interval.start);
     const n = Number(x && x.puzzles && x.puzzles.score && x.puzzles.score.win) || 0;
-    if (!Number.isFinite(start) || n <= 0) continue;
+    if (!sane(start) || n <= 0) continue;
     const day = new Date(start).toISOString().slice(0, 10);
     out[day] = (out[day] || 0) + Math.round(n);
   }
@@ -63,13 +66,28 @@ export function solvedByDay(activity) {
  * Throws when Lichess cannot be reached. One request at a time, as Lichess asks.
  */
 export async function fetchDays(names, fetch) {
+  return together(await fetchByName(names, fetch));
+}
+
+/** The same for each name apart: { name: { day: { games, solved } } }, names in small letters. */
+export async function fetchByName(names, fetch) {
   const out = {};
   for (const name of names) {
     const activity = await ask(`${encodeURIComponent(name)}/activity`, fetch);
     const [games, solved] = [gamesByDay(activity), solvedByDay(activity)];
-    for (const day of new Set([...Object.keys(games), ...Object.keys(solved)])) {
+    const days = {};
+    for (const day of new Set([...Object.keys(games), ...Object.keys(solved)])) days[day] = { games: games[day] || 0, solved: solved[day] || 0 };
+    out[String(name).toLowerCase()] = days;
+  }
+  return out;
+}
+
+function together(byName) {
+  const out = {};
+  for (const days of Object.values(byName)) {
+    for (const [day, n] of Object.entries(days)) {
       const had = out[day] || { games: 0, solved: 0 };
-      out[day] = { games: had.games + (games[day] || 0), solved: had.solved + (solved[day] || 0) };
+      out[day] = { games: had.games + n.games, solved: had.solved + n.solved };
     }
   }
   return out;
@@ -108,11 +126,16 @@ export function watchChess({ get, played, counted, now, fetch }) {
     last = Date.now();
     busy = (async () => {
       try {
-        const all = await fetchDays(names, fetch);
+        const byName = await fetchByName(names, fetch);
+        const all = together(byName);
         const games = Object.fromEntries(Object.keys(all).filter((d) => all[d].games > 0).map((d) => [d, all[d].games]));
+        // The names were changed while Lichess was answering: what came is kept for the names that were asked, no card
+        // is ticked for a name that is gone, and the new names are asked at the next look.
+        const same = JSON.stringify((get().names || []).map((x) => String(x).toLowerCase()).sort()) === JSON.stringify(names.map((x) => String(x).toLowerCase()).sort());
+        if (!same) last = 0;
         const days = Object.keys(games).filter((d) => d >= from && d >= addDays(today, -6) && d <= today && need(d)).sort();
-        if (days.length) played(days);
-        if (count && typeof counted === 'function') counted(all);
+        if (same && days.length) played(days);
+        if (count && typeof counted === 'function') counted(all, byName, names);
         return games;
       } finally { busy = null; }
     })();

@@ -181,7 +181,17 @@ const letters = (text) => Array.from(text).length;
 const noGoal = () => fail('no-goal', 'That goal is not there any more.');
 const noStep = () => fail('no-step', 'That step is not there any more.');
 const counts = () => fail('counts', 'This goal counts by itself. It has no steps.');
-const whole = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
+const MOST_A_DAY = 9999;     // more than that in one day cannot be right, and is not kept
+const MOST_KEPT = 8;         // Lichess names whose days are kept
+const whole = (n) => (Number.isInteger(n) && n > 0 ? Math.min(n, MOST_A_DAY) : 0);
+/** The days that count now: those of the names in Settings. Null without a name, or when nothing was counted for them. */
+function daysNow(state) {
+  const l = state.goals.lichess;
+  const who = whoOf(state.settings.chess && state.settings.chess.names);
+  if (!l || !who) return null;
+  if (l.by) return daysOf(l.by, who.split(','));
+  return l.for === who ? l.days : null;
+}
 /** 1 -> '1 game', 1200 -> '1,200 games'. */
 const many = (n, one) => `${fmtCoins(n)} ${one}${n === 1 ? '' : 's'}`;
 /** The Lichess names as one word, whatever their order and their capital letters. */
@@ -521,10 +531,10 @@ const ticksIn = (state, taskId, year) => (taskId ? timesOf(state, taskId, year, 
 
 /** What the days Lichess has told about add up to in a year: { puzzles, games }, or null when nothing is known for his names. */
 export function countedIn(state, year) {
-  const l = state.goals.lichess;
-  if (!l || !l.for || l.for !== whoOf(state.settings.chess && state.settings.chess.names)) return null;
+  const days = daysNow(state);
+  if (!days) return null;
   const out = { puzzles: 0, games: 0 };
-  for (const [day, n] of Object.entries(l.days)) {
+  for (const [day, n] of Object.entries(days)) {
     if (day.slice(0, 4) !== String(year)) continue;
     out.puzzles += n.p;
     out.games += n.g;
@@ -534,10 +544,10 @@ export function countedIn(state, year) {
 
 /** The puzzles and games of the days from..to (day keys), as Lichess told them for the names in Settings. */
 export function countedBetween(state, from, to) {
-  const l = state.goals.lichess;
+  const days = daysNow(state);
   const out = { puzzles: 0, games: 0 };
-  if (!l || !l.for || l.for !== whoOf(state.settings.chess && state.settings.chess.names)) return out;
-  for (const [day, n] of Object.entries(l.days)) {
+  if (!days) return out;
+  for (const [day, n] of Object.entries(days)) {
     if (day < from || day > to) continue;
     out.puzzles += n.p;
     out.games += n.g;
@@ -648,37 +658,84 @@ function tellCounts(state, at, quietFor) {
   return told;
 }
 
-/** Would these days from Lichess change anything that is saved? (So that nothing is saved when they would not.) */
-export function countsChange(state, names, byDay) {
-  const who = whoOf(names);
-  const l = state.goals.lichess;
-  if (!who || !byDay) return false;
-  if (!l || l.for !== who) return true;
-  return Object.entries(byDay).some(([day, n]) => isDayKey(day) && (whole(n.games) > ((l.days[day] || {}).g || 0) || whole(n.solved) > ((l.days[day] || {}).p || 0)));
+/** The days of these Lichess names together: { day: { g, p } }. */
+export function daysOf(by, names) {
+  const out = {};
+  for (const name of names) {
+    for (const [day, n] of Object.entries((by || {})[name] || {})) {
+      const had = out[day] || { g: 0, p: 0 };
+      out[day] = { g: had.g + n.g, p: had.p + n.p };
+    }
+  }
+  return out;
 }
 
 /**
- * What his public Lichess page says he did on each of the last days (chess.js): { day: { games, solved } }. The numbers of
- * a day only ever grow, so asking twice, or on two devices, counts nothing twice. With another name in Settings it
- * starts again. -> { ok, changed, told }
+ * What is kept for each Lichess name. A copy that was saved before the names were kept apart belongs to its name; of
+ * several names it goes to the first one, without its last days, which Lichess tells again for each name.
  */
-export function countLichess(state, { names, byDay, now } = {}) {
-  const who = whoOf(names);
-  if (!who || !byDay || typeof byDay !== 'object') return fail('bad-count', 'Those numbers cannot be read.');
-  if (!countsChange(state, names, byDay)) return done([], { changed: false, told: 0 });
-  const at = toDate(now);
-  const today = appDay(state, at);
-  const was = state.goals.lichess;
-  const days = was && was.for === who ? { ...was.days } : {};
-  for (const [day, n] of Object.entries(byDay)) {
-    if (!isDayKey(day)) continue;
-    const had = days[day] || { g: 0, p: 0 };
-    const now2 = { g: Math.max(had.g, whole(n.games)), p: Math.max(had.p, whole(n.solved)) };
-    if (now2.g || now2.p) days[day] = now2;
+function byOf(l, today) {
+  if (!l) return {};
+  if (l.by) return Object.fromEntries(Object.entries(l.by).map(([name, days]) => [name, { ...days }]));
+  const names = String(l.for || '').split(',').filter(Boolean);
+  if (!names.length) return {};
+  const recent = addDays(today, -8);
+  return { [names[0]]: Object.fromEntries(Object.entries(l.days || {}).filter(([day]) => names.length === 1 || day < recent)) };
+}
+
+/** What would be saved when Lichess has told these days: { for, days, on, by }. */
+function nextLichess(state, names, byDay, byName, today) {
+  const asked = whoOf(names).split(',').filter(Boolean);
+  const per = byName && typeof byName === 'object' ? byName : { [asked[0]]: byDay };
+  const by = byOf(state.goals.lichess, today);
+  for (const [name, days] of Object.entries(per)) {
+    const key = String(name).toLowerCase();
+    if (!asked.includes(key) || !days || typeof days !== 'object') continue;
+    const mine = by[key] || (by[key] = {});
+    for (const [day, n] of Object.entries(days)) {
+      if (!isDayKey(day) || !n) continue;
+      const had = mine[day] || { g: 0, p: 0 };
+      const now2 = { g: Math.max(had.g, whole(n.games)), p: Math.max(had.p, whole(n.solved)) };
+      if (now2.g || now2.p) mine[day] = now2;
+    }
   }
   const oldest = addDays(today, -KEPT_DAYS);
-  for (const day of Object.keys(days)) if (day < oldest) delete days[day];
-  state.goals.lichess = { for: who, days, on: today };
+  for (const name of Object.keys(by)) {
+    for (const day of Object.keys(by[name])) if (day < oldest) delete by[name][day];
+    if (!Object.keys(by[name]).length) delete by[name];
+  }
+  // The names in Settings are the ones that count. A name that was taken out keeps its days: it may come back.
+  const who = (whoOf(state.settings.chess && state.settings.chess.names) || asked.join(',')).split(',');
+  const kept = [...who, ...Object.keys(by).filter((name) => !who.includes(name)).sort()].filter((name) => by[name]).slice(0, MOST_KEPT);
+  const out = Object.fromEntries(kept.map((name) => [name, by[name]]));
+  return { for: who.join(','), days: daysOf(out, who), on: today, by: out };
+}
+
+const sameCount = (a, b) => JSON.stringify([a.for, a.days, a.by]) === JSON.stringify([b.for, b.days, b.by]);
+
+/** Would these days from Lichess change anything that is saved? (So that nothing is saved when they would not.) */
+export function countsChange(state, names, byDay, byName) {
+  if (!whoOf(names) || (!byDay && !byName)) return false;
+  const l = state.goals.lichess;
+  if (!l || !l.by) return true;
+  return !sameCount(l, nextLichess(state, names, byDay, byName, l.on));
+}
+
+/**
+ * What his public Lichess page says he did on each of the last days (chess.js): for each name { day: { games, solved } }
+ * in `byName`, or for one name in `byDay`. The numbers of a day only ever grow, so asking twice, or on two devices,
+ * counts nothing twice. Each name keeps its own days: with another name in Settings nothing is lost, and the names that
+ * are in Settings are the ones that count. -> { ok, changed, told }
+ */
+export function countLichess(state, { names, byDay, byName, now } = {}) {
+  const who = whoOf(names);
+  const given = byName && typeof byName === 'object' ? byName : byDay;
+  if (!who || !given || typeof given !== 'object') return fail('bad-count', 'Those numbers cannot be read.');
+  const at = toDate(now);
+  const next = nextLichess(state, names, byDay, byName, appDay(state, at));
+  const was = state.goals.lichess;
+  if (was && was.by && sameCount(was, next)) return done([], { changed: false, told: 0 });
+  state.goals.lichess = next;
   return done([], { changed: true, told: tellCounts(state, at) });
 }
 
@@ -1023,12 +1080,26 @@ export function cleanGoals(input, { hasTask, note, today }) {
   // What Lichess said about each day. (For one day in January 2027 the app kept two totals here: those are let go.)
   const l = input.lichess;
   if (obj(l) && typeof l.for === 'string' && l.for && obj(l.days)) {
-    const days = {};
-    for (const [day, n] of Object.entries(l.days)) {
-      const [games, solved] = obj(n) ? [n.g, n.p].map((x) => (Number.isInteger(x) && x > 0 && x <= 9999 ? x : 0)) : [0, 0];
-      if (isDayKey(day) && (games || solved)) days[day] = { g: games, p: solved };
+    const clean = (from) => {
+      const days = {};
+      for (const [day, n] of Object.entries(from)) {
+        const [games, solved] = obj(n) ? [n.g, n.p].map((x) => (Number.isInteger(x) && x > 0 && x <= MOST_A_DAY ? x : 0)) : [0, 0];
+        if (isDayKey(day) && (games || solved)) days[day] = { g: games, p: solved };
+      }
+      return days;
+    };
+    const who = cleanText(l.for, 140);
+    out.lichess = { for: who, days: clean(l.days), on: isDayKey(l.on) ? l.on : today };
+    // Each name keeps its own days; together, the names that count make up `days`.
+    if (obj(l.by)) {
+      const by = {};
+      for (const name of Object.keys(l.by).filter((x) => /^[a-z0-9][a-z0-9_-]{1,29}$/.test(x)).slice(0, MOST_KEPT)) {
+        const days = obj(l.by[name]) ? clean(l.by[name]) : {};
+        if (Object.keys(days).length) by[name] = days;
+      }
+      out.lichess.by = by;
+      out.lichess.days = daysOf(by, who.split(','));
     }
-    out.lichess = { for: cleanText(l.for, 140), days, on: isDayKey(l.on) ? l.on : today };
   }
   return { goals: out, ids };
 }

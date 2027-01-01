@@ -51,7 +51,7 @@ test('goals: an app in use gets the ready-made goals once, and a new family star
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
   assert.equal(state.tasks.find((t) => t.id === 'swim').active, true, 'the card that swimming counts is on');
-  assert.deepEqual([state.shop.set, state.goals.year], [27, 2027]);
+  assert.deepEqual([state.shop.set, state.goals.year], [28, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
     ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
     ['g-swim', 'Swimming: twice a week', 'swim', false, 0],
@@ -342,7 +342,7 @@ test('goals: the numbers the app first set are brought along once, and a grown-u
     old.shop.set = 22;
     old.goals.list.find((g) => g.id === 'g-chess').count = count;
     const { state, notes } = rules.sanitize(old, at(TUE));
-    assert.deepEqual([notes, state.shop.set], [[], 27]);
+    assert.deepEqual([notes, state.shop.set], [[], 28]);
     return goal(state, 'g-chess').count;
   };
   assert.deepEqual(at22({ puzzles: { to: 1000, told: 100, by: 0 }, games: { to: 200, told: 20, by: 3 } }), { puzzles: { to: 9000, told: 100, by: 0 }, games: { to: 350, told: 20, by: 3 } }, 'what he has done and been told stays');
@@ -575,6 +575,55 @@ test('goals: once a month he is told what he did in the month before, and only w
   const none = setup();
   ok(rules.tick(none, at('2027-02-01', '07:00')));
   assert.deepEqual([none.goals.month, monthView(none, at('2027-02-01'))], [null, null]);
+});
+
+test('goals: another Lichess name in Settings loses nothing: each name keeps its own days', () => {
+  const state = started();
+  const set = (names) => ok(rules.saveSettings(state, { patch: { chess: names }, now: at(TUE) }));
+  const have = () => seen(state, 'g-chess', at(TUE, '18:00')).meters.map((m) => m.have);
+  set('sam');
+  rules.markDelivered(state);
+  ok(countLichess(state, { names: ['sam'], byName: { sam: { [MON]: { games: 2, solved: 40 }, [TUE]: { games: 1, solved: 30 } } }, now: at(TUE) }));
+  assert.deepEqual([have(), state.goals.lichess.for, Object.keys(state.goals.lichess.by)], [[70, 3], 'sam', ['sam']]);
+  // A second name joins: what the first one did stays, and the second adds to it.
+  set('sam, Sam2');
+  assert.deepEqual(have(), [70, 3], 'at once, before Lichess is asked again');
+  assert.equal(countsChange(state, ['sam', 'Sam2'], null, { sam: { [TUE]: { games: 1, solved: 30 } }, sam2: { [TUE]: { games: 2, solved: 5 } } }), true);
+  ok(countLichess(state, { names: ['sam', 'Sam2'], byName: { sam: { [TUE]: { games: 1, solved: 30 } }, sam2: { [TUE]: { games: 2, solved: 5 } } }, now: at(TUE, '12:00') }));
+  assert.deepEqual([have(), state.goals.lichess.for, state.goals.lichess.days[TUE]], [[75, 5], 'sam,sam2', { g: 3, p: 35 }]);
+  assert.equal(countsChange(state, ['sam', 'Sam2'], null, { sam: { [TUE]: { games: 1, solved: 30 } }, sam2: { [TUE]: { games: 2, solved: 5 } } }), false, 'asked again: nothing to save');
+  // A name is taken out: its days do not count. It comes back: they count again, though Lichess tells only seven days.
+  set('sam2');
+  assert.deepEqual(have(), [5, 2]);
+  set('sam');
+  assert.deepEqual(have(), [70, 3]);
+  set('sam, sam2');
+  assert.deepEqual(have(), [75, 5]);
+  checkInvariants(state, at(TUE, '19:00'));
+  const again = rules.sanitize(clone(state), at(TUE, '19:00'));
+  assert.deepEqual([again.notes, sharedOf(again.state).goals.lichess], [[], sharedOf(state).goals.lichess]);
+  // An answer for names that were changed while Lichess was answering is kept for the names that were asked.
+  set('other');
+  ok(countLichess(state, { names: ['sam'], byName: { sam: { [WED]: { games: 0, solved: 500 } } }, now: at(WED) }));
+  assert.deepEqual([seen(state, 'g-chess', at(WED)).meters.map((m) => m.have), state.goals.lichess.for, state.goals.lichess.by.sam[WED]], [[0, 0], 'other', { g: 0, p: 500 }]);
+  // A number that cannot be right is cut down, and the same number is kept when the copy is read again.
+  ok(countLichess(state, { names: ['other'], byName: { other: { [WED]: { games: 3, solved: 123456 } } }, now: at(WED, '10:00') }));
+  assert.equal(state.goals.lichess.by.other[WED].p, 9999);
+  assert.deepEqual(rules.sanitize(clone(state), at(WED, '10:01')).state.goals.lichess.by.other, state.goals.lichess.by.other);
+  // A copy from before the names were kept apart: one name keeps everything; of two, the old days go to the first.
+  const old = clone(started());
+  ok(rules.saveSettings(old, { patch: { chess: 'sam' }, now: at(TUE) }));
+  old.goals.lichess = { for: 'sam', days: { '2027-01-02': { g: 1, p: 20 }, [MON]: { g: 2, p: 40 } }, on: MON };
+  assert.deepEqual([rules.sanitize(clone(old), at(TUE)).notes, seen(old, 'g-chess', at(TUE)).meters.map((m) => m.have)], [[], [60, 3]]);
+  ok(countLichess(old, { names: ['sam'], byName: { sam: { [MON]: { games: 2, solved: 45 } } }, now: at(TUE) }));
+  assert.deepEqual([old.goals.lichess.by, seen(old, 'g-chess', at(TUE)).meters.map((m) => m.have)], [{ sam: { '2027-01-02': { g: 1, p: 20 }, [MON]: { g: 2, p: 45 } } }, [65, 3]]);
+  // On two devices: a name added on the phone, his puzzles counted on the iPad, and both end the same.
+  const { cloud, devices: [ipad, phone] } = family(old);
+  ok(rules.saveSettings(phone.state, { patch: { chess: 'sam, sam2' }, now: at(WED, '09:00') }));
+  ok(countLichess(phone.state, { names: ['sam', 'sam2'], byName: { sam: {}, sam2: { [TUE]: { games: 1, solved: 10 } } }, now: at(WED, '09:01') }));
+  ok(countLichess(ipad.state, { names: ['sam'], byName: { sam: { [TUE]: { games: 0, solved: 25 } } }, now: at(WED, '09:02') }));
+  settle(cloud, [ipad, phone], at(WED, '09:05'));
+  for (const d of [ipad, phone]) assert.deepEqual(seen(d.state, 'g-chess', at(WED, '09:06')).meters.map((m) => m.have), [100, 4], 'sam: 20 + 45 + 25, sam2: 10');
 });
 
 test('goals: a grown-up types what he did in the month that has just ended, and only its sentence changes', () => {
@@ -913,7 +962,7 @@ test('goals: the chess goal that was a rating becomes the one that counts, once'
   const { state, notes } = rules.sanitize(clone(old), at(TUE));
   assert.deepEqual(notes, []);
   const g = goal(state, 'g-chess');
-  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [27, 'Chess: puzzles and games', false, [], TENTHS, null]);
+  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [28, 'Chess: puzzles and games', false, [], TENTHS, null]);
   assert.deepEqual([news(state), state.goals.list.map((x) => x.id)], [[], ['g-piano', 'g-violin', 'g-chess', 'g-swim']], 'a rating he was going to be told about is not told');
   assert.deepEqual(sharedOf(rules.sanitize(clone(old), at(WED)).state).goals, sharedOf(state).goals, 'the same on every device');
   checkInvariants(state, at(TUE));

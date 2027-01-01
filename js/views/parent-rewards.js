@@ -346,7 +346,7 @@ function economyCard(app, typical) {
     h('p', { id: 'rw-typical' }, 'A typical day is about ', h('strong', null, ui.fmt(typical) + ' coins'), '.'),
     h('p.muted.small', null, 'Worked out from the tasks that are on. After two weeks it follows what he really earns.'),
     h('ul.pa-bullets.small', null,
-      h('li', null, 'His pet: food from ' + Math.min(...FOODS.map((f) => f.price)) + ' coins, about 20 a day. These small swaps need no grown-up.'),
+      h('li', null, 'His pet: food from ' + Math.min(...FOODS.map((f) => f.price)) + ' coins, about 30 a day. These small swaps need no grown-up.'),
       h('li', null, 'Screen time and small treats: ' + rangeWords('today', typical) + '.'),
       h('li', null, 'Save up: ' + rangeWords('week', typical) + '.'),
       h('li', null, 'Big goal: ' + rangeWords('big', typical) + '.')));

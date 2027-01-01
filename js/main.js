@@ -660,11 +660,11 @@ function lookForChess(force) {
         ...(app.state.settings.chess || {}), need: (day) => engine.rules.wantsChess(app.state, day),
         count: app.state.goals.list.some((g) => g.count),          // a goal that counts his puzzles and games (goals.js)
       }),
-      counted: (byDay) => {
+      counted: (byDay, byName, asked) => {
         import('./goals.js').then((goals) => {
-          const names = (app.state.settings.chess || {}).names;
-          if (!goals.countsChange(app.state, names, byDay)) return;
-          app.commit((state) => goals.countLichess(state, { names, byDay, now: app.now() }), { silent: true, itself: true });
+          const names = asked || (app.state.settings.chess || {}).names;          // the names that Lichess was asked about
+          if (!goals.countsChange(app.state, names, byDay, byName)) return;
+          app.commit((state) => goals.countLichess(state, { names, byDay, byName, now: app.now() }), { silent: true, itself: true });
           if (shown && ['goals', 'today', 'parent', 'parent/goals'].includes(shown.name)) timeRender(false);
         });
       },

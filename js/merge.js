@@ -272,6 +272,17 @@ function joinGoals(b, m, t) {
     for (const [day, n] of Object.entries(a.days)) days[day] = { g: Math.max(n.g, (days[day] || {}).g || 0), p: Math.max(n.p, (days[day] || {}).p || 0) };
     out.lichess = { for: a.for, days, on: a.on > c.on ? a.on : c.on };
   }
+  // Each Lichess name keeps its own days: of both devices the larger number of every day, whatever the names in Settings.
+  if (out.lichess && ((a && a.by) || (c && c.by))) {
+    const by = {};
+    for (const side of [c, a]) {
+      for (const [name, days] of Object.entries((side && side.by) || {})) {
+        by[name] = by[name] || {};
+        for (const [day, n] of Object.entries(days)) by[name][day] = { g: Math.max(n.g, (by[name][day] || {}).g || 0), p: Math.max(n.p, (by[name][day] || {}).p || 0) };
+      }
+    }
+    out.lichess = { ...out.lichess, by };
+  }
   return out;
 }
 

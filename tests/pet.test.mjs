@@ -96,6 +96,17 @@ test('pet: with "gets hungry" switched off it never does', () => {
   const t = petRules.tummy(state, at(addDays(MON, 30), '12:00'));
   assert.equal(t.n, 2);
   assert.equal(t.level, 'fine');
+  // Also when the switch goes off while it is hungry or empty: it is never hungry then, whatever it last ate.
+  for (const food of [1, 0]) {
+    const low = setup();
+    low.pet.food = food;
+    low.pet.at = at(MON, '18:00').toISOString();
+    assert.equal(petRules.tummy(low, at(MON, '18:05')).n, food);
+    ok(rules.saveSettings(low, { patch: { petHunger: false }, now: at(MON, '18:06') }));
+    assert.deepEqual([petRules.tummy(low, at(MON, '18:07')).n, petRules.tummy(low, at(addDays(MON, 9), '12:00')).level], [2, 'fine']);
+    ok(rules.saveSettings(low, { patch: { petHunger: true }, now: at(MON, '18:08') }));
+    assert.equal(petRules.tummy(low, at(MON, '18:09')).n, food, 'switched on again, it is as hungry as it was');
+  }
 });
 
 test('pet: food makes it grow, and every new size brings a trick, told once', () => {
@@ -296,7 +307,7 @@ test('older data: a backup from before still comes in, and damaged pets are put 
   const read = backup.readImport(file, at(TUE, '08:00'));
   assert.equal(read.ok, true);
   assert.deepEqual(read.notes, []);
-  assert.equal(read.state.shop.set, 27);
+  assert.equal(read.state.shop.set, 28);
   for (const broken of ['cat', 7, [], { food: 99, at: 'soon', bites: -4, room: 'volcano', extra: 'cape', items: ['cape', 'cape', '__proto__'], out: 'ball' }]) {
     const doc = JSON.parse(JSON.stringify(setup()));
     doc.pet = broken;

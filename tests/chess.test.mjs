@@ -186,3 +186,29 @@ test('the watch: a day before today is still looked for when today has no card, 
   assert.equal(await watch.look(), null);
   assert.equal(asked, 1);
 });
+
+test('chess: each name is told apart, odd moments are skipped, and names changed meanwhile tick nothing', async () => {
+  const day = (d, win, rapid) => ({ interval: { start: Date.parse(d + 'T00:00:00Z'), end: Date.parse(d + 'T00:00:00Z') + 864e5 }, puzzles: { score: { win, loss: 1, draw: 0 } }, games: { rapid: { win: rapid, loss: 0, draw: 0 } } });
+  const pages = { sam: [day(MON, 12, 1), { interval: { start: 9e15 }, puzzles: { score: { win: 5 } } }, { interval: { start: -5 }, games: { rapid: { win: 3 } } }], Sam2: [day(MON, 3, 2)] };
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => pages[decodeURIComponent(url.split('/').slice(-2)[0])] || [] });
+  assert.deepEqual(await chess.fetchByName(['sam', 'Sam2'], fetch), { sam: { [MON]: { games: 1, solved: 12 } }, sam2: { [MON]: { games: 2, solved: 3 } } });
+  assert.deepEqual(await chess.fetchDays(['sam', 'Sam2'], fetch), { [MON]: { games: 3, solved: 15 } });
+  // A look that is answered after the names were changed: nothing is ticked, the answer goes with the names that were
+  // asked, and the next look asks the new names without waiting.
+  let names = ['sam'];
+  const seen = [];
+  const asked = [];
+  const slow = async (url) => {
+    asked.push(decodeURIComponent(url.split('/').slice(-2)[0]));
+    names = ['Sam2'];                                            // a grown-up saves another name while Lichess answers
+    return fetch(url);
+  };
+  const watcher = chess.watchChess({
+    get: () => ({ names, from: MON, need: () => true, count: true }), now: () => at(MON, '16:00'), fetch: slow,
+    played: (days) => seen.push(['played', days]), counted: (all, byName, who) => seen.push(['counted', Object.keys(byName), who]),
+  });
+  await watcher.look(true);
+  assert.deepEqual([seen, asked], [[['counted', ['sam'], ['sam']]], ['sam']]);
+  await watcher.look();
+  assert.deepEqual([asked, seen.slice(1)], [['sam', 'Sam2'], [['played', [MON]], ['counted', ['sam2'], ['Sam2']]]]);
+});

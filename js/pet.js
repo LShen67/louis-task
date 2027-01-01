@@ -50,7 +50,8 @@ const LEVELS = [
 export function tummy(state, now) {
   const at = toDate(now);
   const pet = state.pet;
-  const floor = state.settings.petHunger === false ? Math.min(TUMMY_FLOOR, pet.food) : 0;
+  // With "gets hungry" switched off it is never hungry, whatever it last ate.
+  const floor = state.settings.petHunger === false ? TUMMY_FLOOR : 0;
   const n = Math.max(floor, Math.min(TUMMY, pet.food - mealsBetween(state.settings, new Date(pet.at), at)));
   return { n, of: TUMMY, level: LEVELS[n].id, words: LEVELS[n].words };
 }
