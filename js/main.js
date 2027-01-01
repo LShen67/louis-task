@@ -118,6 +118,8 @@ const app = {
 
   /** Asks Lichess now -> a promise of { day: games }, or null when no name is filled in. */
   chessNow: () => lookForChess(true),
+  /** When Lichess was last asked, and whether it answered: { at: ms or 0, ok }. For "Checked 2 minutes ago". */
+  chessStatus: () => chessSeen,
 
   /** Swap the whole state document (backup import, undo of an import, start fresh). Saves and draws again. */
   replaceState(next) {
@@ -651,6 +653,8 @@ function timeRender(mustNow) {
 
 /** Has he played on Lichess? (chess.js) Off until a grown-up fills in a name. */
 let chess = null;
+let chessSeen = { at: 0, ok: null };
+
 function lookForChess(force) {
   const on = app.state && app.state.settings.chess;
   if (!on || !isSetUp() || (!force && document.visibilityState !== 'visible')) return Promise.resolve(null);
@@ -677,7 +681,13 @@ function lookForChess(force) {
     }));
     chess.catch(() => { chess = null; });
   }
-  const job = chess.then((watch) => watch.look(force));
+  const job = chess.then((watch) => watch.look(force)).then((games) => {
+    if (games) chessSeen = { at: app.now().getTime(), ok: true };          // null: it was not time to ask yet
+    return games;
+  }, (err) => {
+    chessSeen = { at: app.now().getTime(), ok: false };
+    throw err;
+  });
   return force ? job : job.catch((err) => { console.info('[app] Lichess did not answer', err && err.message); return null; });
 }
 

@@ -781,7 +781,7 @@ export function countLichess(state, { names, byDay, byName, now } = {}) {
  *   meters: null, or for a goal that counts by itself [{ id, label, one, did, have, auto, by, to, next, done, step, pace, picks, week }]
  *     (have = auto, from Lichess or from his ticks, + by, added by hand; next: the next round number on the way, `step` apart;
  *     pace: about how many a day or a week `to` comes to, { n, per }, or null; picks: the paces a grown-up can take with one tap;
- *     week: for a pace a week, { have: this week, to }; choice: he can pick his own pace from `picks`; fixed: nobody can);
+ *     week: { have: this week, to }; day: for a pace a day, { have: today, to }; choice: he can pick his own pace from `picks`; fixed: nobody can);
  *     then the goal's `next` is what comes next in words (`done`: this week is full), `lichess` says whether the numbers
  *     come from there, and `named` whether a Lichess name is filled in.
  */
@@ -800,6 +800,7 @@ export function goalsView(state, now) {
     const times = task ? timesOf(state, goal.taskId, year, today) : null;
     const monday = mondayOf(today);
     const inWeek = countedBetween(state, monday, today);
+    const inDay = countedBetween(state, today, today);
     const lately = countedBetween(state, addDays(today, -6), today);
     const meters = goal.count ? kindsOf(goal).map((c) => {
       const n = have[c.id].have;
@@ -818,6 +819,8 @@ export function goalsView(state, now) {
         week: pace ? { have: (c.aWeek ? (times ? times.week : 0) : inWeek[c.id]) + (m.week && m.week.of === monday ? m.week.n : 0), to: c.aWeek ? pace : pace * 7 } : null,
         // For a grown-up: about how many a day in the last seven days, as Lichess told them.
         lately: c.aWeek ? null : Math.round(lately[c.id] / 7),
+        // Today towards his pace a day (what Lichess told and what he typed; what a grown-up adds by hand has no day).
+        day: !c.aWeek && pace ? { have: inDay[c.id], to: pace } : null,
       };
     }) : null;
     const open = meters ? meters.filter((m) => !m.done) : [];

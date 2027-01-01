@@ -7,11 +7,11 @@
 // Every address is relative to this file, so the app works under any sub-path.
 
 // ---- written by tools/stamp.mjs, do not edit by hand ----
-const VERSION = 'da10edf8b5fb';
+const VERSION = 'a91dde08287a';
 const FILES = {
   'css/base.css': '1d5968b3789240c0b4fe5039ebbc599de7f6f2965278ebad6c4454bee96f7341',
   'css/child.css': '14c627a6e93ae2561b52b36e8497dc7e76a84dd9552d846568bf319218190b9d',
-  'css/more.css': '30c51d563861723ec79decb5639b3a83d1e3362cc56514bcc74a097bebc504a9',
+  'css/more.css': 'f3b8a4f036492a4ec80e3cab79d0882489e4017127a0cdea7c6246da526ca39f',
   'css/parent.css': '3c5ffae66c60731004f3d096111ae35f53b6cd18541a35f6ef6df570b19076df',
   'css/pet.css': 'efe49de7f1fffc434646bd71f1a74dba85bbaa5a9f6c4e21d489fd312a0229cf',
   'fonts/fredoka-latin-500-normal.woff2': 'd9ca0de0aaddc3bf82221903d1d41c3eb173dff9a786dfd1d534721fae9c242e',
@@ -30,13 +30,13 @@ const FILES = {
   'js/chess.js': 'e5fb451199f9aa183212885a207ff0b5edf8b1fc5eb9f4d600fdbe85f36b8c23',
   'js/defaults.js': 'e68df73a3feccee997796cc1725961612d16e430c601fb516e162e86c35c0097',
   'js/fx.js': '83a8aec0c4ded1f00a5222d921d21d62a16370232443f44aea6091609b2791c8',
-  'js/goals.js': 'b10c3279dd11a08244eb5a0004ef547982e0eab854bbe32e4cbb43f627d963a1',
+  'js/goals.js': 'd05d0aececcc387a26e32386016e551b2fcdc8b5261bbd229a397b3004391608',
   'js/insight.js': '67f689bf31a205cf55e10c9c121dcb8b9f48651c2dfcfb0d5a1b5f4f81ea5b1b',
   'js/install.js': '3ae655a2669d70f2f24e03b287f51e8f5ff92f236da817c5e385ab0f2cbe7f86',
   'js/kids.js': '913869f93745e754fd1bc32d9d178343f1b2898e31bd1729b41b1dc6a000c420',
   'js/levels.js': 'ee104fe268355e2c91792f4140c82f894ff14982deacdc4ceaf11d17dfdec06d',
   'js/lines.js': '204fcca62ba3ca076246d18b37b514da40b11be68c7462f5c9a6721bd96eafaf',
-  'js/main.js': '769a39b8b3895fa05f15ec44f553ac2669fbb0f75d946249071f7386e59f3e48',
+  'js/main.js': '5dafda0af298b00755d76aa88505e2f03a3ff3e3efcb20220299be05565943e2',
   'js/merge.js': '65da8be66bb3f7fc4fac0649ded3c145450721e7beb874859ed91a51b77e861e',
   'js/opens.js': '8f00f20e5bde0ead0a30831522cbc6270de06b1ea936c8896903a60765f5352b',
   'js/pet.js': '6fb2a2ad5f52ecd02489eb26397b087a46cc1a909d6624808f099e224033860b',
@@ -51,7 +51,7 @@ const FILES = {
   'js/ui.js': '7b17946b617409c6f3b4d2302dcb265da62361a4c8e75fe6ce9ce2a4c698f658',
   'js/update.js': 'be143679ea2ea408b301bf543ee44f0693a27240ff2815e0f96a3e51c475110b',
   'js/views/coins.js': 'b305a0f3271ce9453011b49f4490ec7619cb6ee6be966f61bbbafec509696f67',
-  'js/views/goals.js': '5ebaf8afaa49308b280f3f22ecc95ba6deca73b7ac67e4d3e9eb9e7da1a98b24',
+  'js/views/goals.js': '622891d2e98d62b2afab2b070f2ebdabc792627a05fd31014853acc41e47d7fb',
   'js/views/goodnight.js': '19ca997c248a4ba85c5a1d245c9918233ad40e2b408a39179a2fa735a38b1ccd',
   'js/views/monsters.js': '728d913eaa93563466809f0f7f94f7dd18fb5035f43e0b6a8743dd22cfbf2915',
   'js/views/parent-goals.js': 'db56f68b1ea215bef336c0117daaa3757c0638bfa50a45ef383dd5a36d53d8a6',
@@ -68,7 +68,7 @@ const FILES = {
   'js/views/shop.js': '2524bf716083e774c6b49272d0864807387e7ef108431e1824591d48c24e3b21',
   'js/views/tasksheet.js': 'd897a438247fcb9c103213e12e3b5ea7459411d3ab0fea47ef34344256a70d23',
   'js/views/timer.js': '964ff5372393811f88d755884257dc9fa3baeff4b2b6876a1e63928e7693043f',
-  'js/views/today.js': '1ca861c4c4f53548d55b520e6c060d86243cbd0f41b07438cce74f89c5f90fc3',
+  'js/views/today.js': '245208b5afee5fee93f04772f9d9dd7a29994589d5b68ec5eb3be0df8bf820c7',
   'js/views/welcome.js': '72a6e39cd3f37b0919c23dcab89d4d4cfcaf64d4ba2c0f5162e1705c1b1ede26',
   'js/views/who.js': '61c6e4cc7a89184c3bb73526f215fbbcce7eb238381d1b3ed267ce0f089ff610',
   'manifest.webmanifest': 'db1a570c62374c15c938c3a79d9892b020947f2a70d8f458f2ca9d2907afa5f3',

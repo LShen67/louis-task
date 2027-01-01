@@ -51,6 +51,10 @@ async function child(browser, size, tag) {
   const card = await page.locator('#td-goals .td-goals__next').allInnerTexts();
   check(tag + 'Today shows the next step of each goal, and nothing else of them', card.join('|') === 'Pick my three pieces with my teacher|Play five tunes from my book|175 puzzles and 7 games this week|2 times this week'
     && /My 2027 goals/.test(await words(page, '#td-goals')) && /Violin Grade 1: step 2 of 10/.test(await words(page, '#td-goals')), card.join('|'));
+  // Today's puzzles towards his pace a day, with a way to type them and a way to the puzzles.
+  check(tag + 'Today shows the puzzles of today: the plan, and no zero', /^♟️ ?Puzzles today ?25 puzzles is the plan ?I solved puzzles today ?Open puzzles on Lichess$/.test(await words(page, '#td-puzzles'))
+    && (await page.locator('#td-lichess-open').getAttribute('href')) === 'https://lichess.org/training' && (await page.locator('#td-lichess-open').getAttribute('target')) === '_blank'
+    && (await page.locator('#td-lichess-check, #td-lichess-status').count()) === 0, await words(page, '#td-puzzles'));
   // A card that counts for a goal says so, and the others do not.
   await L.showCard(page, 'piano');
   check(tag + 'a card on Today shows the goal it counts for', /🎯 Piano Grade 4/.test(await words(page, '#td-card-piano')) && /🎯 Violin Grade 1/.test(await words(page, '#td-card-violin'))
@@ -141,6 +145,21 @@ async function child(browser, size, tag) {
   await page.click('#gl-typed-save');
   await page.waitForTimeout(350);
   check(tag + 'a new number replaces the old one: it is not added on top', (await goal(page, 'g-chess')).meters[0].have === 26 && (await goal(page, 'g-chess')).typedToday === 26);
+  await go(page, '#/today');
+  check(tag + 'Today shows it towards his pace for the day', /^♟️ ?Puzzles today ?26 of 35 ?Today: 26\. Change it ?Open puzzles on Lichess$/.test(await words(page, '#td-puzzles')), await words(page, '#td-puzzles'));
+  await page.click('#td-puzzles-type');
+  await page.waitForTimeout(350);
+  await page.fill('#gl-typed', '35');
+  await page.click('#gl-typed-save');
+  await page.waitForTimeout(400);
+  check(tag + 'typed on Today too, and a full day says so', /^♟️ ?Puzzles today ?35 puzzles\. Done for today! ?Today: 35\. Change it/.test(await words(page, '#td-puzzles')) && (await goal(page, 'g-chess')).meters[0].have === 35, await words(page, '#td-puzzles'));
+  await L.checkLayout(page, tag + 'Today with the puzzles of today');
+  await page.click('#td-puzzles-type');
+  await page.waitForTimeout(350);
+  await page.fill('#gl-typed', '26');
+  await page.click('#gl-typed-save');
+  await page.waitForTimeout(400);
+  await go(page, '#/goals');
 
   // ---- "I did my next step!": he says so, and a grown-up has the last word ----
   await twice(page, '#gl-claim-g-piano');
@@ -637,6 +656,13 @@ async function lichess(browser) {
   await L.shot(page, 'goals-chess', true);
   await go(page, '#/today');
   check('Today says what he has so far', /So far: 65 puzzles and 3 games/.test(await words(page, '#td-goals [data-goal="g-chess"]')) && (await page.locator('#td-goals [data-goal="g-chess"] .td-goals__next').innerText()) === '110 more puzzles and 4 more games this week');
+  // "Check Lichess now": he does not have to wait for the next look.
+  check('Today shows the puzzles of today from Lichess, and when it was checked', /^♟️ ?Puzzles today ?25 puzzles\. Done for today! ?I solved puzzles today ?Check Lichess now ?Open puzzles on Lichess ?Lichess was checked just now\.$/.test(await words(page, '#td-puzzles')),
+    await words(page, '#td-puzzles'));
+  const before = asked.length;
+  await page.click('#td-lichess-check');
+  await page.waitForFunction(() => /Lichess is checked/.test((document.querySelector('.toast-stack') || {}).innerText || ''), null, { timeout: 8000 });
+  check('"Check Lichess now" asks at once and says so', asked.length === before + 1 && /Lichess was checked just now\./.test(await words(page, '#td-lichess-status')));
   // The test's clock jumps, and a jump is one tick of the app's minute: each jump is one chance to look.
   const n = asked.length;
   await L.forward(page, 5 * 60000, 300);
@@ -695,6 +721,10 @@ async function lichess(browser) {
   await L.clearMoment(page);
   await go(page, '#/goals');
   check('his page says what he did in December, with the typed number', /^📅 ?December ?In December: 920 puzzles solved and 1 game played\.$/.test(await words(page, '#gl-month')), await words(page, '#gl-month'));
+  await page.click('#gl-lichess-check');
+  await page.waitForFunction(() => /Lichess could not be reached/.test((document.querySelector('.toast-stack') || {}).innerText || ''), null, { timeout: 8000 });
+  check('when Lichess cannot be reached, the button says so in plain words', /Lichess could not be reached\. Your puzzles and games will be counted later\./.test(await words(page, '#gl-lichess-status'))
+    && (await page.locator('#gl-lichess-open').getAttribute('href')) === 'https://lichess.org/training');
   check('when Lichess does not answer, what was counted stays', /525 of 9,000\. Next: 1,000\./.test(await words(page, '#gl-meter-g-chess-puzzles')), await words(page, '#gl-meter-g-chess-puzzles'));
   // He has reached a number (a small one that a grown-up typed): he can still pick a bigger one himself.
   await page.evaluate(async () => {

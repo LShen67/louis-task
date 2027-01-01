@@ -1320,6 +1320,26 @@
   88% { transform: translateY(-3%) scale(.98, 1.03); }
   100% { transform: none; }
 }
+.gl-tools {
+  margin-top: var(--s-3);
+}
+.gl-tools__row,
+.td-puzzles__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.gl-tools__words {
+  margin-top: var(--s-2);
+  font-size: var(--fs-s);
+}
+.td-puzzles__title {
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-m);
+}
+.td-puzzles__row {
+  margin-top: var(--s-3);
+}
 .gl-week__rows {
   display: grid;
   gap: var(--s-3);

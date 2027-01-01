@@ -11,7 +11,7 @@ import * as fx from '../fx.js';
 import { tummy, happiness, tripNow } from '../pet.js';
 import { potTip, putIn, tipSeen } from '../pot.js';
 import { goalsView } from '../goals.js';
-import { cheerWeek } from './goals.js';
+import { cheerWeek, openTyped, lichessTools } from './goals.js';
 import { openTaskSheet, openFocusSheet, rectOfTask, eyeDots } from './tasksheet.js';
 
 const MAX_CARDS = 6;                 // cards shown at once before "More"
@@ -176,6 +176,28 @@ function goalsNode(app, now) {
       ui.h('span.td-goals__main', null,
         ui.h('span.td-goals__next', null, g.next.text),
         ui.h('span.td-goals__sub', null, g.meters ? soFar(g) : `${g.name}: step ${g.done + 1} of ${g.total}${practiceWords(g)}`))))));
+}
+
+/**
+ * Today's puzzles towards his pace a day, where he looks every day: a bar, a way to type his number, and the Lichess
+ * buttons. Never a zero: before the first puzzle it says what the plan is.
+ */
+function puzzlesNode(app, now) {
+  const goal = goalsView(app.state, now).goals.find((g) => g.lichess && !g.finished);
+  const m = goal && goal.meters.find((x) => x.id === 'puzzles');
+  if (!m || !m.day || m.done) return null;
+  const d = m.day;
+  const full = d.have >= d.to;
+  return ui.card({ class: 'td-puzzles', id: 'td-puzzles' },
+    ui.h('h2.td-puzzles__title', null, ui.emoji(goal.icon), ' Puzzles today'),
+    ui.progress({
+      value: d.have, max: d.to, gold: full, label: 'Puzzles today',
+      text: full ? `${ui.plural(d.have, 'puzzle')}. Done for today!` : d.have > 0 ? `${ui.fmt(d.have)} of ${ui.fmt(d.to)}` : `${ui.plural(d.to, 'puzzle')} is the plan`,
+    }),
+    ui.h('div.td-puzzles__row', null, ui.button(goal.typedToday ? `Today: ${ui.fmt(goal.typedToday)}. Change it` : 'I solved puzzles today', {
+      kind: 'ghost', small: true, id: 'td-puzzles-type', onClick: () => openTyped(app, goal),
+    })),
+    lichessTools(app, goal, 'td-lichess'));
 }
 
 /** Practising for a goal with steps, this week: said once there is something to say, and never a zero. */
@@ -561,6 +583,8 @@ export function render(app, root) {
 
   const goals = goalsNode(app, now);
   if (goals) body.append(goals);
+  const puzzles = puzzlesNode(app, now);
+  if (puzzles) body.append(puzzles);
 
   if (!view.cards.length) {
     body.append(ui.h('section.td-list', null, ui.empty({ icon: '🌤️', title: 'Nothing on the list today', text: 'Go and play.' })));

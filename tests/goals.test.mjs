@@ -775,6 +775,7 @@ test('goals: he types how many puzzles he solved today, and nothing is counted t
   // Without a Lichess name his own number is what counts: for today, for the week and for the year.
   assert.equal(ok(typePuzzles(state, { n: 20, now: at(TUE, '17:00') })).today, 20);
   assert.deepEqual([chess().meters[0].have, chess().meters[0].week, chess().typedToday, chess().typed, chess().next.text], [20, { have: 20, to: 175 }, 20, true, '155 more puzzles and 7 games this week']);
+  assert.deepEqual([chess().meters.map((m) => m.day), chess(WED).meters[0].day, seen(state, 'g-swim').meters[0].day], [[{ have: 20, to: 25 }, { have: 0, to: 1 }], { have: 0, to: 25 }, null], 'today towards his pace a day');
   // He solved more: he types the new whole number for the day. It is not added on top.
   ok(typePuzzles(state, { n: 32, now: at(TUE, '19:00') }));
   assert.deepEqual([chess().meters[0].have, state.goals.typed], [32, { [TUE]: 32 }]);

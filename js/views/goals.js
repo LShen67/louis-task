@@ -80,8 +80,41 @@ function openWeekly(app, goal) {
   });
 }
 
+const PUZZLES_URL = 'https://lichess.org/training';
+
+/**
+ * For the chess goal: a way to the puzzles on Lichess, and (with his Lichess name in Settings) a button that asks
+ * Lichess now, with a word about when it was last asked. Used on his goals page and on Today.
+ */
+export function lichessTools(app, goal, where) {
+  const status = app.chessStatus ? app.chessStatus() : { at: 0, ok: null };
+  const minutes = status.at ? Math.max(0, Math.round((app.now().getTime() - status.at) / 60000)) : null;
+  const words = !goal.named || minutes === null ? null
+    : !status.ok ? 'Lichess could not be reached. Your puzzles and games will be counted later.'
+      : `Lichess was checked ${minutes < 1 ? 'just now' : minutes === 1 ? '1 minute ago' : minutes < 60 ? `${minutes} minutes ago` : 'over an hour ago'}.`;
+  const check = goal.named ? ui.button('Check Lichess now', { kind: 'ghost', small: true, id: `${where}-check` }) : null;
+  if (check) {
+    check.addEventListener('click', async () => {
+      if (check.disabled) return;
+      check.disabled = true;
+      check.textContent = 'Checking...';
+      let ok = true;
+      try { await app.chessNow(); } catch (err) { ok = false; }
+      app.toast(ok ? 'Lichess is checked. Your numbers are up to date.' : 'Lichess could not be reached. Your puzzles and games will be counted later.', { ms: 5000 });
+      app.rerender();
+    });
+  }
+  // It opens outside the app, in the browser or the Lichess app.
+  const open = ui.button('Open puzzles on Lichess', { kind: 'ghost', small: true, href: PUZZLES_URL, id: `${where}-open` });
+  open.target = '_blank';
+  open.rel = 'noopener';
+  return h('div.gl-tools', { id: `${where}-tools` },
+    h('div.gl-tools__row', null, check, open),
+    words ? h('p.gl-tools__words', { id: `${where}-status` }, words) : null);
+}
+
 /** He types how many puzzles he solved today: the whole number for the day. */
-function openTyped(app, goal) {
+export function openTyped(app, goal) {
   let saved = false;
   const input = ui.textInput({ value: goal.typedToday || '', type: 'number', inputMode: 'numeric', min: 0, max: MOST_TYPED, step: 1, id: 'gl-typed', label: 'Puzzles today', placeholder: '20' });
   const error = h('p.form-error', { id: 'gl-typed-error', role: 'alert', hidden: true });
@@ -190,6 +223,7 @@ function goalCard(app, goal) {
     // This goal counts by itself: what he solves and plays on Lichess, or how often he ticks its card.
     card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m, app))));
     if (goal.lichess) {
+      card.append(lichessTools(app, goal, 'gl-lichess'));
       card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
         ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'
         : 'Type the puzzles you solved each day. With your Lichess name in Settings, the app counts by itself.'));
