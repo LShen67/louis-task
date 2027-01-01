@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { goalsView, addGoal, removeGoal, setPlan, pickPace, claimStep, monthView } from '../goals.js';
+import { goalsView, addGoal, removeGoal, setPlan, pickPace, pickWeekly, claimStep, monthView } from '../goals.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -19,6 +19,14 @@ export function timesWords(n) {
 export function countWords(goal) {
   const lines = [];
   const t = goal.times;
+  // Practising has his own number for the week: what is left of it is not said, only where he is.
+  const p = goal.practice;
+  if (p) {
+    const week = p.have >= p.to ? `${timesWords(p.have)} this week. That is this week done!`
+      : p.have > 0 ? `${p.have} of ${p.to} this week.` : `${timesWords(p.to)} this week is the plan.`;
+    const year = t.year > 0 ? timesWords(t.year) : '';
+    return [`${goal.taskName}: ${week}${year ? ` ${year[0].toUpperCase()}${year.slice(1)} this year.` : ''}`];
+  }
   if (t && t.year > 0) lines.push(`${goal.taskName}: ${timesWords(t.year)} this year${t.week > 0 ? `, ${timesWords(t.week)} this week` : ''}.`);
   else if (t) lines.push(`Every time you tick "${goal.taskName}", it is counted here.`);
   return lines;
@@ -39,6 +47,34 @@ function meterNode(goal, m, app) {
     m.choice && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
       kind: 'ghost', id: `gl-pace-${goal.id}-${m.id}`, onClick: () => openPace(app, goal, m),
     })) : null);
+}
+
+/** He picks how often a week he practises for this goal. */
+function openWeekly(app, goal) {
+  let saved = false;
+  const sheet = ui.sheet({
+    title: `${goal.taskName}: how many times a week?`,
+    class: 'gl-sheet',
+    body: [
+      h('p', null, 'You choose. You can change it whenever you like.'),
+      h('div.gl-plans', { role: 'group', 'aria-label': 'Pick how many times a week' }, goal.weeklyPicks.map((n) => h('button.gl-plan.gl-weekly', {
+        type: 'button', id: `gl-weekly-pick-${n}`, 'aria-pressed': goal.weekly === n ? 'true' : 'false',
+        onclick: () => {
+          if (saved) return;                                   // a second fast tap picks nothing else
+          const result = app.commit((state) => pickWeekly(state, { goalId: goal.id, times: n }));
+          if (!result.ok) {
+            app.toast(result.message);
+            return;
+          }
+          saved = true;
+          audio.done();
+          app.toast(`${n} times a week it is.`);
+          sheet.close();
+        },
+      }, `${n} times a week`))),
+    ],
+    actions: [{ label: 'Not now', kind: 'ghost', id: 'gl-weekly-no' }],
+  });
 }
 
 /** He picks how many a day: each choice says what it makes in a year. */
@@ -149,6 +185,10 @@ function goalCard(app, goal) {
   // A goal that counts his ticks says so in its bar: once is enough.
   const words = goal.meters && goal.meters.some((m) => m.id === 'times') ? [] : countWords(goal);
   if (words.length) card.append(h('div.gl-goal__did', { id: 'gl-did-' + goal.id }, words.map((w) => h('p', null, w))));
+  // How often a week he practises is his own choice.
+  if (goal.weeklyPicks && !goal.finished) {
+    card.append(h('div.gl-goal__claim', null, ui.button('Pick how many times a week', { kind: 'ghost', id: 'gl-weekly-' + goal.id, onClick: () => openWeekly(app, goal) })));
+  }
   return card;
 }
 

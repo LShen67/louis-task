@@ -71,7 +71,7 @@ async function child(browser, size, tag) {
     && (await page.locator('.gl-step.is-next').count()) === 2 && (await words(page, '#gl-g-violin .gl-goal__count')) === '1 of 10'
     && (await words(page, '#gl-g-piano .gl-goal__count')) === '10 steps');
   const did = await words(page, '#gl-did-g-piano');
-  check(tag + 'with nothing done yet it shows no zero', /Every time you tick "Play piano", it is counted here\./.test(did) && !/\b0\b/.test(await L.words(page)), did);
+  check(tag + 'with nothing done yet it shows no zero: practising has a plan for the week', did === 'Play piano: 5 times this week is the plan.' && !/\b0\b/.test(await L.words(page)), did);
   check(tag + 'the chess goal has two bars in place of steps, and says what comes first', (await page.locator('#gl-g-chess .gl-step').count()) === 0
     && /^Puzzles solved ?about 25 a day ?The first 500 puzzles come next\. ?This week: 175 puzzles is the plan\. ?Pick how many a day$/.test(await words(page, '#gl-meter-g-chess-puzzles'))
     && /^Games played ?about 1 a day ?The first 25 games come next\. ?This week: 7 games is the plan\.$/.test(await words(page, '#gl-meter-g-chess-games'))
@@ -81,7 +81,8 @@ async function child(browser, size, tag) {
     && /^Go swimming ?about 2 a week ?Every time you tick "Go swimming", it is counted here\. ?This week: twice is the plan\.$/.test(await words(page, '#gl-meter-g-swim-times'))
     && (await page.locator('#gl-did-g-swim, #gl-counts-g-swim').count()) === 0 && /^🏊 ?Swimming: twice a week/.test(swim), swim);
   check(tag + 'no step can be ticked from his page: he can say that his next step is done, and pick his puzzles a day', (await page.locator('.gl-goal input').count()) === 0
-    && (await page.locator('.gl-goal button').count()) === 3 && (await page.locator('#gl-claim-g-piano, #gl-claim-g-violin').count()) === 2
+    && (await page.locator('.gl-goal button').count()) === 5 && (await page.locator('#gl-claim-g-piano, #gl-claim-g-violin').count()) === 2
+    && (await page.locator('#gl-weekly-g-piano, #gl-weekly-g-violin').count()) === 2 && (await page.locator('#gl-weekly-g-chess, #gl-weekly-g-swim').count()) === 0
     && (await page.locator('#gl-pace-g-chess-puzzles').innerText()) === 'Pick how many a day'
     && (await page.locator('#gl-pace-g-chess-games, #gl-pace-g-swim-times').count()) === 0);
   // ---- He picks how many puzzles a day ----
@@ -130,7 +131,21 @@ async function child(browser, size, tag) {
   await page.waitForTimeout(600);
   await L.clearMoment(page);
   await go(page, '#/goals');
-  check(tag + 'a task he ticks is counted beside its goal', (await words(page, '#gl-did-g-piano')) === 'Play piano: once this year, once this week.', await words(page, '#gl-did-g-piano'));
+  check(tag + 'a task he ticks is counted beside its goal, towards his number for the week', (await words(page, '#gl-did-g-piano')) === 'Play piano: 1 of 5 this week. Once this year.', await words(page, '#gl-did-g-piano'));
+  // ---- He picks how often a week he practises ----
+  await page.click('#gl-weekly-g-piano');
+  await page.waitForTimeout(350);
+  check(tag + 'three choices for the week, and his is marked', (await page.locator('.gl-weekly').count()) === 3 && (await page.locator('#gl-weekly-pick-5').getAttribute('aria-pressed')) === 'true'
+    && (await page.locator('#gl-weekly-pick-4').innerText()) === '4 times a week' && /Play piano: how many times a week\?/.test(await words(page, '.sheet')));
+  await L.checkLayout(page, tag + 'picking times a week');
+  await L.shot(page, tag + 'goals-weekly');
+  await twice(page, '#gl-weekly-pick-4');
+  check(tag + 'two fast taps pick 4 times a week and open nothing else', (await goal(page, 'g-piano')).weekly === 4 && (await page.locator('.sheet').count()) === 0 && (await L.route(page)) === 'goals'
+    && (await words(page, '#gl-did-g-piano')) === 'Play piano: 1 of 4 this week. Once this year.' && (await goal(page, 'g-violin')).weekly === 5, await words(page, '#gl-did-g-piano'));
+  await go(page, '#/today');
+  check(tag + 'Today says where his practice is this week', /Piano Grade 4: step 1 of 10\. Practice this week: 1 of 4$/.test(await words(page, '#td-goals [data-goal="g-piano"]'))
+    && /Violin Grade 1: step 2 of 10$/.test(await words(page, '#td-goals [data-goal="g-violin"]')), await words(page, '#td-goals'));
+  await go(page, '#/goals');
 
   // ---- Swimming: each tick of the card counts, for this week and for the year ----
   const tickSwim = async () => {
@@ -465,6 +480,7 @@ async function grownup(browser, size, tag) {
   await page.click('#goal-edit-' + bike.id);
   await page.waitForTimeout(300);
   await L.checkLayout(page, tag + 'changing a goal');
+  check(tag + 'a goal with steps can have a number for the week', (await page.locator('#goal-weekly').count()) === 1 && (await page.inputValue('#goal-weekly')) === '');
   await page.fill('#goal-name', 'Piano Grade 4');
   await page.click('#goal-save');
   await page.waitForTimeout(200);
@@ -724,6 +740,41 @@ async function month(browser) {
   return problems;
 }
 
+/** Two weeks after his goals arrived, and then every three months: a goal talk on a grown-up's Home. */
+async function talk(browser) {
+  const { context, page, problems } = await L.open(browser, Object.assign({}, L.PHONE, { time: L.at('2027-01-14', '18:00') }));
+  await L.seed(page, { start: L.at(MON, '06:45'), build: READY + " kit.doTask(state, 'piano', '2027-01-04', '16:00', 'solo'); rules.markDelivered(state);" });
+  await L.clearMoment(page);
+  await L.unlock(page, '#/parent');
+  await page.waitForTimeout(300);
+  check('the goal talk is not there before two weeks have gone', (await page.locator('#home-talk').count()) === 0 && (await page.locator('#home-goals').count()) === 1);
+  await L.jumpTo(page, L.at('2027-01-15', '18:00'));
+  await page.waitForTimeout(500);
+  await L.unlock(page, '#/parent');
+  await page.waitForTimeout(400);
+  const lines = (await page.locator('#home-talk-lines li').allInnerTexts()).map(flat);
+  check('after two weeks Home suggests a goal talk, with what he really did', lines.length === 4 && /^🎹 ?Piano Grade 4: 0 of 10 steps done\. "Play piano" 1 time in the last two weeks\. His number is 5 a week\.$/.test(lines[0])
+    && /Swimming: twice a week: Not ticked in the last two weeks\. The plan is 2 a week\./.test(lines[3]) && /^🎻 ?Violin Grade 1: 1 of 10 steps done\. "Play violin" was not ticked in the last two weeks\./.test(lines[1])
+    && /Chess: puzzles and games: No puzzles counted yet\. No games counted yet\.$/.test(lines[2]) && /Time for a goal talk with Sam/.test(await words(page, '#home-talk'))
+    && (await page.locator('#home-talk-ask li').count()) === 3, lines.join(' | '));
+  await L.checkLayout(page, 'Home with the goal talk');
+  await L.shot(page, 'goal-talk', true);
+  await page.click('#home-talk-later');
+  await page.waitForTimeout(400);
+  check('"Not now" puts it off for a week', (await page.locator('#home-talk').count()) === 0 && (await L.state(page)).goals.talk === '2027-01-22');
+  await L.jumpTo(page, L.at('2027-01-22', '18:00'));
+  await page.waitForTimeout(500);
+  await L.unlock(page, '#/parent');
+  await page.waitForTimeout(400);
+  check('a week later it is back', (await page.locator('#home-talk').count()) === 1);
+  await twice(page, '#home-talk-done');
+  check('"We talked": the next one comes in three months, and two fast taps do nothing else', (await page.locator('#home-talk').count()) === 0 && (await L.state(page)).goals.talk === '2027-04-23'
+    && (await L.route(page)) === 'parent' && (await page.locator('.sheet').count()) === 0);
+  await L.checkInvariants(page, 'the goal talk');
+  await context.close();
+  return problems;
+}
+
 /** A grown-up's phone and his iPad. */
 async function twoDevices(browser) {
   const hub = makeHub();
@@ -811,7 +862,7 @@ L.run(async (browser) => {
   const problems = (await Promise.all([
     child(browser, L.PHONE, 'phone: '), child(browser, L.TABLET, 'tablet: '),
     grownup(browser, L.PHONE, 'phone: '), grownup(browser, { width: 820, height: 1180 }, 'iPad: '),
-    lichess(browser), update(browser), twoDevices(browser), month(browser),
+    lichess(browser), update(browser), twoDevices(browser), month(browser), talk(browser),
   ])).flat();
   await L.finish(browser, problems);
 });

@@ -81,6 +81,9 @@ export function something(s, r, now) {
     () => goals.countLichess(s, { names: ['knight_rider'], byDay: { [before]: { games: r.int(6), solved: r.int(700) } }, now }),
     () => goals.setPlan(s, { id: r.pick(['mini', 'best', 'help', 'first']) }),
     () => goals.pickPace(s, { goalId: goal.id, what: 'puzzles', pace: r.pick([25, 30, 35]), now }),
+    () => goals.pickWeekly(s, { goalId: goal.id, times: r.pick([4, 5, 6]) }),
+    () => goals.saveGoal(s, { goalId: goal.id, patch: { weekly: r.pick([null, 4, 6]) }, now }),
+    () => goals.talked(s, { later: r.chance(0.5), now }),
     () => goals.claimStep(s, { goalId: goal.id, stepId: any((goal.steps || []).filter((x) => !x.doneOn)).id, now }),
     () => goals.unclaimStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id }),
     () => goals.noteStep(s, { goalId: goal.id, stepId: any(goal.steps || []).id, text: r.pick(['You worked hard on this.', 'You kept going.', '']) }),
@@ -91,7 +94,7 @@ export function something(s, r, now) {
 export function look(s, now) {
   const seen = [
     rules.dayView(s, null, now), rules.history(s), rules.delivery(s), pet.petView(s, now), shop.shopView(s, now),
-    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now), potView(s, now), goals.goalsView(s, now),
+    insight.weekView(s, null, now), insight.digest(s, rules.today(s, now)), insight.flags(s, now), potView(s, now), goals.goalsView(s, now), goals.talkView(s, now), goals.monthView(s, now),
   ];
   assert.doesNotMatch(JSON.stringify(seen), /NaN|undefined/);
 }

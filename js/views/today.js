@@ -171,7 +171,14 @@ function goalsNode(app, now) {
       ui.h('span.td-goals__icon.emoji', null, g.icon),
       ui.h('span.td-goals__main', null,
         ui.h('span.td-goals__next', null, g.next.text),
-        ui.h('span.td-goals__sub', null, g.meters ? soFar(g) : `${g.name}: step ${g.done + 1} of ${g.total}`))))));
+        ui.h('span.td-goals__sub', null, g.meters ? soFar(g) : `${g.name}: step ${g.done + 1} of ${g.total}${practiceWords(g)}`))))));
+}
+
+/** Practising for a goal with steps, this week: said once there is something to say, and never a zero. */
+function practiceWords(goal) {
+  const p = goal.practice;
+  if (!p || !p.have) return '';
+  return p.have >= p.to ? '. Practice this week: done!' : `. Practice this week: ${p.have} of ${p.to}`;
 }
 
 /** A goal that counts by itself: what he has so far, and never a zero. */

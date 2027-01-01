@@ -9,7 +9,7 @@ import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import {
   MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, addCountGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
-  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote,
+  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace, noteStep, claimStep, unclaimStep, monthView, monthNote, pickWeekly, talkView, talked,
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
@@ -51,7 +51,7 @@ test('goals: an app in use gets the ready-made goals once, and a new family star
   const { state, notes } = rules.sanitize(old, at(MON, '09:00'));
   assert.deepEqual(notes, []);
   assert.equal(state.tasks.find((t) => t.id === 'swim').active, true, 'the card that swimming counts is on');
-  assert.deepEqual([state.shop.set, state.goals.year], [25, 2027]);
+  assert.deepEqual([state.shop.set, state.goals.year], [26, 2027]);
   assert.deepEqual(state.goals.list.map((g) => [g.id, g.name, g.taskId, g.ladder, g.steps.length]), [
     ['g-piano', 'Piano Grade 4', 'piano', false, 10], ['g-violin', 'Violin Grade 1', 'violin', false, 10], ['g-chess', 'Chess: puzzles and games', 'chess', false, 0],
     ['g-swim', 'Swimming: twice a week', 'swim', false, 0],
@@ -342,7 +342,7 @@ test('goals: the numbers the app first set are brought along once, and a grown-u
     old.shop.set = 22;
     old.goals.list.find((g) => g.id === 'g-chess').count = count;
     const { state, notes } = rules.sanitize(old, at(TUE));
-    assert.deepEqual([notes, state.shop.set], [[], 25]);
+    assert.deepEqual([notes, state.shop.set], [[], 26]);
     return goal(state, 'g-chess').count;
   };
   assert.deepEqual(at22({ puzzles: { to: 1000, told: 100, by: 0 }, games: { to: 200, told: 20, by: 3 } }), { puzzles: { to: 9000, told: 100, by: 0 }, games: { to: 350, told: 20, by: 3 } }, 'what he has done and been told stays');
@@ -595,6 +595,104 @@ test('goals: day by day, a grown-up sees what he really earned and did', () => {
   assert.deepEqual([bare.chess, bare.ticked, bare.days.length], [false, null, 1]);
 });
 
+test('goals: practising for a goal with steps has his own number for the week: 4, 5 or 6 times', () => {
+  const state = started();
+  const piano = (day = TUE) => seen(state, 'g-piano', at(day, '18:00'));
+  assert.deepEqual([piano().weekly, piano().practice, piano().weeklyPicks, seen(state, 'g-violin').weekly], [5, { have: 0, to: 5 }, [4, 5, 6], 5], 'the ready-made piano and violin goals start with 5');
+  assert.deepEqual([seen(state, 'g-chess').practice, seen(state, 'g-chess').weeklyPicks, seen(state, 'g-swim').weekly], [null, null, null], 'goals that count by themselves have numbers of their own');
+  doTask(state, 'piano', MON, '16:00');
+  ok(rules.tick(state, at(TUE, '07:00')));
+  doTask(state, 'piano', TUE, '16:00');
+  assert.deepEqual([piano().practice, piano().times, piano().next.text], [{ have: 2, to: 5 }, { year: 2, week: 2 }, 'Pick my three pieces with my teacher'], 'his next step stays what comes next');
+  assert.deepEqual(piano(addDays(MON, 7)).practice, { have: 0, to: 5 }, 'a new week');
+  // He picks his own number. Only what is offered, and only for a goal with steps whose card is there.
+  assert.equal(ok(pickWeekly(state, { goalId: 'g-piano', times: 4 })).weekly, 4);
+  assert.deepEqual([piano().practice, goal(state, 'g-piano').weekly], [{ have: 2, to: 4 }, 4]);
+  for (const times of [3, 7, '5', null, 4.5]) bad(pickWeekly(state, { goalId: 'g-piano', times }), 'bad-number');
+  bad(pickWeekly(state, { goalId: 'g-chess', times: 5 }), 'no-choice');
+  bad(pickWeekly(state, { goalId: 'g-swim', times: 5 }), 'no-choice');
+  bad(pickWeekly(state, { goalId: 'nope', times: 5 }), 'no-goal');
+  // A goal of his own counts a card once a grown-up has chosen one, and then he can pick too.
+  const own = ok(addGoal(state, { name: 'Read 20 books', icon: '📚', by: 'child', now: at(TUE) })).goal;
+  bad(pickWeekly(state, { goalId: own.id, times: 5 }), 'no-choice');
+  ok(saveGoal(state, { goalId: own.id, patch: { taskId: 'play' } }));
+  assert.deepEqual([seen(state, own.id).weekly, seen(state, own.id).weeklyPicks, seen(state, own.id).practice], [null, [4, 5, 6], null]);
+  ok(pickWeekly(state, { goalId: own.id, times: 6 }));
+  assert.deepEqual(seen(state, own.id).practice, { have: 0, to: 6 });
+  // A grown-up can set it, or take the number away. A goal that counts by itself has none.
+  ok(saveGoal(state, { goalId: 'g-piano', patch: { weekly: 6 } }));
+  ok(saveGoal(state, { goalId: own.id, patch: { weekly: null } }));
+  assert.deepEqual([piano().practice, 'weekly' in goal(state, own.id), seen(state, own.id).practice], [{ have: 2, to: 6 }, false, null]);
+  bad(saveGoal(state, { goalId: 'g-piano', patch: { weekly: 9 } }), 'bad-number');
+  bad(saveGoal(state, { goalId: 'g-chess', patch: { weekly: 5 } }), 'bad-number');
+  // With its card switched off nothing is asked of him.
+  ok(rules.setTaskActive(state, { taskId: 'piano', active: false, now: at(TUE, '19:00') }));
+  assert.deepEqual([piano().practice, piano().weeklyPicks, piano().weekly], [null, null, 6]);
+  ok(rules.setTaskActive(state, { taskId: 'piano', active: true, now: at(TUE, '19:01') }));
+  checkInvariants(state, at(TUE, '19:02'));
+  const again = rules.sanitize(clone(state), at(TUE, '19:03'));
+  assert.deepEqual([again.notes, goal(again.state, 'g-piano').weekly, goal(again.state, 'g-violin').weekly], [[], 6, 5]);
+  // A number that cannot be read is left out; and the chess goal never gets one.
+  const odd = clone(state);
+  odd.goals.list.find((g) => g.id === 'g-piano').weekly = 40;
+  odd.goals.list.find((g) => g.id === 'g-chess').weekly = 5;
+  const fixed = rules.sanitize(odd, at(TUE, '19:04')).state;
+  assert.deepEqual(['weekly' in goal(fixed, 'g-piano'), 'weekly' in goal(fixed, 'g-chess')], [false, false]);
+  // An app that had the two ready-made goals without a number gets 5, once; a number taken away afterwards stays away.
+  const old = clone(started());
+  old.shop.set = 25;
+  for (const g of old.goals.list) delete g.weekly;
+  const up = rules.sanitize(old, at(TUE)).state;
+  assert.deepEqual(up.goals.list.map((g) => g.weekly), [5, 5, undefined, undefined]);
+  ok(saveGoal(up, { goalId: 'g-violin', patch: { weekly: null } }));
+  assert.equal('weekly' in goal(rules.sanitize(clone(up), at(WED)).state, 'g-violin'), false);
+  // On two devices: his pick on the iPad and a grown-up's pick for the violin on the phone both stay.
+  const { cloud, devices: [ipad, phone] } = family(state);
+  ok(pickWeekly(ipad.state, { goalId: 'g-piano', times: 4 }));
+  ok(saveGoal(phone.state, { goalId: 'g-violin', patch: { weekly: null } }));
+  settle(cloud, [ipad, phone], at(WED, '09:00'));
+  for (const d of [ipad, phone]) assert.deepEqual([goal(d.state, 'g-piano').weekly, goal(d.state, 'g-violin').weekly], [4, undefined]);
+});
+
+test('goals: two weeks after his goals arrived, and then every three months, a grown-up is reminded of a goal talk', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  assert.equal(talkView(state, at('2027-01-14', '18:00')), null, 'his ready-made goals are of 1 January: not before the 15th');
+  doTask(state, 'piano', MON, '16:00');
+  ok(rules.tick(state, at('2027-01-12', '07:00')));
+  ok(rules.completeTask(state, { taskId: 'swim', now: at('2027-01-12', '17:00') }));
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { '2027-01-14': { games: 7, solved: 70 } }, now: at('2027-01-15') }));
+  const v = talkView(state, at('2027-01-15', '18:00'));
+  assert.deepEqual(v.lines.map((l) => [l.id, l.text]), [
+    ['g-piano', '0 of 10 steps done. "Play piano" 1 time in the last two weeks. His number is 5 a week.'],
+    ['g-violin', '1 of 10 steps done. "Play violin" was not ticked in the last two weeks. His number is 5 a week.'],
+    ['g-chess', 'About 10 puzzles a day lately. His number asks for 25. About 1 game a day lately. His number asks for 1.'],
+    ['g-swim', '1 time in the last two weeks. The plan is 2 a week.'],
+  ]);
+  assert.equal(v.questions.length, 3);
+  // Not now: it comes back in a week. We talked: the next one is in three months.
+  assert.equal(ok(talked(state, { later: true, now: at('2027-01-15', '18:05') })).next, '2027-01-22');
+  assert.deepEqual([talkView(state, at('2027-01-21', '18:00')), !!talkView(state, at('2027-01-22', '08:00'))], [null, true]);
+  assert.equal(ok(talked(state, { now: at('2027-01-22', '18:00') })).next, '2027-04-23');
+  assert.deepEqual([talkView(state, at('2027-04-22', '18:00')), !!talkView(state, at('2027-04-23', '08:00'))], [null, true]);
+  assert.deepEqual(rules.sanitize(clone(state), at('2027-01-23')).notes, []);
+  // A goal that is finished is not talked about, and with no goal there is no talk.
+  for (const step of goal(state, 'g-violin').steps) if (!step.doneOn) ok(tickStep(state, { goalId: 'g-violin', stepId: step.id, now: at('2027-04-01') }));
+  assert.deepEqual(talkView(state, at('2027-04-23', '08:00')).lines.map((l) => l.id), ['g-piano', 'g-chess', 'g-swim']);
+  const none = setup();
+  assert.equal(talkView(none, at('2027-06-01')), null);
+  bad(talked(none, { now: at('2027-06-01') }), 'no-goal');
+  // Done on the phone, it is done on the iPad too.
+  const { cloud, devices: [ipad, phone] } = family(state);
+  ok(talked(phone.state, { now: at('2027-04-23', '19:00') }));
+  settle(cloud, [ipad, phone], at('2027-04-23', '19:05'));
+  assert.equal(talkView(ipad.state, at('2027-04-24', '08:00')), null);
+  // A day that cannot be read is left out: then the talk is due by the first goal again.
+  const odd = clone(state);
+  odd.goals.talk = 'soon';
+  assert.equal('talk' in rules.sanitize(odd, at('2027-04-23')).state.goals, false);
+});
+
 test('goals: swimming twice a week counts the card he ticks, this week and this year', () => {
   const state = started();
   ok(rules.setTaskActive(state, { taskId: 'swim', active: true, now: at(MON, '07:00') }));
@@ -751,7 +849,7 @@ test('goals: the chess goal that was a rating becomes the one that counts, once'
   const { state, notes } = rules.sanitize(clone(old), at(TUE));
   assert.deepEqual(notes, []);
   const g = goal(state, 'g-chess');
-  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [25, 'Chess: puzzles and games', false, [], TENTHS, null]);
+  assert.deepEqual([state.shop.set, g.name, g.ladder, g.steps, g.count, state.goals.lichess], [26, 'Chess: puzzles and games', false, [], TENTHS, null]);
   assert.deepEqual([news(state), state.goals.list.map((x) => x.id)], [[], ['g-piano', 'g-violin', 'g-chess', 'g-swim']], 'a rating he was going to be told about is not told');
   assert.deepEqual(sharedOf(rules.sanitize(clone(old), at(WED)).state).goals, sharedOf(state).goals, 'the same on every device');
   checkInvariants(state, at(TUE));

@@ -58,6 +58,9 @@ const yearOf = (c, pace, year) => Math.round((pace * (c.aWeek ? WEEKS : daysIn(y
 const paces = (c) => c.aWeek || c.aDay;
 const KEPT_DAYS = 400;        // how long a day's numbers from Lichess are kept: longer than a year
 
+/** How often a week he can pick to practise for a goal with steps, and what the ready-made goals start with. */
+export const WEEKLY = [4, 5, 6];
+const WEEKLY_FIRST = 5;
 export const newGoals = () => ({ year: null, list: [], plan: null, lichess: null, month: null });
 const newCount = (year, ids = CHESS) => Object.fromEntries(COUNTED.filter((c) => ids.includes(c.id)).map((c) => [c.id, { to: yearOf(c, paces(c)[0], year), told: 0, by: 0 }]));
 const SWIM_NAME = 'Swimming: twice a week';
@@ -83,11 +86,25 @@ export function readyGoals() {
   violin[0].doneOn = day;
   const goal = (id, name, icon, taskId, steps) => ({ id, name, icon, by: 'parent', taskId, ladder: false, on: day, steps });
   return [
-    goal('g-piano', 'Piano Grade 4', '🎹', 'piano', grade(4, [])),
-    goal('g-violin', 'Violin Grade 1', '🎻', 'violin', violin),
+    { ...goal('g-piano', 'Piano Grade 4', '🎹', 'piano', grade(4, [])), weekly: WEEKLY_FIRST },
+    { ...goal('g-violin', 'Violin Grade 1', '🎻', 'violin', violin), weekly: WEEKLY_FIRST },
     { ...goal('g-chess', CHESS_NAME, '♟️', 'chess', []), count: newCount(SEED_YEAR) },
     { ...goal('g-swim', SWIM_NAME, '🏊', 'swim', []), count: newCount(SEED_YEAR, ['times']) },
   ];
+}
+
+/**
+ * Practising for a goal with steps has a number for the week: how often he ticks its card. He picks 4, 5 or 6 himself;
+ * the ready-made piano and violin goals start with 5. An app that has those two without a number gets it, once.
+ */
+export function practiceNumbers(state) {
+  let changed = false;
+  for (const goal of state.goals.list) {
+    if (!['g-piano', 'g-violin'].includes(goal.id) || goal.count || !goal.taskId || goal.weekly) continue;
+    goal.weekly = WEEKLY_FIRST;
+    changed = true;
+  }
+  return changed;
 }
 
 const canJoin = (g) => g.list.length > 0 && g.list.length < MAX_GOALS && !g.list.some((x) => x.id === 'g-swim' || x.name === SWIM_NAME);
@@ -245,6 +262,11 @@ export function saveGoal(state, { goalId, patch, now } = {}) {
   }
   if (p.icon !== undefined) goal.icon = cleanText(p.icon, LIMITS.icon) || ICON;
   if (p.taskId !== undefined) goal.taskId = findTask(state, p.taskId) ? p.taskId : null;
+  if (p.weekly !== undefined) {
+    if (p.weekly !== null && (goal.count || !WEEKLY.includes(p.weekly))) return fail('bad-number', `Pick ${WEEKLY.join(', ')} times a week, or no number.`);
+    if (p.weekly) goal.weekly = p.weekly;
+    else delete goal.weekly;
+  }
   if (p.count !== undefined) {
     if (!goal.count) return fail('no-count', 'This goal has steps. It does not count by itself.');
     const to = {};
@@ -573,6 +595,16 @@ export function adjustCount(state, { goalId, what, by, now } = {}) {
   return done([], { have: haveOf(state, goal, state.goals.year)[what].have });
 }
 
+/** He picks how often a week he practises for a goal with steps: 4, 5 or 6 times. Its card is what is counted. */
+export function pickWeekly(state, { goalId, times } = {}) {
+  const goal = goalOf(state, goalId);
+  if (!goal) return noGoal();
+  if (goal.count || !goal.taskId || !findTask(state, goal.taskId)) return fail('no-choice', 'There is nothing to pick here.');
+  if (!WEEKLY.includes(times)) return fail('bad-number', `Pick one of these: ${WEEKLY.join(', ')}.`);
+  goal.weekly = times;
+  return done([], { weekly: times });
+}
+
 /**
  * He picks his own pace, where a number offers some: 25, 30 or 35 puzzles a day. It becomes the number for the year.
  * -> { to }
@@ -721,10 +753,65 @@ export function goalsView(state, now) {
       total: steps.length, done: steps.filter((s) => s.doneOn).length, next,
       finished: meters ? !open.length : steps.length > 0 && !step,
       times,
+      // Practice for a goal with steps: this week towards his own number, while its card is there and switched on.
+      practice: !meters && task && task.active && goal.weekly ? { have: times.week, to: goal.weekly } : null,
+      weeklyPicks: !meters && task && task.active ? WEEKLY : null, weekly: !meters && goal.weekly ? goal.weekly : null,
       meters, named: meters ? named : null, lichess: meters ? meters.some((m) => CHESS.includes(m.id)) : false,
     };
   });
   return { year, title: `My ${year} goals`, goals, plan: planText(state), planId: g.plan ? g.plan.id : null, plans: PLANS, canAdd: g.list.length < MAX_GOALS };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A goal talk: every three months a grown-up and he look at his goals together
+// ---------------------------------------------------------------------------------------------------------------
+
+const TALK_FIRST = 14;     // days after his goals arrived: by then there are numbers to look at
+const TALK_EVERY = 91;
+const TALK_LATER = 7;
+const ticksBetween = (state, taskId, from, to) => Object.entries(state.days).reduce((n, [day, d]) => n + (day >= from && day <= to ? ((d.ticks || {})[taskId] || []).length : 0), 0);
+
+/** The day the next goal talk is due: the one that was set, or two weeks after his first goal arrived. Null without goals. */
+function talkDue(state) {
+  const g = state.goals;
+  if (!g.list.length) return null;
+  return g.talk || addDays(g.list.map((x) => x.on).sort()[0], TALK_FIRST);
+}
+
+/**
+ * For a grown-up's Home, when a goal talk is due: what he really did in the last two weeks beside what each goal asks
+ * for, and three questions to ask him. -> { lines: [{ id, icon, name, text }], questions: [text] } or null.
+ */
+export function talkView(state, now) {
+  const today = appDay(state, toDate(now));
+  const due = talkDue(state);
+  if (!due || today < due) return null;
+  const from = addDays(today, -13);
+  const lines = goalsView(state, now).goals.filter((g) => !g.finished).map((g) => {
+    const parts = [];
+    if (g.meters) {
+      for (const m of g.meters) {
+        const n = m.id === 'times' && g.taskId ? ticksBetween(state, g.taskId, from, today) : 0;
+        if (m.id === 'times') parts.push(`${n ? `${many(n, 'time')} in the last two weeks` : 'Not ticked in the last two weeks'}. The plan is ${m.week ? m.week.to : 2} a week.`);
+        else if (g.named) parts.push(`${m.lately ? `About ${many(m.lately, m.one)} a day lately` : `Hardly any ${m.one}s lately`}.${m.pace ? ` His number asks for ${fmtCoins(m.pace.n)}.` : ''}`);
+        else parts.push(m.have ? `${many(m.have, m.one)} so far, added by hand.` : `No ${m.one}s counted yet.`);
+      }
+    } else {
+      parts.push(g.total ? `${fmtCoins(g.done)} of ${many(g.total, 'step')} done.` : 'No steps yet.');
+      const n = g.taskId ? ticksBetween(state, g.taskId, from, today) : 0;
+      if (g.taskId) parts.push(`"${g.taskName}" ${n ? many(n, 'time') : 'was not ticked'} in the last two weeks.${g.weekly ? ` His number is ${g.weekly} a week.` : ''}`);
+    }
+    return { id: g.id, icon: g.icon, name: g.name, text: parts.join(' ') };
+  });
+  if (!lines.length) return null;
+  return { lines, questions: ['What was fun?', 'What was hard?', 'Do you want to change a number, or a goal?'] };
+}
+
+/** The talk is done (the next one in three months), or put off for a week. */
+export function talked(state, { later, now } = {}) {
+  if (!state.goals.list.length) return noGoal();
+  state.goals.talk = addDays(appDay(state, toDate(now)), later ? TALK_LATER : TALK_EVERY);
+  return done([], { next: state.goals.talk });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -846,6 +933,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
       on: isDayKey(g.on) ? g.on : today, steps,
     };
     // It counts by itself, and has no steps: the times its task was ticked, or (one goal only) puzzles and games.
+    if (!obj(g.count) && WEEKLY.includes(g.weekly)) goal.weekly = g.weekly;
     const kinds = !obj(g.count) ? [] : obj(g.count.times) ? ['times'] : out.list.some((x) => x.count && x.count.puzzles) ? [] : CHESS;
     if (kinds.length) {
       goal.steps = [];
@@ -864,6 +952,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
   }
   if (dropped) note('A goal or a step that could not be read was left out.');
   if (out.list.length && !out.year) out.year = Number(today.slice(0, 4));
+  if (isDayKey(input.talk)) out.talk = input.talk;
   if (typeof input.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) out.month = input.month;
 
   const p = input.plan;

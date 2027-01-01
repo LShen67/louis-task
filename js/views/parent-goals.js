@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import {
-  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, MAX_STEPS, COUNTED,
+  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, MAX_STEPS, COUNTED, WEEKLY,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
 import { setTaskActive } from '../rules.js';
@@ -29,7 +29,7 @@ function taskOptions(app, now) {
 
 /** Name, picture and the task that is counted beside it: for a new goal, or one that is there. */
 function openGoal(app, goal) {
-  const d = { name: goal ? goal.name : '', icon: goal ? goal.icon : PICTURES[0], taskId: goal ? goal.taskId || '' : '' };
+  const d = { name: goal ? goal.name : '', icon: goal ? goal.icon : PICTURES[0], taskId: goal ? goal.taskId || '' : '', weekly: goal && goal.weekly ? String(goal.weekly) : '' };
   // A goal that counts by itself has a number for the year in place of steps.
   const numbers = goal && goal.meters ? goal.meters.filter((m) => !m.fixed).map((m) => {
     const limits = COUNTED.find((c) => c.id === m.id);
@@ -59,6 +59,10 @@ function openGoal(app, goal) {
       numbers.map((n) => n.field),
       ui.field(ticked ? 'The card it counts' : 'Count beside it how often he ticks', ui.select({ id: 'goal-task', value: d.taskId, options: taskOptions(app, d.taskId), onChange: (v) => { d.taskId = v; } }),
         { hint: ticked ? 'Each tick of this card is one time.' : 'He sees "34 times this year" under the goal. It counts by itself.' }),
+      goal && !goal.meters ? ui.field('How often a week he ticks that card', ui.select({
+        id: 'goal-weekly', value: d.weekly, onChange: (v) => { d.weekly = v; },
+        options: [{ value: '', label: 'No number for the week' }].concat(WEEKLY.map((n) => ({ value: String(n), label: `${n} times a week` }))),
+      }), { hint: 'He can pick this himself on his goals page. He sees "3 of 5 this week".' }) : null,
       h('div.stack.stack--tight', null, h('span.field__label', null, 'Picture'), ui.pickGrid({ label: 'Picture', value: d.icon, options: pictures, onChange: (v) => { d.icon = v; } })),
       err.el,
     ],
@@ -70,7 +74,7 @@ function openGoal(app, goal) {
           const result = app.commit((state) => (goal
             ? saveGoal(state, {
               goalId: goal.id, now: app.now(),
-              patch: { name: d.name, icon: d.icon, taskId: d.taskId || null, ...(numbers.length ? { count: Object.fromEntries(numbers.map((n) => [n.id, Number(n.input.value)])) } : {}) },
+              patch: { name: d.name, icon: d.icon, taskId: d.taskId || null, ...(goal.meters ? {} : { weekly: d.weekly ? Number(d.weekly) : null }), ...(numbers.length ? { count: Object.fromEntries(numbers.map((n) => [n.id, Number(n.input.value)])) } : {}) },
             })
             : addGoal(state, { name: d.name, icon: d.icon, taskId: d.taskId || null, by: 'parent', now: app.now() })));
           if (!result.ok) {
@@ -233,7 +237,7 @@ function goalCard(app, goal) {
   const card = ui.card({ class: 'pa-goal', id: 'goal-' + goal.id });
   card.append(item({
     icon: goal.icon, title: goal.name,
-    sub: goal.meters ? 'Counts by itself' : goal.total ? `${goal.done} of ${goal.total} steps done` : 'No steps yet',
+    sub: `${goal.meters ? 'Counts by itself' : goal.total ? `${goal.done} of ${goal.total} steps done` : 'No steps yet'}${goal.practice ? `. "${goal.taskName}" this week: ${goal.practice.have} of ${goal.practice.to}` : ''}`,
     tags: [
       goal.by === 'child' ? h('span.tag.tag--line', null, 'He chose this one') : null,
       goal.taskName ? h('span.tag.tag--line', null, `Counts: ${goal.taskName}`) : null,

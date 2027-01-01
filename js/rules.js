@@ -21,7 +21,7 @@ import {
 } from './defaults.js';
 import { balanceOf, lifetimeOf, pendingOf, sunnyTotal, bonusActive, refreshLevels, levelView, foldHistory, eggStart, potOf } from './levels.js';
 import { growPot, coverFromPot } from './pot.js';
-import { cleanGoals, seedGoals, chessCounts, paceNumbers, swimGoal, swimJoins, goalOfKey, noteOfKey, monthNote, monthOfKey } from './goals.js';
+import { cleanGoals, seedGoals, chessCounts, paceNumbers, swimGoal, swimJoins, goalOfKey, noteOfKey, monthNote, monthOfKey, practiceNumbers } from './goals.js';
 import { goalView, typicalDay, fixPrice, estimate } from './shop.js';
 import { namesOf } from './chess.js';
 
@@ -2916,6 +2916,7 @@ export function sanitize(input, now) {
   if (from < 22) chessCounts(s);                       // the ready-made chess goal was a rating for a few days: now it counts by itself
   if (from < 23) paceNumbers(s);                       // and its numbers for the year come from a pace a day
   if (from < 23 && m.setupDone) swimGoal(s, (id) => taskById.has(id));      // and swimming twice a week joins the ready-made goals
+  if (from < 26) practiceNumbers(s);                   // practising the piano and the violin has a number for the week
   // Five eye breaks a day pay, where there were the usual three. Another number that a grown-up chose stays.
   if (from < 24 && isObj(s.settings) && isObj(s.settings.focus) && s.settings.focus.paidPerDay === 3) s.settings.focus.paidPerDay = 5;
 

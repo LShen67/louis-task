@@ -10,7 +10,7 @@ import {
 } from '../rules.js';
 import { shopView } from '../shop.js';
 import { potOf } from '../levels.js';
-import { goalsView, untickStep, unclaimStep } from '../goals.js';
+import { goalsView, untickStep, unclaimStep, talkView, talked } from '../goals.js';
 import { tickAndTell, openNote } from './parent-goals.js';
 import { digest, flags, reportDue } from '../insight.js';
 import { openReport, openUndoEntry } from './parent-week.js';
@@ -331,6 +331,28 @@ function coinsCard(app) {
 // His goals for the year: the next step of each, to tick after a lesson
 // ---------------------------------------------------------------------------
 
+/** Every three months (the first time after two weeks): look at his goals together. What he really did, and what to ask. */
+function talkCard(app) {
+  const v = talkView(app.state, app.now());
+  if (!v) return null;
+  const name = (app.state.settings.childName || '').trim();
+  const done = (later) => {
+    ui.tapShield();
+    const result = app.commit((state) => talked(state, { later, now: app.now() }));
+    app.toast(!result.ok ? result.message : later ? 'It comes back in a week.' : 'Good. The next one comes in about three months.');
+  };
+  return ui.card({ title: name ? `Time for a goal talk with ${name}` : 'Time for a goal talk', id: 'home-talk' },
+    h('p', null, 'Five minutes together. This is what he really did, beside what each goal asks for:'),
+    h('ul.pa-bullets', { id: 'home-talk-lines' }, v.lines.map((l) => h('li', { dataset: { goal: l.id } }, h('span.emoji', { 'aria-hidden': 'true' }, l.icon), ` ${l.name}: ${l.text}`))),
+    h('p.bold', null, 'Ask him:'),
+    h('ol.pa-bullets', { id: 'home-talk-ask' }, v.questions.map((q) => h('li', null, q))),
+    h('p.muted.small', null, 'A number he can reach works better than a big one. He changes his own numbers on his goals page, and you change the rest in Goals. Week, "Day by day", has the numbers for each day.'),
+    h('div.btn-row', null,
+      ui.button('We talked', { id: 'home-talk-done', onClick: () => done(false) }),
+      ui.button('Not now', { kind: 'ghost', id: 'home-talk-later', onClick: () => done(true) }),
+      ui.button('Open Goals', { kind: 'ghost', href: '#/parent/goals', id: 'home-talk-goals' })));
+}
+
 function goalsCard(app, mem) {
   const v = goalsView(app.state, app.now());
   if (!v.goals.length) return null;
@@ -456,6 +478,7 @@ export function render(app, root) {
     waitingCard(app, day),
     ticketsCard(app, view),
     wishesCard(app, view),
+    talkCard(app),
     goalsCard(app, mem),
     digestCard(app, mem, day));
   const side = h('div.stack.stack--loose', null,
