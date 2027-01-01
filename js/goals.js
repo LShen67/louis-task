@@ -37,11 +37,11 @@ export const PLANS = [
 
 /**
  * What a goal can count by itself. The number for the year comes from a pace a day, made round: 25 puzzles a day are
- * 9,000 in a year, 30 are 11,000, and a game a day is 350. The first of `aDay` is what the app starts with, the others
- * are one tap away for a grown-up. `round`: to the nearest so many. `min` and `max`: the least and the most for a year.
+ * 9,000 in a year, 30 are 11,000, 35 are 13,000, and a game a day is 350. The first of `aDay` is what the app starts
+ * with. Where there are several, he picks his own on his goals page (pickPace), and a grown-up can too. `round`: to the nearest so many. `min` and `max`: the least and the most for a year.
  */
 export const COUNTED = [
-  { id: 'puzzles', aDay: [25, 30], round: 1000, min: 50, max: 20000, one: 'puzzle', did: 'solved', label: 'Puzzles solved' },
+  { id: 'puzzles', aDay: [25, 30, 35], round: 1000, min: 50, max: 20000, one: 'puzzle', did: 'solved', label: 'Puzzles solved' },
   { id: 'games', aDay: [1], round: 50, min: 10, max: 5000, one: 'game', did: 'played', label: 'Games played' },
   // How often the goal's own task was ticked: twice a week, so 100 in a year of 52 weeks. That number is not a choice.
   { id: 'times', aWeek: [2], fixed: true, round: 10, one: 'time', did: 'done', label: 'Times' },
@@ -504,6 +504,21 @@ export function adjustCount(state, { goalId, what, by, now } = {}) {
 }
 
 /**
+ * He picks his own pace, where a number offers some: 25, 30 or 35 puzzles a day. It becomes the number for the year.
+ * -> { to }
+ */
+export function pickPace(state, { goalId, what, pace, now } = {}) {
+  const goal = goalOf(state, goalId);
+  if (!goal) return noGoal();
+  const c = kindsOf(goal).find((x) => x.id === what);
+  if (!c || c.fixed || paces(c).length < 2) return fail('no-choice', 'There is nothing to pick here.');
+  if (!paces(c).includes(pace)) return fail('bad-number', `Pick one of these: ${paces(c).join(', ')}.`);
+  goal.count[what].to = yearOf(c, pace, state.goals.year || SEED_YEAR);
+  tellCounts(state, toDate(now));
+  return done([], { to: goal.count[what].to });
+}
+
+/**
  * Tells him, once, when a count has passed a round number on its way: "500 puzzles solved". Of several passed at once only
  * the highest is told. `quiet`: what was reached before the goal was there is not news.
  */
@@ -577,7 +592,7 @@ export function countLichess(state, { names, byDay, now } = {}) {
  *   meters: null, or for a goal that counts by itself [{ id, label, one, did, have, auto, by, to, next, done, step, pace, picks, week }]
  *     (have = auto, from Lichess or from his ticks, + by, added by hand; next: the next round number on the way, `step` apart;
  *     pace: about how many a day or a week `to` comes to, { n, per }, or null; picks: the paces a grown-up can take with one tap;
- *     week: for a pace a week, { have: this week, to });
+ *     week: for a pace a week, { have: this week, to }; choice: he can pick his own pace from `picks`; fixed: nobody can);
  *     then the goal's `next` is what comes next in words (`done`: this week is full), `lichess` says whether the numbers
  *     come from there, and `named` whether a Lichess name is filled in.
  */
@@ -600,12 +615,14 @@ export function goalsView(state, now) {
       const m = goal.count[c.id];
       const to = m.to;
       const per = c.aWeek ? 'week' : 'day';
-      const pace = Math.round(to / (c.aWeek ? WEEKS : days)) || null;
+      // A pace that was picked is named as it was picked: 35 a day, though 13,000 in 365 days comes nearer to 36.
+      const picked = paces(c).find((a) => yearOf(c, a, year) === to);
+      const pace = picked || Math.round(to / (c.aWeek ? WEEKS : days)) || null;
       return {
         // What his own card counts is named after the card: "Go swimming".
         id: c.id, label: c.id === 'times' && task ? taskName(task, state.settings) : c.label, one: c.one, did: c.did,
         have: n, auto: have[c.id].auto, by: have[c.id].by, to, next: marks(to).find((x) => x > n) || null, done: n >= to,
-        step: stepOf(to), fixed: !!c.fixed, pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
+        step: stepOf(to), fixed: !!c.fixed, choice: !c.fixed && paces(c).length > 1, pace: pace ? { n: pace, per } : null, picks: [...paces(c)].sort((x, y) => x - y).map((a) => ({ n: a, per, to: yearOf(c, a, year) })),
         // A pace a week has its own nearer number: this week (his ticks, and what was added by hand), towards that pace.
         week: c.aWeek && pace ? { have: (times ? times.week : 0) + (m.week && m.week.of === monday ? m.week.n : 0), to: pace } : null,
       };

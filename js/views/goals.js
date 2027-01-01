@@ -4,7 +4,7 @@
 
 import * as ui from '../ui.js';
 import * as audio from '../audio.js';
-import { goalsView, addGoal, removeGoal, setPlan } from '../goals.js';
+import { goalsView, addGoal, removeGoal, setPlan, pickPace } from '../goals.js';
 import { EMOJI, LIMITS } from '../defaults.js';
 
 const h = ui.h;
@@ -25,7 +25,7 @@ export function countWords(goal) {
 }
 
 /** One number of a goal that counts by itself, as a bar. Never a zero: before the first one it says what comes first. */
-function meterNode(goal, m) {
+function meterNode(goal, m, app) {
   const mine = m.id === 'times';                            // what his own card counts: no puzzles "solved", and no "first 10"
   const text = m.done ? `${ui.plural(m.to, m.one)}${mine ? '' : ` ${m.did}`}. You reached your number!`
     : m.have > 0 ? `${ui.fmt(m.have)} of ${ui.fmt(m.to)}. Next: ${ui.fmt(m.next)}.`
@@ -34,7 +34,39 @@ function meterNode(goal, m) {
   return h('div.gl-meter', { id: `gl-meter-${goal.id}-${m.id}`, dataset: { meter: m.id, have: String(m.have) } },
     h('p.gl-meter__label', null, m.label, m.pace ? h('span.tag.tag--line.gl-meter__pace', null, `about ${ui.fmt(m.pace.n)} a ${m.pace.per}`) : null),
     ui.progress({ value: m.have, max: m.to, gold: true, text, label: m.label }),
-    m.week && !m.done ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekWords(m.week)) : null);
+    m.week && !m.done ? h('p.gl-meter__week', { id: `gl-week-${goal.id}` }, weekWords(m.week)) : null,
+    // How many a day is his own choice.
+    m.choice && !m.done && app ? h('div.gl-meter__pick', null, ui.button('Pick how many a day', {
+      kind: 'ghost', id: `gl-pace-${goal.id}-${m.id}`, onClick: () => openPace(app, goal, m),
+    })) : null);
+}
+
+/** He picks how many a day: each choice says what it makes in a year. */
+function openPace(app, goal, m) {
+  let saved = false;
+  const sheet = ui.sheet({
+    title: `How many ${m.one}s a day?`,
+    class: 'gl-sheet',
+    body: [
+      h('p', null, 'You choose. You can change it whenever you like.'),
+      h('div.gl-plans', { role: 'group', 'aria-label': 'Pick how many a day' }, m.picks.map((p) => h('button.gl-plan.gl-pace', {
+        type: 'button', id: `gl-pace-pick-${p.n}`, 'aria-pressed': m.to === p.to ? 'true' : 'false',
+        onclick: () => {
+          if (saved) return;                                   // a second fast tap picks nothing else
+          const result = app.commit((state) => pickPace(state, { goalId: goal.id, what: m.id, pace: p.n, now: app.now() }));
+          if (!result.ok) {
+            app.toast(result.message);
+            return;
+          }
+          saved = true;
+          audio.done();
+          app.toast(`${ui.fmt(p.n)} a day it is.`);
+          sheet.close();
+        },
+      }, h('span.gl-pace__n', null, `${ui.fmt(p.n)} a day`), h('span.gl-pace__year', null, `${ui.plural(p.to, m.one)} this year`)))),
+    ],
+    actions: [{ label: 'Not now', kind: 'ghost', id: 'gl-pace-no' }],
+  });
 }
 
 /** A pace a week: where this week stands. Never a zero, and a week without any is nothing to speak of. */
@@ -67,7 +99,7 @@ function goalCard(app, goal) {
   if (goal.finished) card.append(h('p.gl-goal__finished', { id: 'gl-finished-' + goal.id }, ui.svg(ui.artMarkup('starSvg'), 'gl-goal__star'), goal.meters ? (goal.meters.length > 1 ? ' You reached both numbers. You did it!' : ' You reached your number. You did it!') : ' Every step is done. You did it!'));
   if (goal.meters) {
     // This goal counts by itself: what he solves and plays on Lichess, or how often he ticks its card.
-    card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m))));
+    card.append(h('div.gl-meters', null, goal.meters.map((m) => meterNode(goal, m, app))));
     if (goal.lichess) {
       card.append(h('p.gl-goal__empty', { id: 'gl-counts-' + goal.id }, goal.named
         ? 'The app counts these by itself, from Lichess. A puzzle counts when you get it right. A grown-up can add what you did somewhere else.'

@@ -1288,6 +1288,19 @@
   margin-top: var(--s-2);
   font-weight: 600;
 }
+.gl-meter__pick {
+  margin-top: var(--s-2);
+}
+.gl-pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+}
+.gl-pace__year {
+  font-weight: 400;
+}
 .gl-plancard__title {
   font-size: var(--fs-l);
   font-weight: 600;

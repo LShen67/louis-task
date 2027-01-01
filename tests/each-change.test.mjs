@@ -116,6 +116,7 @@ const CHANGES = [
   ['a step moved up', (s) => ok(goals.moveStepUp(s, { goalId: 'g-piano', stepId: 's8' })), (s) => goalsOf(s, 'g-piano')],
   ['a goal of his own', (s) => ok(goals.addGoal(s, { name: 'Swim 25 metres', icon: '🏊', by: 'child', now: NOW })), (s) => s.goals.list.map((g) => g.name)],
   ['a goal with another name and task', (s) => ok(goals.saveGoal(s, { goalId: own(s).id, patch: { name: 'Ride without stabilisers', taskId: 'play' } })), (s) => [own(s).name, own(s).taskId]],
+  ['how many puzzles a day he picked', (s) => ok(goals.pickPace(s, { goalId: 'g-chess', what: 'puzzles', pace: 35, now: NOW })), (s) => goal(s, 'g-chess').count.puzzles.to],
   ['a swim added by hand', (s) => ok(goals.adjustCount(s, { goalId: 'g-swim', what: 'times', by: 1, now: NOW })), (s) => goal(s, 'g-swim').count.times.by],
   ['a goal taken off', (s) => ok(goals.removeGoal(s, { goalId: 'g-violin' })), (s) => s.goals.list.map((g) => g.id)],
   ['his plan for a hard day', (s) => ok(goals.setPlan(s, { id: 'own', text: 'If I am tired, then I play one piece.' })), (s) => goals.planText(s)],

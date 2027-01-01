@@ -80,6 +80,7 @@ export function something(s, r, now) {
     () => goals.saveGoal(s, { goalId: goal.id, patch: { taskId: r.pick([null, 'swim', 'play', taskId]) }, now }),
     () => goals.countLichess(s, { names: ['knight_rider'], byDay: { [before]: { games: r.int(6), solved: r.int(700) } }, now }),
     () => goals.setPlan(s, { id: r.pick(['mini', 'best', 'help', 'first']) }),
+    () => goals.pickPace(s, { goalId: goal.id, what: 'puzzles', pace: r.pick([25, 30, 35]), now }),
   ];
   r.pick(deeds)();
 }

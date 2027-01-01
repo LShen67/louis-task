@@ -9,7 +9,7 @@ import * as levels from '../js/levels.js';
 import * as backup from '../js/backup.js';
 import {
   MAX_GOALS, MAX_STEPS, PLANS, goalsView, seedGoals, addGoal, addCountGoal, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp,
-  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn,
+  tickStep, untickStep, setPlan, planText, planFor, timesOf, countLichess, countsChange, countedIn, adjustCount, stepOf, daysIn, pickPace,
 } from '../js/goals.js';
 import { HISTORY_DAYS } from '../js/defaults.js';
 import { addDays } from '../js/time.js';
@@ -270,7 +270,8 @@ test('goals: the numbers of the chess goal come from a pace a day, and are round
   const state = started();
   const chess = seen(state, 'g-chess');
   assert.deepEqual(chess.meters.map((m) => [m.id, m.to, m.pace, m.step, m.next]), [['puzzles', 9000, { n: 25, per: 'day' }, 500, 500], ['games', 350, { n: 1, per: 'day' }, 25, 25]]);
-  assert.deepEqual(chess.meters.map((m) => m.picks), [[{ n: 25, per: 'day', to: 9000 }, { n: 30, per: 'day', to: 11000 }], [{ n: 1, per: 'day', to: 350 }]]);
+  assert.deepEqual(chess.meters.map((m) => m.picks), [[{ n: 25, per: 'day', to: 9000 }, { n: 30, per: 'day', to: 11000 }, { n: 35, per: 'day', to: 13000 }], [{ n: 1, per: 'day', to: 350 }]]);
+  assert.deepEqual(chess.meters.map((m) => m.choice), [true, false], 'how many puzzles a day is his to pick');
   assert.deepEqual([daysIn(2027), daysIn(2028), daysIn(2100)], [365, 366, 365]);
   // The round numbers on the way are about a tenth apart, whatever the number for the year is.
   assert.deepEqual([10, 50, 100, 150, 200, 350, 500, 1000, 9000, 11000, 20000].map(stepOf), [1, 5, 10, 10, 20, 25, 50, 100, 500, 1000, 2000]);
@@ -293,6 +294,40 @@ test('goals: the numbers of the chess goal come from a pace a day, and are round
   ok(saveGoal(state, { goalId: 'g-chess', patch: { count: { puzzles: 11000, games: 100 } }, now: at(WED) }));
   assert.equal(seen(state, 'g-chess', at(WED)).meters[1].pace, null);
   checkInvariants(state, at(WED, '19:02'));
+});
+
+test('goals: he picks his own puzzles a day: 25, 30 or 35', () => {
+  const state = started();
+  ok(rules.saveSettings(state, { patch: { chess: 'knight_rider' }, now: at(MON) }));
+  rules.markDelivered(state);
+  assert.equal(ok(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace: 35, now: at(MON) })).to, 13000);
+  assert.deepEqual(seen(state, 'g-chess').meters.map((m) => [m.to, m.pace.n, m.step, m.next]), [[13000, 35, 1000, 1000], [350, 1, 25, 25]]);
+  assert.equal(ok(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace: 30, now: at(MON) })).to, 11000);
+  // Only what is offered, only where there is a choice: not the games, not swimming, not a goal with steps.
+  for (const pace of [20, 40, '30', 0, null, 27.5]) bad(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace, now: at(MON) }), 'bad-number');
+  bad(pickPace(state, { goalId: 'g-chess', what: 'games', pace: 1, now: at(MON) }), 'no-choice');
+  bad(pickPace(state, { goalId: 'g-swim', what: 'times', pace: 2, now: at(MON) }), 'no-choice');
+  bad(pickPace(state, { goalId: 'g-piano', what: 'puzzles', pace: 30, now: at(MON) }), 'no-choice');
+  bad(pickPace(state, { goalId: 'nope', what: 'puzzles', pace: 30, now: at(MON) }), 'no-goal');
+  assert.equal(goal(state, 'g-chess').count.puzzles.to, 11000);
+  // What he solved stays, and so does what he was told: with a smaller number the next round number is nearer.
+  ok(countLichess(state, { names: ['knight_rider'], byDay: { [MON]: { games: 0, solved: 700 } }, now: at(TUE) }));
+  assert.deepEqual(news(state), [], '700 of 11,000: the first round number is 1,000');
+  ok(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace: 25, now: at(TUE, '17:00') }));
+  assert.deepEqual([news(state), seen(state, 'g-chess', at(TUE)).meters[0].have, seen(state, 'g-chess', at(TUE)).meters[0].next], [['Chess: puzzles and games: 500 puzzles solved!'], 700, 1000]);
+  ok(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace: 35, now: at(TUE, '17:01') }));
+  assert.equal(news(state).length, 1, 'picking again tells nothing twice');
+  // A number a grown-up typed shows no pick as taken, and he can still pick one.
+  ok(saveGoal(state, { goalId: 'g-chess', patch: { count: { puzzles: 5000, games: 350 } }, now: at(TUE) }));
+  assert.equal(seen(state, 'g-chess', at(TUE)).meters[0].picks.some((p) => p.to === 5000), false);
+  ok(pickPace(state, { goalId: 'g-chess', what: 'puzzles', pace: 30, now: at(TUE, '17:05') }));
+  // On two devices: his pick on the iPad reaches the phone, and a grown-up's games number on the phone stays.
+  const { cloud, devices: [ipad, phone] } = family(state);
+  ok(pickPace(ipad.state, { goalId: 'g-chess', what: 'puzzles', pace: 35, now: at(WED, '09:00') }));
+  ok(saveGoal(phone.state, { goalId: 'g-chess', patch: { count: { puzzles: 11000, games: 200 } }, now: at(WED, '09:01') }));
+  settle(cloud, [ipad, phone], at(WED, '09:05'));
+  for (const d of [ipad, phone]) assert.deepEqual(seen(d.state, 'g-chess', at(WED)).meters.map((m) => m.to), [13000, 200]);
+  checkInvariants(ipad.state, at(WED, '09:06'));
 });
 
 test('goals: the numbers the app first set are brought along once, and a grown-up\'s own number is kept', () => {
