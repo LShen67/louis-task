@@ -7,7 +7,7 @@
 import { dayKey, toDate } from './time.js';
 import { oneEach, tripOf, turnCoins, REWARD_SET, SCHEMA, shelfRoom, SUN_CHEST_EVERY, TUMMY, FOODS, FIRST_ROOM, OWN_PAINT, seqOf, addEntry } from './defaults.js';
 import { balanceOf, potOf, sunnyTotal } from './levels.js';
-import { MAX_GOALS } from './goals.js';
+import { MAX_GOALS, moreKinds } from './goals.js';
 import { sanitize, settleDays, today } from './rules.js';
 
 /**
@@ -74,6 +74,14 @@ function fields(b, m, t) {
     const v = pick(b ? b[k] : undefined, m ? m[k] : undefined, t ? t[k] : undefined);
     if (v !== undefined) out[k] = v;
   }
+  return out;
+}
+
+/** The same for objects in objects, `levels` deep: each of the smallest parts is decided by itself. */
+function deep(b, m, t, levels) {
+  if (!levels) return fields(b, m, t);
+  const out = {};
+  for (const k of new Set([...Object.keys(t || {}), ...Object.keys(m || {})])) out[k] = deep((b || {})[k], (m || {})[k], (t || {})[k], levels - 1);
   return out;
 }
 
@@ -265,6 +273,8 @@ function joinGoals(b, m, t) {
     ...fields(old, mine, theirs),
     // The puzzles he typed himself: day by day, so that what was typed on two devices for different days all stays.
     ...((mine.typed || theirs.typed) ? { typed: fields(old.typed, mine.typed, theirs.typed) } : {}),
+    // The games a grown-up took out: name by name, day by day, and for each kind of game how many.
+    ...((mine.removed || theirs.removed) ? { removed: deep(old.removed, mine.removed, theirs.removed, 2) } : {}),
     list: list(old.list, mine.list, theirs.list, (x, y, z) => ({ ...fields(x, y, z), steps: steps(x, y, z), ...(y.count && z.count ? { count: count(x, y, z) } : {}) })).slice(0, MAX_GOALS),
   };
   // What Lichess said about a day only grows, so the larger number of each day is the right one.
@@ -280,7 +290,11 @@ function joinGoals(b, m, t) {
     for (const side of [c, a]) {
       for (const [name, days] of Object.entries((side && side.by) || {})) {
         by[name] = by[name] || {};
-        for (const [day, n] of Object.entries(days)) by[name][day] = { g: Math.max(n.g, (by[name][day] || {}).g || 0), p: Math.max(n.p, (by[name][day] || {}).p || 0) };
+        for (const [day, n] of Object.entries(days)) {
+          const had = by[name][day] || {};
+          const k = moreKinds(had.k, n.k);
+          by[name][day] = { g: Math.max(n.g, had.g || 0), p: Math.max(n.p, had.p || 0), ...(k ? { k } : {}) };
+        }
       }
     }
     out.lichess = { ...out.lichess, by };

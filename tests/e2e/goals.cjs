@@ -684,6 +684,50 @@ async function lichess(browser) {
   await page.waitForTimeout(300);
   check('a grown-up sees where the numbers come from', /Puzzles solved: 510 of 9,000 this year/.test(await words(page, '#goal-g-chess')) && /510 from Lichess/.test(await words(page, '#goal-g-chess'))
     && !/His Lichess name is not filled in yet/.test(await words(page, '#goal-g-chess')));
+  // ---- A game that should not count is taken out, and stays out ----
+  const balance = (await L.wallet(page)).balance;
+  check('the recent games are listed one by one, and folded away at first', (await page.locator('#goal-games').getAttribute('open')) === null && (await page.locator('#goal-games .pa-games').count()) === 3);
+  await L.openFold(page, 'goal-games');
+  await page.waitForTimeout(200);
+  const gameRows = async () => (await page.locator('#goal-games .pa-goalstep').allInnerTexts()).map(flat);
+  check('each with its day, kind and result', (await gameRows()).join('|') === 'Rapid game, won Remove|Rapid game, won Remove|Rapid game, lost Remove|Classical game, won Remove'
+    && (await page.locator('.pa-games').evaluateAll((els) => els.map((e) => e.dataset.day).join())) === `${TUE},${MON},2026-12-30`, (await gameRows()).join('|'));
+  await L.checkLayout(page, 'the recent games');
+  await L.shot(page, 'goals-games', true);
+  await page.click('.pa-games[data-day="2027-01-04"] [data-game="rl"] button');
+  await page.waitForTimeout(300);
+  check('removing asks first; with another game on that day there is nothing to say about coins', /Rapid game, lost, Mon 4 Jan/.test(await L.words(page)) && (await page.locator('#game-paid, #game-remove-coins').count()) === 0);
+  await page.click('#game-remove-no');
+  await page.waitForTimeout(300);
+  check('Cancel changes nothing', (await goal(page, 'g-chess')).meters[1].have === 3);
+  await page.click('.pa-games[data-day="2027-01-04"] [data-game="rl"] button');
+  await page.waitForTimeout(300);
+  await twice(page, '#game-remove-yes');
+  check('a removed game no longer counts, its line says so, and the list stays open', (await goal(page, 'g-chess')).meters[1].have === 2 && /Games played: 2 of 350 this year/.test(await words(page, '#goal-g-chess'))
+    && (await gameRows()).includes('Rapid game, lost Removed: not counted Put back') && (await page.locator('#goal-games').getAttribute('open')) !== null && (await page.locator('.sheet').count()) === 0
+    && (await words(page, '#goal-games-gone')) === '1 game removed.', (await gameRows()).join('|'));
+  const looks = asked.length;
+  await page.click('#pa-lichess-check');
+  await page.waitForFunction(() => /Lichess is checked/.test((document.querySelector('.toast-stack') || {}).innerText || ''), null, { timeout: 8000 });
+  await page.waitForTimeout(300);
+  check('Lichess is asked again and tells it again: it stays out', asked.length === looks + 1 && (await goal(page, 'g-chess')).meters[1].have === 2 && (await gameRows()).filter((t) => /Put back/.test(t)).length === 1);
+  // The only game of today ticked his chess card: then the coins can go back with it.
+  await page.click('.pa-games[data-day="2027-01-05"] [data-game="rw"] button');
+  await page.waitForTimeout(300);
+  check('the only game of a day that ticked his card: the coins can go back too', /It is the only game of that day, and it ticked "Play a game of chess" for 10 coins/.test(await words(page, '#game-paid')), await words(page, '.sheet'));
+  await L.checkLayout(page, 'removing a game that paid coins');
+  await L.shot(page, 'goals-game-remove');
+  await page.click('#game-remove-coins');
+  await page.waitForTimeout(500);
+  check('then the game and its coins are gone', (await goal(page, 'g-chess')).meters[1].have === 1 && (await L.wallet(page)).balance === balance - 10, String((await L.wallet(page)).balance - balance));
+  await page.click('#pa-lichess-check');
+  await page.waitForTimeout(900);
+  check('and Lichess does not tick the card again', (await L.wallet(page)).balance === balance - 10 && !((await L.state(page)).days[TUE].ticks.chess || []).length);
+  await twice(page, '.pa-games[data-day="2027-01-05"] [data-game="rw"] button');
+  check('"Put back" counts it again, and two fast taps do not remove it once more', (await goal(page, 'g-chess')).meters[1].have === 2 && (await page.locator('.sheet').count()) === 0);
+  await page.click('.pa-games[data-day="2027-01-04"] [data-game="rl"] button');
+  await page.waitForTimeout(400);
+  check('all put back: everything counts as before', (await goal(page, 'g-chess')).meters[1].have === 3 && (await page.evaluate(() => 'removed' in window.ltApp.state.goals)) === false);
   await page.click('#count-by-g-chess-puzzles');
   await page.waitForTimeout(300);
   await page.fill('#count-by', '15');

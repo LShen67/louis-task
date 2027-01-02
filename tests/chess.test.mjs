@@ -191,7 +191,7 @@ test('chess: each name is told apart, odd moments are skipped, and names changed
   const day = (d, win, rapid) => ({ interval: { start: Date.parse(d + 'T00:00:00Z'), end: Date.parse(d + 'T00:00:00Z') + 864e5 }, puzzles: { score: { win, loss: 1, draw: 0 } }, games: { rapid: { win: rapid, loss: 0, draw: 0 } } });
   const pages = { sam: [day(MON, 12, 1), { interval: { start: 9e15 }, puzzles: { score: { win: 5 } } }, { interval: { start: -5 }, games: { rapid: { win: 3 } } }], Sam2: [day(MON, 3, 2)] };
   const fetch = async (url) => ({ ok: true, status: 200, json: async () => pages[decodeURIComponent(url.split('/').slice(-2)[0])] || [] });
-  assert.deepEqual(await chess.fetchByName(['sam', 'Sam2'], fetch), { sam: { [MON]: { games: 1, solved: 12 } }, sam2: { [MON]: { games: 2, solved: 3 } } });
+  assert.deepEqual(await chess.fetchByName(['sam', 'Sam2'], fetch), { sam: { [MON]: { games: 1, solved: 12, kinds: { rw: 1 } } }, sam2: { [MON]: { games: 2, solved: 3, kinds: { rw: 2 } } } });
   assert.deepEqual(await chess.fetchDays(['sam', 'Sam2'], fetch), { [MON]: { games: 3, solved: 15 } });
   // A look that is answered after the names were changed: nothing is ticked, the answer goes with the names that were
   // asked, and the next look asks the new names without waiting.
@@ -211,4 +211,36 @@ test('chess: each name is told apart, odd moments are skipped, and names changed
   assert.deepEqual([seen, asked], [[['counted', ['sam'], ['sam']]], ['sam']]);
   await watcher.look();
   assert.deepEqual([asked, seen.slice(1)], [['sam', 'Sam2'], [['played', [MON]], ['counted', ['sam2'], ['Sam2']]]]);
+});
+
+test('chess: the games of a day one by one, and a game that was removed ticks no card', async () => {
+  const day = (d, games) => ({ interval: { start: Date.parse(d + 'T00:00:00Z') }, games });
+  const activity = [day(TUE, { rapid: { win: 1, loss: 2, draw: 0 }, classical: { win: 0, loss: 0, draw: 1 }, blitz: { win: 9, loss: 0, draw: 0 } }), day(MON, { rapid: { win: 1, loss: 0, draw: 0 } }), { interval: {}, games: { rapid: { win: 1 } } }];
+  assert.deepEqual(chess.kindsByDay(activity), { [TUE]: { rw: 1, rl: 2, cd: 1 }, [MON]: { rw: 1 } });
+  assert.deepEqual([chess.kindsByDay(null), chess.kindsByDay([day(MON, { blitz: { win: 3 } })])], [{}, {}]);
+  let removed = { sam: { [MON]: { rw: 1 }, [TUE]: { rl: 1 } } };
+  const played = [];
+  const counted = [];
+  const watcher = chess.watchChess({
+    get: () => ({ names: ['Sam'], from: MON, need: () => true, count: true, removed }), now: () => at(TUE, '16:00'),
+    fetch: async () => ({ ok: true, status: 200, json: async () => activity }),
+    played: (days) => played.push(days), counted: (all) => counted.push(all[MON].games),
+  });
+  assert.deepEqual(await watcher.look(true), { [TUE]: 3 }, 'the one game of Monday is out, and one of the four of Tuesday');
+  assert.deepEqual([played, counted], [[[TUE]], [1]], 'Monday is not ticked; what Lichess told is passed on as it is');
+  removed = undefined;
+  await watcher.look(true);
+  assert.deepEqual(played[1], [MON, TUE], 'put back: it ticks again');
+});
+
+test('chess: the coins that a game brought can be found, to take them back', () => {
+  const state = setup();
+  ok(rules.saveSettings(state, { patch: { chess: 'sam' }, now: at(MON, '09:00') }));
+  assert.equal(rules.lichessPaid(state, MON, at(MON, '17:00')), null);
+  ok(rules.chessPlayed(state, { day: MON, now: at(MON, '17:00') }));
+  const paid = rules.lichessPaid(state, MON, at(MON, '17:05'));
+  assert.ok(paid.amount > 0);
+  assert.equal(rules.lichessPaid(state, TUE, at(TUE, '09:00')), null);
+  ok(rules.correctEntry(state, { ledgerId: paid.ledgerId, reason: 'That game does not count', now: at(MON, '17:06') }));
+  assert.deepEqual([balanceOf(state), rules.lichessPaid(state, MON, at(MON, '17:07')), rules.wantsChess(state, MON)], [0, null, false], 'taken back once, and not ticked again by itself');
 });

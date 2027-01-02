@@ -40,6 +40,26 @@ export function gamesByDay(activity) {
   return out;
 }
 
+/**
+ * The same games one by one, as far as Lichess tells them apart in this answer: { '2026-12-28': { rw: 1, cl: 1 } }, one
+ * rapid game won and one classical game lost. First letter: the kind; second: won, lost or drawn.
+ */
+export function kindsByDay(activity) {
+  const out = {};
+  for (const x of Array.isArray(activity) ? activity : []) {
+    const start = x && x.interval && Number(x.interval.start);
+    if (!sane(start) || !x.games) continue;
+    const day = new Date(start).toISOString().slice(0, 10);
+    for (const kind of COUNTED) {
+      for (const [end, letter] of [['win', 'w'], ['loss', 'l'], ['draw', 'd']]) {
+        const n = Number((x.games[kind] || {})[end]) || 0;
+        if (n > 0) (out[day] = out[day] || {})[kind[0] + letter] = ((out[day] || {})[kind[0] + letter] || 0) + n;
+      }
+    }
+  }
+  return out;
+}
+
 async function ask(path, fetch) {
   const stop = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(SLOW_MS) : undefined;
   const res = await fetch(API + path, { credentials: 'omit', signal: stop });
@@ -69,14 +89,16 @@ export async function fetchDays(names, fetch) {
   return together(await fetchByName(names, fetch));
 }
 
-/** The same for each name apart: { name: { day: { games, solved } } }, names in small letters. */
+/** The same for each name apart: { name: { day: { games, solved, kinds } } }, names in small letters. kinds: kindsByDay(). */
 export async function fetchByName(names, fetch) {
   const out = {};
   for (const name of names) {
     const activity = await ask(`${encodeURIComponent(name)}/activity`, fetch);
-    const [games, solved] = [gamesByDay(activity), solvedByDay(activity)];
+    const [games, solved, kinds] = [gamesByDay(activity), solvedByDay(activity), kindsByDay(activity)];
     const days = {};
-    for (const day of new Set([...Object.keys(games), ...Object.keys(solved)])) days[day] = { games: games[day] || 0, solved: solved[day] || 0 };
+    for (const day of new Set([...Object.keys(games), ...Object.keys(solved)])) {
+      days[day] = { games: games[day] || 0, solved: solved[day] || 0, ...(kinds[day] ? { kinds: kinds[day] } : {}) };
+    }
     out[String(name).toLowerCase()] = days;
   }
   return out;
@@ -93,6 +115,14 @@ function together(byName) {
   return out;
 }
 
+/** What Lichess told, without the games a grown-up removed: removed is { name: { day: { rw: 1 } } } (goals.js). */
+function without(byName, removed) {
+  return Object.fromEntries(Object.entries(byName).map(([name, days]) => [name, Object.fromEntries(Object.entries(days).map(([day, n]) => {
+    const less = Object.values(((removed || {})[name] || {})[day] || {}).reduce((sum, x) => sum + x, 0);
+    return [day, { ...n, games: Math.max(0, n.games - less) }];
+  }))]));
+}
+
 /** The games of all his names together, by day. */
 export async function fetchGames(names, fetch) {
   const days = await fetchDays(names, fetch);
@@ -107,7 +137,8 @@ export async function unknownName(names, fetch) {
 
 /**
  * Looks now and then, and has the days with a game ticked.
- *   get()        -> { names, from, need(day) }: from which day on it counts, and whether that day still lacks its tick
+ *   get()        -> { names, from, need(day), removed }: from which day on it counts, whether that day still lacks its
+ *                   tick, and the games a grown-up removed, which tick nothing
  *   played(days) -> a list of days with a game, oldest first
  */
 export function watchChess({ get, played, counted, now, fetch }) {
@@ -128,7 +159,8 @@ export function watchChess({ get, played, counted, now, fetch }) {
       try {
         const byName = await fetchByName(names, fetch);
         const all = together(byName);
-        const games = Object.fromEntries(Object.keys(all).filter((d) => all[d].games > 0).map((d) => [d, all[d].games]));
+        const left = together(without(byName, get().removed));
+        const games = Object.fromEntries(Object.keys(left).filter((d) => left[d].games > 0).map((d) => [d, left[d].games]));
         // The names were changed while Lichess was answering: what came is kept for the names that were asked, no card
         // is ticked for a name that is gone, and the new names are asked at the next look.
         const same = JSON.stringify((get().names || []).map((x) => String(x).toLowerCase()).sort()) === JSON.stringify(names.map((x) => String(x).toLowerCase()).sort());

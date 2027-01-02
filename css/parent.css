@@ -1291,6 +1291,16 @@
 .pa-goal .tag {
   white-space: normal;
 }
+.pa-games {
+  margin-top: var(--s-3);
+}
+.pa-games__day {
+  font-weight: 700;
+}
+.pa-goalstep.is-removed .pa-goalstep__text {
+  text-decoration: line-through;
+  opacity: .7;
+}
 .pa-goals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));

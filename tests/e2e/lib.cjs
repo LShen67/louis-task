@@ -370,12 +370,20 @@ async function layout(page) {
       }
       if (!hidden) bad.push(String(el.className || el.tagName).slice(0, 40) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
     }
-    return { scroll: document.documentElement.scrollWidth - w, bad: bad.slice(0, 6) };
+    // A part that is missing must not be written out: a piece of text that is only "null" or "undefined".
+    const stray = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const t = texts.currentNode;
+      if (/^\s*(null|undefined|NaN|false|true|\[object \w+\])\s*$/.test(t.data) && !t.parentElement.closest('script, style')) stray.push(t.data.trim() + ' in ' + String(t.parentElement.className || t.parentElement.tagName).slice(0, 40));
+    }
+    return { scroll: document.documentElement.scrollWidth - w, bad: bad.slice(0, 6), stray: stray.slice(0, 6) };
   });
 }
 
 async function checkLayout(page, what) {
   const l = await layout(page);
+  if (l.stray.length) check(what + ': no stray word like "null"', false, l.stray.join(', '));
   return check(what + ': nothing wider than the screen', l.scroll <= 1 && l.bad.length === 0, l.scroll > 1 || l.bad.length ? JSON.stringify(l) : '');
 }
 

@@ -459,6 +459,13 @@ export function chessPlayed(state, { day, now } = {}) {
   return res;
 }
 
+/** The coins that Lichess brought him for the chess card of that day, while a grown-up can still take them back, or null. */
+export function lichessPaid(state, day, now) {
+  const mine = new Set(state.ledger.filter((e) => e.type === 'earn' && e.sub === 'lichess' && e.taskId === CHESS_TASK && e.day === day).map((e) => e.id));
+  const e = mine.size ? correctableList(state, now).find((x) => mine.has(x.ledgerId)) : null;
+  return e ? { ledgerId: e.ledgerId, amount: e.amount, name: e.name } : null;
+}
+
 /** The facts of a day as they would be without one of its ticks. */
 function factsWithout(state, day, taskId, tick) {
   const d = state.days[day];

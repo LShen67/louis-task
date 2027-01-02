@@ -188,7 +188,7 @@ const whole = (n) => (Number.isInteger(n) && n > 0 ? Math.min(n, MOST_A_DAY) : 0
 function daysNow(state) {
   const l = state.goals.lichess;
   const who = whoOf(state.settings.chess && state.settings.chess.names);
-  const told = !l || !who ? null : l.by ? daysOf(l.by, who.split(',')) : l.for === who ? l.days : null;
+  const told = !l || !who ? null : l.by ? daysOf(keptGames(l.by, state.goals.removed), who.split(',')) : l.for === who ? l.days : null;
   // What he typed himself for a day is the whole of that day: of his number and the one from Lichess, the bigger counts,
   // so that nothing is counted twice.
   const typed = state.goals.typed;
@@ -196,6 +196,99 @@ function daysNow(state) {
   const out = Object.fromEntries(Object.entries(told || {}).map(([day, n]) => [day, { ...n }]));
   for (const [day, p] of Object.entries(typed)) out[day] = { g: (out[day] || {}).g || 0, p: Math.max((out[day] || {}).p || 0, p) };
   return out;
+}
+
+/** How Lichess tells games apart for a day: rapid or classical, and won, lost or drawn. x: nothing more is known. */
+const GAME_KEYS = ['rw', 'rl', 'rd', 'cw', 'cl', 'cd'];
+const sumOf = (o) => Object.values(o || {}).reduce((sum, n) => sum + n, 0);
+const isGameName = (x) => /^[a-z0-9][a-z0-9_-]{1,29}$/.test(x);
+
+/** The larger number of each kind: what Lichess tells about a day only grows. Null when nothing is known. */
+export function moreKinds(a, b) {
+  const out = {};
+  for (const key of GAME_KEYS) {
+    const n = Math.max(whole((a || {})[key]), whole((b || {})[key]));
+    if (n) out[key] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** The days of every name without the games that a grown-up removed. What Lichess told stays as it is in the saved copy. */
+function keptGames(by, removed) {
+  if (!removed || !Object.keys(removed).length) return by;
+  return Object.fromEntries(Object.entries(by).map(([name, days]) => [name, !removed[name] ? days
+    : Object.fromEntries(Object.entries(days).map(([day, n]) => [day, { ...n, g: Math.max(0, n.g - sumOf(removed[name][day])) }]))]));
+}
+
+/** One day of one name as a list of games: [{ key, removed }]. */
+function gamesOf(n, gone) {
+  const rows = [];
+  const less = { ...(gone || {}) };
+  for (const key of GAME_KEYS) for (let i = 0; i < whole((n.k || {})[key]) && rows.length < n.g; i += 1) rows.push({ key, removed: false });
+  while (rows.length < n.g) rows.push({ key: 'x', removed: false });
+  for (const row of rows) {
+    if (!less[row.key]) continue;
+    less[row.key] -= 1;
+    row.removed = true;
+  }
+  // Removed while nothing was known about the games of that day, and now more is known: as many of them stay removed.
+  let rest = sumOf(less);
+  for (const row of rows.slice().reverse()) {
+    if (!rest) break;
+    if (row.removed) continue;
+    row.removed = true;
+    rest -= 1;
+  }
+  return rows;
+}
+
+export const GAMES_DAYS = 14;
+
+/**
+ * For a grown-up: the games that Lichess told of the last two weeks, for the names in Settings, the newest day first.
+ * -> [{ day, name, games: [{ key, removed }], left: how many of them count }]
+ */
+export function recentGames(state, now) {
+  const l = state.goals.lichess;
+  const who = whoOf(state.settings.chess && state.settings.chess.names);
+  if (!l || !l.by || !who) return [];
+  const from = addDays(appDay(state, toDate(now)), 1 - GAMES_DAYS);
+  const out = [];
+  for (const name of who.split(',')) {
+    for (const [day, n] of Object.entries(l.by[name] || {})) {
+      if (day < from || !n.g) continue;
+      const games = gamesOf(n, ((state.goals.removed || {})[name] || {})[day]);
+      out.push({ day, name, games, left: games.filter((x) => !x.removed).length });
+    }
+  }
+  return out.sort((a, b) => (a.day === b.day ? (a.name < b.name ? -1 : 1) : a.day < b.day ? 1 : -1));
+}
+
+/**
+ * A grown-up takes one game of a day out (or, with `back`, puts it back). It is kept beside what Lichess told, not taken
+ * out of it: so the next look at Lichess, which tells that game again, does not bring it back.
+ * key: what the game was, as in recentGames(). -> { left: the games of that day that still count, for all his names }
+ */
+export function removeGame(state, { name, day, key, back, now } = {}) {
+  const found = recentGames(state, now).find((x) => x.name === name && x.day === day);
+  if (!found || !found.games.some((x) => x.key === key && x.removed === !!back)) return fail('no-game', 'That game is not in the list any more.');
+  const all = state.goals.removed || {};
+  const gone = { ...((all[name] || {})[day] || {}) };
+  if (!back) gone[key] = (gone[key] || 0) + 1;
+  else {
+    const from = gone[key] ? key : gone.x ? 'x' : Object.keys(gone)[0];
+    gone[from] -= 1;
+    if (!gone[from]) delete gone[from];
+  }
+  const days = { ...(all[name] || {}), [day]: gone };
+  const oldest = addDays(appDay(state, toDate(now)), -KEPT_DAYS);
+  for (const d of Object.keys(days)) if (d < oldest || !Object.keys(days[d]).length) delete days[d];
+  const next = { ...all, [name]: days };
+  if (!Object.keys(days).length) delete next[name];
+  if (Object.keys(next).length) state.goals.removed = next;
+  else delete state.goals.removed;
+  tellCounts(state, toDate(now));
+  return done([], { left: recentGames(state, now).filter((x) => x.day === day).reduce((sum, x) => sum + x.left, 0) });
 }
 
 export const MOST_TYPED = 500;      // puzzles he can type for one day
@@ -722,7 +815,8 @@ function nextLichess(state, names, byDay, byName, today) {
     for (const [day, n] of Object.entries(days)) {
       if (!isDayKey(day) || !n) continue;
       const had = mine[day] || { g: 0, p: 0 };
-      const now2 = { g: Math.max(had.g, whole(n.games)), p: Math.max(had.p, whole(n.solved)) };
+      const k = moreKinds(had.k, n.kinds);
+      const now2 = { g: Math.max(had.g, whole(n.games)), p: Math.max(had.p, whole(n.solved)), ...(k ? { k } : {}) };
       if (now2.g || now2.p) mine[day] = now2;
     }
   }
@@ -1138,6 +1232,20 @@ export function cleanGoals(input, { hasTask, note, today }) {
   if (obj(p) && p.id === 'own' && letters(cleanText(p.text, LIMITS.plan)) >= 8) out.plan = { id: 'own', text: cleanText(p.text, LIMITS.plan) };
   else if (obj(p) && PLANS.some((x) => x.id === p.id)) out.plan = { id: p.id };
 
+  // The games that a grown-up took out, for each name and day.
+  if (obj(input.removed)) {
+    const removed = {};
+    for (const name of Object.keys(input.removed).filter(isGameName).slice(0, MOST_KEPT)) {
+      const days = {};
+      for (const [day, gone] of Object.entries(obj(input.removed[name]) ? input.removed[name] : {})) {
+        const fine = {};
+        for (const key of [...GAME_KEYS, 'x']) if (obj(gone) && whole(gone[key])) fine[key] = whole(gone[key]);
+        if (isDayKey(day) && Object.keys(fine).length) days[day] = fine;
+      }
+      if (Object.keys(days).length) removed[name] = days;
+    }
+    if (Object.keys(removed).length) out.removed = removed;
+  }
   // What Lichess said about each day. (For one day in January 2027 the app kept two totals here: those are let go.)
   const l = input.lichess;
   if (obj(l) && typeof l.for === 'string' && l.for && obj(l.days)) {
@@ -1145,7 +1253,8 @@ export function cleanGoals(input, { hasTask, note, today }) {
       const days = {};
       for (const [day, n] of Object.entries(from)) {
         const [games, solved] = obj(n) ? [n.g, n.p].map((x) => (Number.isInteger(x) && x > 0 && x <= MOST_A_DAY ? x : 0)) : [0, 0];
-        if (isDayKey(day) && (games || solved)) days[day] = { g: games, p: solved };
+        const k = games && obj(n.k) ? moreKinds(n.k) : null;
+        if (isDayKey(day) && (games || solved)) days[day] = { g: games, p: solved, ...(k ? { k } : {}) };
       }
       return days;
     };
@@ -1154,7 +1263,7 @@ export function cleanGoals(input, { hasTask, note, today }) {
     // Each name keeps its own days; together, the names that count make up `days`.
     if (obj(l.by)) {
       const by = {};
-      for (const name of Object.keys(l.by).filter((x) => /^[a-z0-9][a-z0-9_-]{1,29}$/.test(x)).slice(0, MOST_KEPT)) {
+      for (const name of Object.keys(l.by).filter(isGameName).slice(0, MOST_KEPT)) {
         const days = obj(l.by[name]) ? clean(l.by[name]) : {};
         if (Object.keys(days).length) by[name] = days;
       }

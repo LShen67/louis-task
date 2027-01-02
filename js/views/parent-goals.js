@@ -4,10 +4,11 @@
 
 import * as ui from '../ui.js';
 import {
-  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, monthNumbers, setMonth, MAX_STEPS, COUNTED, WEEKLY,
+  goalsView, addGoal, addCountGoal, adjustCount, saveGoal, removeGoal, addStep, saveStep, removeStep, moveStepUp, tickStep, untickStep, noteStep, unclaimStep, monthNumbers, setMonth, recentGames, removeGame, GAMES_DAYS, MAX_STEPS, COUNTED, WEEKLY,
 } from '../goals.js';
 import { EMOJI, LIMITS, tasksInOrder, taskName } from '../defaults.js';
-import { setTaskActive } from '../rules.js';
+import { setTaskActive, correctEntry, lichessPaid } from '../rules.js';
+import { lichessTools } from './goals.js';
 import { formError, item } from './pinpad.js';
 
 const { h } = ui;
@@ -169,6 +170,68 @@ function openAdjust(app, goal, m) {
   });
 }
 
+// ---- The games that Lichess told, one by one ----
+
+const GAME_WORDS = { rw: 'Rapid game, won', rl: 'Rapid game, lost', rd: 'Rapid game, draw', cw: 'Classical game, won', cl: 'Classical game, lost', cd: 'Classical game, draw', x: 'A game' };
+let gamesOpen = false;                                       // the list stays open while games are taken out
+
+/** The games of the last two weeks, each with "Remove", or "Put back" when it was removed. */
+function gamesFold(app, goal) {
+  const days = recentGames(app.state, app.now());
+  const names = new Set(days.map((d) => d.name));
+  const left = days.reduce((n, d) => n + d.left, 0);
+  const gone = days.reduce((n, d) => n + d.games.length, 0) - left;
+  return ui.fold({ id: 'goal-games', title: 'Recent games from Lichess', count: left || null, open: gamesOpen, onToggle: (on) => { gamesOpen = on; } },
+    h('p.muted.small', null, `The last ${GAMES_DAYS} days. A game you remove does not count any more: not now, and not when Lichess is checked again. Lichess tells the app the day, the kind and the result of each game, not the opponent or the time.`),
+    days.length ? days.map((d, i) => h('div.pa-games', { dataset: { day: d.day, name: d.name } },
+      h('p.pa-games__day', null, ui.fmtDay(d.day), names.size > 1 ? ` (${d.name})` : ''),
+      h('ul.pa-goalsteps', null, d.games.map((g, k) => h('li', { class: ['pa-goalstep', g.removed && 'is-removed'], dataset: { game: g.key, removed: String(g.removed) } },
+        h('span.pa-goalstep__main', null,
+          h('span.pa-goalstep__text', null, GAME_WORDS[g.key]),
+          g.removed ? h('span.pa-goalstep__sub', null, 'Removed: not counted') : null),
+        g.removed
+          ? ui.button('Put back', { kind: 'link', id: `game-back-${i}-${k}`, label: `${GAME_WORDS[g.key]}, ${ui.fmtDay(d.day)}: put back`, onClick: () => putBack(app, d, g) })
+          : ui.button('Remove', { kind: 'link', id: `game-remove-${i}-${k}`, label: `${GAME_WORDS[g.key]}, ${ui.fmtDay(d.day)}: remove`, onClick: () => openRemove(app, d, g) }))))))
+      : h('p', { id: 'goal-games-none' }, 'No rapid or classical games in these days.'),
+    gone ? h('p.muted.small', { id: 'goal-games-gone' }, `${ui.plural(gone, 'game')} removed.`) : null,
+    lichessTools(app, goal, 'pa-lichess'));
+}
+
+function putBack(app, d, g) {
+  ui.tapShield();                                            // another button comes up under the finger
+  const result = app.commit((state) => removeGame(state, { name: d.name, day: d.day, key: g.key, back: true, now: app.now() }));
+  app.toast(result.ok ? 'It counts again. Coins that were taken back stay back.' : result.message);
+}
+
+/** Asks first. When it is the only game of that day and it ticked the chess card, the coins can go back too. */
+function openRemove(app, d, g) {
+  const day = ui.fmtDay(d.day);
+  const others = recentGames(app.state, app.now()).filter((x) => x.day === d.day).reduce((n, x) => n + x.left, 0) - 1;
+  const paid = others > 0 ? null : lichessPaid(app.state, d.day, app.now());
+  const remove = (coins) => {
+    let back = null;
+    const result = app.commit((state) => {
+      const gone = removeGame(state, { name: d.name, day: d.day, key: g.key, now: app.now() });
+      if (gone.ok && coins && paid) back = correctEntry(state, { ledgerId: paid.ledgerId, reason: 'That game does not count', now: app.now() });
+      return gone;
+    });
+    app.toast(!result.ok ? result.message : back && back.ok ? `Removed. ${ui.coinsText(back.amount)} taken back.` : 'Removed. It stays out when Lichess is checked again.');
+  };
+  ui.sheet({
+    title: 'Remove this game?', parent: true,
+    body: [
+      h('p.bold', null, `${GAME_WORDS[g.key]}, ${day}`),
+      h('p', null, 'It no longer counts for his games this week, this year or in the look-back, on any device. You can put it back here later.'),
+      paid ? h('p', { id: 'game-paid' }, `It is the only game of that day, and it ticked "${paid.name}" for ${ui.coinsText(paid.amount)}. If you take them back, he sees it in his coin history. A later game of that day then has to be ticked by hand.`) : null,
+    ],
+    actions: [
+      paid ? { label: `Remove, and take ${ui.coinsText(paid.amount)} back`, kind: 'danger', id: 'game-remove-coins', onClick: () => { remove(true); return true; } } : null,
+      { label: paid ? 'Remove, he keeps the coins' : 'Remove', kind: paid ? 'ghost' : 'danger', id: 'game-remove-yes', onClick: () => { remove(false); return true; } },
+      { label: 'Cancel', kind: 'ghost', id: 'game-remove-no' },
+    ].filter(Boolean),
+  });
+}
+
 /** The month of his look-back, with a way to type its numbers: for a month the app could not count whole. */
 function monthRow(app) {
   const m = monthNumbers(app.state, app.now());
@@ -283,7 +346,7 @@ function goalCard(app, goal) {
     actions: [ui.button('Change', { kind: 'ghost', small: true, id: 'goal-edit-' + goal.id, label: `Change the goal: ${goal.name}`, onClick: () => openGoal(app, goal) })],
   }));
   if (goal.meters) {
-    card.append(
+    card.append(...[
       h('ul.pa-goalsteps', null, goal.meters.map((m) => h('li.pa-goalstep', { dataset: { meter: m.id } },
         h('span.pa-goalstep__main', null,
           h('span.pa-goalstep__text', null, `${m.label}: ${ui.fmt(m.have)} of ${ui.fmt(m.to)} this year`),
@@ -301,8 +364,10 @@ function goalCard(app, goal) {
             app.toast(result.ok ? 'It is on. He finds it on Today.' : 'That card cannot be switched on here. Look in Tasks.');
           },
         })), { warn: true }) : null,
+      goal.lichess && goal.named ? gamesFold(app, goal) : null,
       goal.lichess ? monthRow(app) : null,
-      !goal.lichess || goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }));
+      !goal.lichess || goal.named ? null : ui.note(h('span', null, 'His Lichess name is not filled in yet. ', h('a', { href: '#/parent/settings' }, 'Open Settings')), { warn: true }),
+    ].filter(Boolean));                                      // the browser would write a missing part as the word "null"
     return card;
   }
   if (goal.total) card.append(h('ol.pa-goalsteps', null, goal.steps.map((s) => stepRow(app, goal, s))));

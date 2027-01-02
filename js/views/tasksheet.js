@@ -299,11 +299,12 @@ export function openTaskSheet(app, taskId, opts) {
     }
     // His own plan for a day like this (goals.js), for a task that belongs to one of his goals. Said once, and no more.
     const plan = planFor(app.state, taskId);
-    sheet.body.replaceChildren(
+    sheet.body.replaceChildren(...[
       plan ? ui.h('p.td-sheet__plan', { id: 'td-plan' }, ui.emoji('💡'), ' Your plan for a hard day: ', ui.h('b', null, plan)) : null,
       ui.h('p.td-sheet__lead', null, 'Not today? Pick a face.'),
       grid,
-      ui.h('p.td-sheet__quiet', null, 'No coins this time, and nothing is lost. You can unfold it later today.'));
+      ui.h('p.td-sheet__quiet', null, 'No coins this time, and nothing is lost. You can unfold it later today.'),
+    ].filter(Boolean));                                      // the browser would write a missing part as the word "null"
     sheet.actions.replaceChildren(ui.button('Back', {
       kind: 'ghost', id: 'td-skip-back',
       onClick: () => {

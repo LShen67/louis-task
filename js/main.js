@@ -663,6 +663,7 @@ function lookForChess(force) {
       get: () => ({
         ...(app.state.settings.chess || {}), need: (day) => engine.rules.wantsChess(app.state, day),
         count: app.state.goals.list.some((g) => g.count),          // a goal that counts his puzzles and games (goals.js)
+        removed: app.state.goals.removed,                          // games a grown-up took out: they tick no card
       }),
       counted: (byDay, byName, asked) => {
         import('./goals.js').then((goals) => {
